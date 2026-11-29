@@ -560,6 +560,8 @@
     else recompute();
   }
   if (activeId && experiments.some(item => item.id === activeId)) {
+    const legacyDrawer = document.getElementById("legacy-prototypes");
+    if (legacyDrawer) legacyDrawer.open = true;
     document.getElementById(activeId).scrollIntoView();
   }
 })();
