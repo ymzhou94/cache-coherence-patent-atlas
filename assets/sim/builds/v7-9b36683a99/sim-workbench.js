@@ -101,6 +101,7 @@
     clpcCeDecayPct: 35,
     tgPowerLimitMw: 1400,
     biuSatThreshPct: 70,
+    biuPreferSameType: 0,
     biuHystSamples: 2,
     slcLatBoostThreshNs: 45,
     slcLatFilterShift: 0,
@@ -2819,9 +2820,9 @@
   }
 
   // sim/ts/shared/abi.ts
-  var ABI_VERSION = 5;
-  var CONFIG_U32_COUNT = 128;
-  var METRICS_F64_COUNT = 280;
+  var ABI_VERSION = 7;
+  var CONFIG_U32_COUNT = 129;
+  var METRICS_F64_COUNT = 282;
   var MAX_TS_SAMPLES = 512;
   var TS_CHANNELS = 16;
   var TRACE_RING_CAP = 4096;
@@ -2980,7 +2981,8 @@
     BIU_HYST_SAMPLES: 124,
     SLC_LAT_BOOST_THRESH_NS: 125,
     SLC_LAT_FILTER_SHIFT: 126,
-    MC_IO_TARGET_GBPS_X10: 127
+    MC_IO_TARGET_GBPS_X10: 127,
+    BIU_PREFER_SAME_TYPE: 128
   };
   var MET = {
     TOTAL_CYCLES: 0,
@@ -3095,7 +3097,7 @@
     PMC_CONFLICT_REPLANS: 120,
     DRAM_PHYSICAL_BW_GBPS: 121,
     TG_CLAMP_EVENTS: 122,
-    BIU_SAT_MIGRATIONS: 123,
+    BIU_RESOURCE_MARKS: 123,
     BIU_FULL_PCT_P: 124,
     ISLAND_REBALANCES: 125,
     SLC_LAT_BOOST_VOTES: 126,
@@ -3158,7 +3160,9 @@
     PMC_PLANNED_P_OPP: 276,
     PMC_EFFECTIVE_P_OPP: 277,
     PMC_HARDWARE_CLAMPS: 278,
-    PMC_CLPC_CLAMPS: 279
+    PMC_CLPC_CLAMPS: 279,
+    BIU_SAT_MIGRATIONS: 280,
+    BIU_PEER_PLACEMENTS: 281
   };
   function packFeatureBits(bits) {
     let lo = 0;
@@ -3274,6 +3278,7 @@
     out[CFG.CLPC_CE_DECAY_PCT] = (config.clpcCeDecayPct ?? 35) >>> 0;
     out[CFG.TG_POWER_LIMIT_MW] = (config.tgPowerLimitMw ?? 1400) >>> 0;
     out[CFG.BIU_SAT_THRESH_PCT] = (config.biuSatThreshPct ?? 70) >>> 0;
+    out[CFG.BIU_PREFER_SAME_TYPE] = (config.biuPreferSameType ?? 0) >>> 0;
     out[CFG.BIU_HYST_SAMPLES] = (config.biuHystSamples ?? 2) >>> 0;
     out[CFG.SLC_LAT_BOOST_THRESH_NS] = (config.slcLatBoostThreshNs ?? 45) >>> 0;
     out[CFG.SLC_LAT_FILTER_SHIFT] = (config.slcLatFilterShift ?? 0) >>> 0;
@@ -3419,7 +3424,9 @@
         coprocRestores: m(MET.CLPC_COPROC_RESTORES),
         avgControlEffort: m(MET.CLPC_AVG_CONTROL_EFFORT),
         tgClampEvents: m(MET.TG_CLAMP_EVENTS),
+        biuResourceMarks: m(MET.BIU_RESOURCE_MARKS),
         biuSatMigrations: m(MET.BIU_SAT_MIGRATIONS),
+        biuPeerPlacements: m(MET.BIU_PEER_PLACEMENTS),
         biuFullPctP: m(MET.BIU_FULL_PCT_P),
         islandRebalances: m(MET.ISLAND_REBALANCES),
         slcLatBoostVotes: m(MET.SLC_LAT_BOOST_VOTES),
@@ -4291,7 +4298,9 @@
         rowHtml("\u6295\u673A\u5E9F\u5F03\u5E27 (US12361630B2)", bc?.discardedFrames ?? 0, tc?.discardedFrames ?? 0, "\u5E27", true),
         rowHtml("\u534F\u5904\u7406 CE \u521D\u503C\u6062\u590D (US11494193B2)", bc?.coprocRestores ?? 0, tc?.coprocRestores ?? 0, "\u6B21", false),
         rowHtml("\u7EBF\u7A0B\u7EC4\u5C40\u90E8\u529F\u7387\u94B3\u4F4D (US20260086624A1)", bc?.tgClampEvents ?? 0, tc?.tgClampEvents ?? 0, "\u6B21", false),
-        rowHtml("BIU \u9971\u548C\u89E6\u53D1\u8FC1\u79FB (US12147839B2)", bc?.biuSatMigrations ?? 0, tc?.biuSatMigrations ?? 0, "\u6B21", false),
+        rowHtml("BIU \u9971\u548C\u6807\u8BB0 (US12147839B2)", bc?.biuResourceMarks ?? 0, tc?.biuResourceMarks ?? 0, "\u6B21", false, false),
+        rowHtml("\u5DF2\u6807\u8BB0\u4F5C\u4E1A\u6D3E\u53D1\u5230 E-core", bc?.biuSatMigrations ?? 0, tc?.biuSatMigrations ?? 0, "\u6B21", false, false),
+        rowHtml("\u5DF2\u6807\u8BB0\u4F5C\u4E1A\u6D3E\u53D1\u5230\u540C\u7C7B P1", bc?.biuPeerPlacements ?? 0, tc?.biuPeerPlacements ?? 0, "\u6B21", false, false),
         rowHtml("\u6027\u80FD\u5C9B\u52A8\u6001\u518D\u5E73\u8861 (US12306789B2)", bc?.islandRebalances ?? 0, tc?.islandRebalances ?? 0, "\u6B21", false),
         rowHtml("SLC \u5EF6\u8FDF\u72EC\u7ACB\u5347\u6863 (US12026108B1)", bc?.slcLatBoostVotes ?? 0, tc?.slcLatBoostVotes ?? 0, "\u6B21", false),
         rowHtml("MC \u541E\u5410\u9A71\u52A8 CPU \u8C03\u9891 (US11062673B2)", bc?.mcIoClpcVotes ?? 0, tc?.mcIoClpcVotes ?? 0, "\u6B21", false),
@@ -5795,17 +5804,17 @@
     { key: "thermalPowerCapMw", label: "CLPC \u70ED\u529F\u7387\u4E0A\u9650 (mW)", min: 1e3, max: 1e4, step: 200, group: "clpc" },
     { key: "tgPowerLimitMw", label: "\u5355\u7EBF\u7A0B\u7EC4\u529F\u7387\u9608\u503C (mW)", min: 500, max: 6e3, step: 100, group: "clpc" },
     { key: "biuSatThreshPct", label: "BIU \u9971\u548C\u8FC1\u79FB\u9608\u503C (%)", min: 20, max: 100, step: 5, group: "clpc" },
+    { key: "biuPreferSameType", label: "BIU \u4F18\u5148\u72EC\u7ACB P1\uFF08Bit 24 + 25\uFF0C0/1\uFF09", min: 0, max: 1, group: "clpc" },
     { key: "slcLatBoostThreshNs", label: "SLC \u5EF6\u8FDF\u5347\u6863\u9608\u503C (ns)", min: 10, max: 200, step: 5, group: "clpc" },
     { key: "mcIoTargetGbpsX10", label: "MC \u541E\u5410\u76EE\u6807 (0.1 GB/s)", min: 10, max: 200, step: 5, group: "clpc" },
     { key: "crossDomainRailGuard", label: "PMC \u8DE8\u57DF\u8F68\u538B\u62A4\u680F (0/1)", min: 0, max: 1, group: "clpc" }
   ];
   var SimClient = class {
-    constructor(assetBase, assetVersion = `v${ABI_VERSION}`) {
+    constructor(assetBase, assetVersion) {
       this.assetBase = assetBase;
       this.assetVersion = assetVersion;
       try {
-        const ver = this.assetVersion || `v${ABI_VERSION}`;
-        const workerUrl = new URL(`${assetBase}sim-worker.js?v=${encodeURIComponent(ver)}`, window.location.href);
+        const workerUrl = new URL(`${assetBase}sim-worker.js?v=${encodeURIComponent(assetVersion)}`, window.location.href);
         this.worker = new Worker(workerUrl);
         this.worker.onmessage = (ev) => {
           const msg = ev.data;
@@ -5861,8 +5870,7 @@
     stepCfg = null;
     async fallbackBridge() {
       if (!this.fallbackModPromise) {
-        const ver = this.assetVersion || `v${ABI_VERSION}`;
-        const wasmUrl = new URL(`${this.assetBase}sim-kernel.wasm?v=${encodeURIComponent(ver)}`, window.location.href);
+        const wasmUrl = new URL(`${this.assetBase}sim-kernel.wasm?v=${encodeURIComponent(this.assetVersion)}`, window.location.href);
         this.fallbackModPromise = fetch(wasmUrl).then((r) => r.arrayBuffer()).then((b) => WebAssembly.compile(b));
       }
       const mod = await this.fallbackModPromise;
@@ -6000,8 +6008,9 @@
     }
   };
   function mountWorkbench(root) {
-    const assetBase = root.getAttribute("data-sim-base") || "assets/sim/";
-    const assetVersion = root.getAttribute("data-sim-version") || `v${ABI_VERSION}`;
+    const assetBase = root.getAttribute("data-sim-base");
+    const assetVersion = root.getAttribute("data-sim-version");
+    if (!assetBase || !assetVersion) throw new Error("Simulation build metadata is missing");
     const client = new SimClient(assetBase, assetVersion);
     const initial = initConfigFromUrlSearch(window.location.search);
     let config = initial.config;
@@ -6010,6 +6019,7 @@
     let depNotice = initial.notice;
     let activeTab = "overview";
     let lastResult = null;
+    let displayedEvidenceBits = "";
     let steppingReady = false;
     let busy = false;
     root.innerHTML = `
@@ -6078,6 +6088,10 @@
 
         <section id="sim-tab-overview" class="tab-pane">
           <div id="sim-diff-panel" class="sim-panel"></div>
+          <section id="sim-xnu-evidence" class="sim-panel xnu-evidence" aria-labelledby="sim-xnu-title" hidden>
+            <div class="panel-head"><h3 id="sim-xnu-title">XNU \u6E90\u7801\u5BF9\u7167</h3></div>
+            <div id="sim-xnu-paths"></div>
+          </section>
           <div id="sim-ip-inspector" class="sim-panel"></div>
         </section>
         <section id="sim-tab-waveforms" class="tab-pane" hidden>
@@ -6099,6 +6113,8 @@
     const paramsListEl = root.querySelector("#sim-params-list");
     const topoEl = root.querySelector("#sim-topology");
     const diffEl = root.querySelector("#sim-diff-panel");
+    const xnuEl = root.querySelector("#sim-xnu-evidence");
+    const xnuPathsEl = root.querySelector("#sim-xnu-paths");
     const inspectorEl = root.querySelector("#sim-ip-inspector");
     const waveformsBoxEl = root.querySelector("#sim-waveforms-box");
     const latencyTabEl = root.querySelector("#sim-tab-latency");
@@ -6173,6 +6189,25 @@
       if (!steppingReady || !lastResult) return null;
       return lastResult.treatment.snapshot.cycle;
     }
+    function renderXnuEvidence(result) {
+      const { baseBits, treatBits } = resolveAbBitMasks(result.config);
+      const selected = treatBits.filter((bit) => !baseBits.includes(bit));
+      const key = selected.join(",");
+      if (key === displayedEvidenceBits) return;
+      displayedEvidenceBits = key;
+      const fragment = document.createDocumentFragment();
+      for (const bit of selected) {
+        const patent = PATENTS_BY_BIT.get(bit);
+        if (!patent) continue;
+        const template = document.getElementById(`xnu-${patent.id}`);
+        if (!template) continue;
+        const evidence = document.importNode(template.content, true);
+        if (selected.length === 1) evidence.querySelector("details").open = true;
+        fragment.append(evidence);
+      }
+      xnuEl.hidden = fragment.childElementCount === 0;
+      xnuPathsEl.replaceChildren(fragment);
+    }
     function renderViews() {
       if (!lastResult) return;
       renderTopologySvg(topoEl, lastResult, selectedIp, (ip) => {
@@ -6180,6 +6215,7 @@
         renderViews();
       });
       renderSystemDiffPanel(diffEl, lastResult);
+      renderXnuEvidence(lastResult);
       renderIpInspector(inspectorEl, lastResult, selectedIp);
       sweepView.syncMainConfig(sweepTabEl, buildSweepConfig(config), getSteppingCycle());
       if (activeTab === "waveforms") {
@@ -6234,6 +6270,9 @@
       onError: (err) => {
         const msg = err instanceof Error ? err.message : String(err);
         lastResult = null;
+        xnuEl.hidden = true;
+        displayedEvidenceBits = "";
+        xnuPathsEl.replaceChildren();
         steppingReady = false;
         window.__simWorkbenchLastRun = { error: msg };
         statusEl.textContent = `\u4EFF\u771F\u4E2D\u6B62\uFF08\u7ED3\u679C\u5DF2\u4E22\u5F03\uFF09\uFF1A${msg}`;

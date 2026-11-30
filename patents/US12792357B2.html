@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12792357B2 多张无标签偏向表按状态偏序处理冲突 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#prefetch-and-fetch">偏向和本次方向预测分处两个取指阶段</a></li><li><a href="#state-order">一次相反的真实结果让偏向进入 non-bias</a></li><li><a href="#alias-resolution">用状态的先后关系比较两张表</a></li><li><a href="#feedback-update">位写入把读改写从训练路径移出</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#prefetch-and-fetch">偏向和本次方向预测分处两个取指阶段</a></li><li><a href="#state-order">一次相反的真实结果让偏向进入 non-bias</a></li><li><a href="#alias-resolution">用状态的先后关系比较两张表</a></li><li><a href="#feedback-update">位写入把读改写从训练路径移出</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">处理器给同一条件指令在不同偏向表中取状态。两路读值发生冲突时，裁决电路利用状态只会随真实执行向下推进的顺序。装置从属项另规定具体上游选择和无需先读的定位置位更新。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>在同一训练区间观察到与先前偏向相反的方向时，预测器将偏向状态降为无偏向。<p class="xnu-citation"><a href="#us12792357b2-fig-2-non-bias">图 2 · 11 已观察到两种结果</a> · <a href="#claim-6">权利要求 6</a> · 说明书归档段 0077</p></dd></div><div><dt>XNU</dt><dd>KPC 只会接受通过允许列表检查的核心计数事件配置。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/kpc.c#L939"><code>cpc_event_allowed</code> · L939</a></p></dd></div><div><dt>关联</dt><dd>先运行固定方向再混入反向结果，可观察通常误预测事件的分阶段变化。状态是否已离开原偏向，以及因多表冲突得到的合并值，还需读取预测器元数据。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="prefetch-and-fetch" class="article-section reading-chapter" aria-labelledby="prefetch-and-fetch-title"><h2 id="prefetch-and-fetch-title">偏向和本次方向预测分处两个取指阶段</h2><p>说明书直接称 processor 110 可充当运行操作系统和应用的 application processor。原图 2 把多偏向表放到该 AP 的 CPU 取指和解码路径，原图 11–12 给出手机 SoC 场景。</p><p>说明书把偏向理解为一个跟踪区间内观察到的固定条件结果。图 1 将早期形成偏向和较晚形成动态预测的路径对开。较早状态可信时，前端可在回填环节把偏向写进指令的缓存内部表示，供后续取指直接使用。</p><p>初始或无偏向状态可以转向通用预测器。若偏向误判，执行电路仍返回求值结果，前端可重定向。独权 1 要求评价反馈，具体 I-cache 重编码在权项 9。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -85,6 +86,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12792357b2-fig-1-prefetch" data-reading-target="us12792357b2-fig-1-prefetch">预取阶段获得条件指令</a><p>需要从下层回填时，预取电路收到待进入 I-cache 的指令。已在 I-cache 的代码可以直接进入取指阶段。</p></li><li><a href="#us12792357b2-fig-1-bias" data-reading-target="us12792357b2-fig-1-bias">偏向预测在较早阶段读取</a><p>原图所示实现从多张偏向表读取长期偏向，判断条件是否在当前跟踪区间始终为真或始终为假。</p></li><li><a href="#us12792357b2-fig-1-cache" data-reading-target="us12792357b2-fig-1-cache">偏向可编码在 I-cache 中</a><p>从属权项 9 规定可以基于偏向预测重编码缓存中的条件指令。该编码在之后取指时可用。</p></li><li><a href="#us12792357b2-fig-1-dynamic" data-reading-target="us12792357b2-fig-1-dynamic">通用预测接管初始或无偏向状态</a><p>较晚的预测器依据本次上下文预测方向。已获可靠偏向结果的指令可以绕过该预测器或忽略其结果。</p></li></ul>
   <p class="figure-evidence">原图 1、2；说明书归档段 0025、0027、0035、0036、0042、0055、0056、0061、0062、0063、0064、0065、0066；权利要求 1、9、16、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>预取电路</dt><dd>原图 2：210</dd></div><div><dt>I-cache</dt><dd>原图 2：122</dd></div><div><dt>取指与解码</dt><dd>原图 2：220、240</dd></div><div><dt>偏向预测</dt><dd>原图 2：124、126</dd></div><div><dt>通用条件预测器</dt><dd>原图 2：128、230</dd></div></dl></details>
 </figure></section><section id="state-order" class="article-section reading-chapter" aria-labelledby="state-order-title"><h2 id="state-order-title">一次相反的真实结果让偏向进入 non-bias</h2><p>图 2 以取自原图 3 的两位状态展示先后关系。首次观察到 taken 或 not-taken，状态会从 00 进入 01 或 10。同向结果保留原状态，遇到相反结果则把另一位置为 1，进入 11。</p><p>11 在该跟踪区间内不会自行恢复成偏向。全表复位是另一控制输入，原文给出周期、饱和或系统重启等可选触发。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -119,6 +121,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12792357b2-fig-2-initial" data-reading-target="us12792357b2-fig-2-initial">初始 00 不给偏向方向</a><p>跟踪尚无证据，可以依赖较晚的条件预测。</p></li><li><a href="#us12792357b2-fig-2-taken" data-reading-target="us12792357b2-fig-2-taken">01 表示当前跟踪区间仅观察到 taken</a><p>继续观察到 taken 时保持 01。首次观察到 not-taken 时，设置另一位而到达 11。</p></li><li><a href="#us12792357b2-fig-2-not-taken" data-reading-target="us12792357b2-fig-2-not-taken">10 表示当前跟踪区间仅观察到 not-taken</a><p>继续观察到 not-taken 时保持 10。首次观察到 taken 时到达 11。</p></li><li><a href="#us12792357b2-fig-2-non-bias" data-reading-target="us12792357b2-fig-2-non-bias">11 已观察到两种结果</a><p>单次执行反馈不能把 11 改回 01 或 10。全表复位是独立控制行为，未画作运行中的转移。</p></li></ul>
   <p class="figure-evidence">原图 3、4；说明书归档段 0069、0070、0071、0072、0075、0076、0077、0078、0079、0080；权利要求 6、8</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>cpc_event_allowed</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>初始状态</dt><dd>原图 3：310</dd></div><div><dt>taken 偏向</dt><dd>原图 3：320</dd></div><div><dt>not-taken 偏向</dt><dd>原图 3：330</dd></div><div><dt>无偏向</dt><dd>原图 3：340</dd></div><div><dt>两位表项</dt><dd>原图 4：400、410</dd></div></dl></details>
 </figure></section><section id="alias-resolution" class="article-section reading-chapter" aria-labelledby="alias-resolution-title"><h2 id="alias-resolution-title">用状态的先后关系比较两张表</h2><p>取同一 PC 的两种哈希，使两条条件指令在一张表中共享索引时仍可能在另一张表分开。图 3 中 A 路读到受别名影响的 11，B 路保留当前指令的 01。按无环状态的上游关系，裁决选 01。</p><p>若 A 和 B 各读出一个方向且互相不可达，例如 01 和 10，原图 6 的例子把当前指令视为未形成偏向，给出初始结论。若两路都遭到相同别名，读值相同不能单靠这一比较发现冲突。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -153,6 +156,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12792357b2-fig-3-pc" data-reading-target="us12792357b2-fig-3-pc">条件指令虚拟地址</a><p>同一个地址进入两种哈希。本图用同一输入避免把不同读出误解为两条条件指令同时发请求。</p></li><li><a href="#us12792357b2-fig-3-a" data-reading-target="us12792357b2-fig-3-a">A 路保存较下游的状态</a><p>示例中，同索引的另一条条件指令曾观察到两个方向，令 A 路读出 11。</p></li><li><a href="#us12792357b2-fig-3-b" data-reading-target="us12792357b2-fig-3-b">B 路读出 taken 偏向</a><p>两种哈希使得相同两条指令不必在两路都别名。例中 B 路保留 01。</p></li><li><a href="#us12792357b2-fig-3-resolver" data-reading-target="us12792357b2-fig-3-resolver">仲裁不按票数表决</a><p>11 和 01 的输出是上游的 01。如果两路读出同级且相互不可达的 01 与 10，两路偏向都不能取得优先，从初始状态得出结论。</p></li></ul>
   <p class="figure-evidence">原图 5、6；说明书归档段 0081、0082、0085、0086、0087、0088、0089、0091、0092、0094、0095、0097、0099、0100、0101、0102、0103、0104、0114、0115、0116；权利要求 1、2、3、7、10、11、12、13、14、16、17、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>哈希 A、B</dt><dd>原图 5：515A、515B</dd></div><div><dt>偏向表 A</dt><dd>原图 5：126A</dd></div><div><dt>偏向表 B</dt><dd>原图 5：126B</dd></div><div><dt>偏向裁决</dt><dd>原图 5：525；原图 6</dd></div></dl></details>
 </figure></section><section id="feedback-update" class="article-section reading-chapter" aria-labelledby="feedback-update-title"><h2 id="feedback-update-title">位写入把读改写从训练路径移出</h2><p>图 4 对照原图 7 的更新。实际方向 taken 同时作用到两个哈希结果。A 路 00 变成 01，B 路因低位已是 1 继续保持 01。实现该位编码时，写端可发出固定掩码，无需先读旧状态判断统一的转移序号。</p><p>每张表的访问开销、别名概率与表容量一起决定收益。模拟时应计入错误偏向造成的重定向，也应分别统计绕过动态预测器的次数和实际减少的动态预测器读次数。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -189,6 +193,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12792357b2-fig-4-resolve" data-reading-target="us12792357b2-fig-4-resolve">执行引擎报告实际方向</a><p>起点是条件指令真正的求值结果。两路偏向预测都可能与它不符。</p></li><li><a href="#us12792357b2-fig-4-write-a" data-reading-target="us12792357b2-fig-4-write-a">置位使 A 条目从 00 变为 01</a><p>该编码中 taken 结果始终对应低位，置 1 就能记录曾出现 taken。</p></li><li><a href="#us12792357b2-fig-4-write-b" data-reading-target="us12792357b2-fig-4-write-b">B 表同一位已置位</a><p>提交相同的位更新不会改变先前的 01。状态变化可以只发生在其中一张表。</p></li><li><a href="#us12792357b2-fig-4-mismatch" data-reading-target="us12792357b2-fig-4-mismatch">另一个方向追加另一位</a><p>若之后实际 not-taken，上位可置 1，曾为 01 的条目变成 11。避免读改写依赖编码和相应位写入电路。</p></li></ul>
   <p class="figure-evidence">原图 3、4、7；说明书归档段 0066、0075、0076、0104、0105、0106、0107、0108、0109、0110、0121、0126；权利要求 1、4、5、15、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>执行电路</dt><dd>原图 2：150</dd></div><div><dt>偏向表更新电路</dt><dd>原图 7：710</dd></div><div><dt>A 示例条目</dt><dd>原图 7：410C</dd></div><div><dt>B 示例条目</dt><dd>原图 7：410H</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -246,7 +251,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#prefetch-and-fetch">偏向和本次方向预测分处两个取指阶段</a></li><li><a href="#state-order">一次相反的真实结果让偏向进入 non-bias</a></li><li><a href="#alias-resolution">用状态的先后关系比较两张表</a></li><li><a href="#feedback-update">位写入把读改写从训练路径移出</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#prefetch-and-fetch">偏向和本次方向预测分处两个取指阶段</a></li><li><a href="#state-order">一次相反的真实结果让偏向进入 non-bias</a></li><li><a href="#alias-resolution">用状态的先后关系比较两张表</a></li><li><a href="#feedback-update">位写入把读改写从训练路径移出</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

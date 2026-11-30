@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11630771B2 远端缓存失效如何延到同步边界 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#scope">先判断哪种远端失效可以延后</a></li><li><a href="#tracking">一批命令怎样汇到实际失效时刻</a></li><li><a href="#triggers">同步事件按目标与命令定义</a></li><li><a href="#access">等待同步期间的命中和边界之后的访问</a></li><li><a href="#dsb-dependency">一串 TLBI 延迟的可能是另一个核心</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#scope">先判断哪种远端失效可以延后</a></li><li><a href="#tracking">一批命令怎样汇到实际失效时刻</a></li><li><a href="#triggers">同步事件按目标与命令定义</a></li><li><a href="#access">等待同步期间的命中和边界之后的访问</a></li><li><a href="#dsb-dependency">一串 TLBI 延迟的可能是另一个核心</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">目标核心在满足作用域条件时把条目标为待失效。检测到关联同步事件后，将已标记条目实际失效并清除标记。某些实现允许同步前的访问继续命中这些条目。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>受保护 TLB 的条目已标记为待失效时，缓存管理逻辑可在检测到 DSB 后执行实际失效。<p class="xnu-citation"><a href="#fig-3-table-row-1">表 3 · TLB 的 DSB</a> · <a href="#claim-3">权利要求 3</a> · 说明书归档段 0072</p></dd></div><div><dt>XNU</dt><dd>在无 FEAT_XS 的分支，sync_tlb_flush 先执行 DSB ISH，接着执行 ISB。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/tlb.h#L57"><code>__builtin_arm_dsb</code> · L57</a></p></dd></div><div><dt>关联</dt><dd>XNU 的 DSB 给出了可定位的同步边界。要看到专利的延期分支，还要验证 TLBI 后、DSB 前是否留下了可被查到的待失效条目。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="scope" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">先判断哪种远端失效可以延后</h2><p>原图 2 的缓存管理逻辑可管理 ICache、ITLB、DTLB，也可在多级缓存中使用。原图 3 的例子中，一串 TLBI 可能拖延目标端处理屏障，进而让发起屏障的另一核心等待。原图 4A、4B 关注连续 ICache Invalidate 干扰取指的情况。</p><p>图 1 按独立权利要求 1 和 14 展开作用域比较。目标核心从当前执行状态导出作用域，再和命令携带的作用域比较，结果匹配才走权项规定的延期分支。VM_ID、PROCESS_ID 或 SCOPE_ID 来自相应实施例。说明书 0085 的另一比较用缓存条目自身的作用域，且匹配时可直接失效。它用的是不同输入。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -88,6 +89,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11630771b2-fig-1-scope" data-reading-target="us11630771b2-fig-1-scope">按当前执行状态导出作用域</a><p>两项独立权利要求都写明这个判定。比较目标是当前执行状态导出的值。</p></li><li><a href="#us11630771b2-fig-1-mark" data-reading-target="us11630771b2-fig-1-mark">只设待失效状态</a><p>原图 5 的描述用 poisoned 表示后续需失效。</p></li><li><a href="#us11630771b2-fig-1-clear" data-reading-target="us11630771b2-fig-1-clear">同步后执行失效</a><p>原图 5 在关联事件路径才真正使标记项失效。</p></li></ul>
   <p class="figure-evidence">原图 2、5；说明书归档段 0009、0058、0069、0070、0071、0072、0073、0074、0083、0085、0087；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>缓存管理逻辑</dt><dd>127</dd></div><div><dt>ICache、ITLB 和 DTLB</dt><dd>102/103/125</dd></div><div><dt>检测失效命令</dt><dd>144</dd></div><div><dt>设待失效标记</dt><dd>148</dd></div><div><dt>检测关联同步</dt><dd>152</dd></div><div><dt>执行实际失效</dt><dd>156</dd></div></dl></details>
 </figure></section><section id="tracking" class="article-section reading-chapter" aria-labelledby="tracking-title"><h2 id="tracking-title">一批命令怎样汇到实际失效时刻</h2><p>原文把待失效状态称作 poisoned。存储方式可以是每项标记、整组位图、有限长度列表或专用存放区域。有限列表溢出时，原文允许立刻处理被挤出的记录，或扩大跟踪粒度。正文使用“待失效”，因为该状态标记之后需要的维护。</p><p>图 2 固定同一地址 X，两条远端命令都命中 X 并通过延期判定。在下一次相关同步前，第二条命令没有再制造一次实际失效。这里的直接收益是减少目标阵列被反复更新的机会，实际减少的停顿还取决于地址重合、标记容量、流水线争用和同步频率。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -139,6 +141,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11630771b2-fig-2-pending" data-reading-target="us11630771b2-fig-2-pending">待失效标记</a><p>第一次命令置标记，第二次仍指同一条目。实际失效后标记被清除。</p></li><li><a href="#us11630771b2-fig-2-valid" data-reading-target="us11630771b2-fig-2-valid">实际有效状态</a><p>同步之前条目仍有效，图 4 用权利要求 7 演示命中。</p></li></ul>
   <p class="figure-evidence">原图 5；说明书归档段 0007、0008、0070、0071、0074、0077、0078、0079；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>设待失效标记</dt><dd>148</dd></div><div><dt>检测关联同步</dt><dd>152</dd></div><div><dt>执行实际失效</dt><dd>156</dd></div></dl></details>
 </figure></section><section id="triggers" class="article-section reading-chapter" aria-labelledby="triggers-title"><h2 id="triggers-title">同步事件按目标与命令定义</h2><p>表 3 按权项列出触发时点。TLB 路径的实施例可以等 DSB。ICache 路径可以等 ISB，也可以等一次在 ICache 之外成功的取指。上下文切换路径的实施例可依即将切入的上下文筛选，也可在每次切换时维护。各实现仍需满足其 ISA 的顺序约束。</p><p>权利要求 11 可以在条目作用域与命令作用域不匹配时仍做延期。它讨论的是条目属性，权利要求 1、14 的当前执行状态匹配条件仍按原文阅读。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -155,6 +158,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="TLB 与 ICache 的同步事件各有定义"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">目标或场景</th><th scope="col">关联事件</th><th scope="col">随后动作</th></tr></thead><tbody><tr id="fig-3-table-row-1"><th scope="row">TLB</th><td>DSB</td><td>使待失效的翻译条目失效</td></tr><tr id="fig-3-table-row-2"><th scope="row">ICache</th><td>ISB</td><td>使待失效的指令缓存行失效</td></tr><tr id="fig-3-table-row-3"><th scope="row">ICache 的另一实施例</th><td>在 ICache 之外成功取指</td><td>使待失效的指令缓存行失效</td></tr><tr id="fig-3-table-row-4"><th scope="row">上下文切换</th><td>按实现检测上下文变化</td><td>处理仍待失效的条目</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-table-row-1" data-reading-target="fig-3-table-row-1">TLB 的 DSB</a><p>这是权利要求 3、15 写明的一种关联事件。</p></li><li><a href="#fig-3-table-row-3" data-reading-target="fig-3-table-row-3">ICache 外成功取指</a><p>权利要求 6、16 披露另一种 ICache 事件。</p></li></ul>
   <p class="figure-evidence">原图 3、4A、4B、5；说明书归档段 0004、0005、0010、0024、0025、0026、0072、0073、0085、0086；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>__builtin_arm_dsb</code></a></p>
 
 </figure></section><section id="access" class="article-section reading-chapter" aria-labelledby="access-title"><h2 id="access-title">等待同步期间的命中和边界之后的访问</h2><p>图 4 选择权利要求 7 的实现。条目 X 仍有效时，即使它已标待失效，也可返回命中。检测到关联同步后，缓存管理逻辑使 X 失效并清标记。随后的访问需要走普通缺失处理。权利要求 10 用避免连续失效造成处理器停顿来界定效果。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -191,6 +195,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11630771b2-fig-4-mark" data-reading-target="us11630771b2-fig-4-mark">待失效标记</a><p>标记写入后仍保留当时的有效性。</p></li><li><a href="#us11630771b2-fig-4-hit" data-reading-target="us11630771b2-fig-4-hit">本地访问命中</a><p>权利要求 7 明确这一配置。</p></li><li><a href="#us11630771b2-fig-4-actual" data-reading-target="us11630771b2-fig-4-actual">同步后实际失效</a><p>失效时同时清除标记，后续访问重新走命中查询。</p></li></ul>
   <p class="figure-evidence">原图 3、4A、4B、5；说明书归档段 0006、0022、0023、0061、0066、0071、0072、0073、0074；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>缓存管理逻辑</dt><dd>127</dd></div><div><dt>为条目设置待失效状态</dt><dd>148</dd></div><div><dt>检测关联同步事件</dt><dd>152</dd></div><div><dt>使已标记条目失效</dt><dd>156</dd></div></dl></details>
 </figure></section><section id="dsb-dependency" class="article-section reading-chapter" aria-labelledby="dsb-dependency-title"><h2 id="dsb-dependency-title">一串 TLBI 延迟的可能是另一个核心</h2><p>原图 3 中，guest 的一个 CPU 核心发出一串 TLBI，另一个 guest 核心收到它们。运行 host 的 CPU 核心另外发出 DSB，也需要目标核心响应。若目标端被持续的失效处理占用，host 迟迟收不到响应，其 DSB 就不能完成。</p><p>图 5 只画三方互相影响的消息。延期方案把符合条件的 TLBI 先变成待失效状态，再在关联同步时处理。这给目标核心保留处理进度。关注的延迟是 host 发出 DSB 到获得目标响应的时间，和图 4 中本地条目能否命中分别观测。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -226,6 +231,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11630771b2-fig-5-stream" data-reading-target="us11630771b2-fig-5-stream">guest 发出的翻译维护</a><p>原图 3 的 guest 核心向其他核心发送连续 TLBI。</p></li><li><a href="#us11630771b2-fig-5-dsb" data-reading-target="us11630771b2-fig-5-dsb">host 发出的独立屏障</a><p>host 核心需要目标核心处理 DSB。延误可能传递到这个核心。</p></li><li><a href="#us11630771b2-fig-5-sync" data-reading-target="us11630771b2-fig-5-sync">关联事件触发维护</a><p>满足延期条件时，目标核心先保存标记。关联事件到达后才使标记的条目失效。</p></li></ul>
   <p class="figure-evidence">原图 3、5；说明书归档段 0021、0024、0060、0061、0062、0063、0069、0072、0073、0074；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11630771B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>发起 TLBI 的 guest 核心</dt><dd>130B</dd></div><div><dt>同时接收 TLBI 和 DSB 的目标核心</dt><dd>130A</dd></div><div><dt>发起 DSB 的 host 核心</dt><dd>130C</dd></div><div><dt>共享 LLC</dt><dd>134</dd></div><div><dt>目标核心的缓存管理逻辑</dt><dd>127</dd></div><div><dt>同步事件检测与执行失效</dt><dd>152/156</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -294,7 +300,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#scope">先判断哪种远端失效可以延后</a></li><li><a href="#tracking">一批命令怎样汇到实际失效时刻</a></li><li><a href="#triggers">同步事件按目标与命令定义</a></li><li><a href="#access">等待同步期间的命中和边界之后的访问</a></li><li><a href="#dsb-dependency">一串 TLBI 延迟的可能是另一个核心</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#scope">先判断哪种远端失效可以延后</a></li><li><a href="#tracking">一批命令怎样汇到实际失效时刻</a></li><li><a href="#triggers">同步事件按目标与命令定义</a></li><li><a href="#access">等待同步期间的命中和边界之后的访问</a></li><li><a href="#dsb-dependency">一串 TLBI 延迟的可能是另一个核心</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

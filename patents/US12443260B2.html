@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12443260B2 同一电源轨的快慢控制环如何避免重复补偿 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#domains">不同观测点对应不同控制带宽</a></li><li><a href="#coast">短时停驱动要先估计可用储能</a></li><li><a href="#loadline">相同电压档位可采用不同的负载线策略</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#domains">不同观测点对应不同控制带宽</a></li><li><a href="#coast">短时停驱动要先估计可用储能</a></li><li><a href="#loadline">相同电压档位可采用不同的负载线策略</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">同时保留多个响应时标的监测和补偿。较快路径可抑制指令或时钟，较慢路径管理供电与温度。协调电路可交换动作信息，让针对同一变化的环路调整各自补偿幅度。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>同一供电域为 CPU 与 GPU 供电，快环和慢环各按自己的时间尺度观察负载引起的供电变化。<p class="xnu-citation"><a href="#us12443260b2-fig-1-load">图 1 · AP 处理器负载</a> · 说明书归档段 0021</p></dd></div><div><dt>XNU</dt><dd>进入 WFI 的 CPU 若注册了 idle 回调，会先给平台发送进入 idle 的通知。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/cpu.c#L554"><code>cpu_idle_notify</code> · L554</a></p></dd></div><div><dt>关联</dt><dd>idle 通知可锚定一次 CPU 活动收缩的起点。要检验快慢环是否对同一个负载阶跃重复动作，需同步记录供电轨及两路控制输出。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="domains" class="article-section reading-chapter" aria-labelledby="domains-title"><h2 id="domains-title">不同观测点对应不同控制带宽</h2><p>原图 1 和 7 给出移动 SoC 内的 CPU、GPU 以及外部 PMU。本文分析从 AP 负载附近欠压监测到供电侧长期补偿的控制路径。</p><p>图 1 把负载侧快速检测与外部较慢遥测分开。不同环路可能都要处理轨压阶跃，也可能分别关注瞬态、平均供电和温度。负载附近的欠压与整机热控制属于不同时间尺度。</p><p>图 2 展开一个环路先动作的场景。后来的环路收到相关 credit 后可减少补偿。独权 1 约束并发监测和补偿，独权 9 进一步要求同时响应同一变化时协调。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -80,6 +81,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12443260b2-fig-1-load" data-reading-target="us12443260b2-fig-1-load">AP 处理器负载</a><p>CPU 或 GPU 在工作切换时改变电流。监测电路关注同一个负载，也可从不同物理位置采样。</p></li><li><a href="#us12443260b2-fig-1-fast" data-reading-target="us12443260b2-fig-1-fast">片上快速监测</a><p>负载附近的欠压检测可服务最快的反应路径。</p></li><li><a href="#us12443260b2-fig-1-slow" data-reading-target="us12443260b2-fig-1-slow">较慢的遥测环路</a><p>电源侧电压、电流和温度有各自的响应范围。时标可表现为带宽或延迟。</p></li><li><a href="#us12443260b2-fig-1-local" data-reading-target="us12443260b2-fig-1-local">快速限制动作</a><p>可以对发射、有效时钟等直接施加限制。</p></li><li><a href="#us12443260b2-fig-1-reg" data-reading-target="us12443260b2-fig-1-reg">供电和频率控制</a><p>按较长时标改变供电状态或频率。原文图 2 的纳秒、微秒、毫秒窗口为实施例。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3；说明书归档段 0016、0019、0020、0021、0022、0023、0024、0025、0029、0030、0031、0036、0037、0038、0039；权利要求 1、3、5、6、7、8、12、13、14、15、16、17、20</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>cpu_idle_notify</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>快速与慢速传递函数</dt><dd>原图 1 的 14A–D</dd></div><div><dt>补偿路径</dt><dd>原图 1 的 16A–D</dd></div><div><dt>不同 K 时间域</dt><dd>原图 2 的 K1–K4</dd></div><div><dt>欠压、供电与温度监测</dt><dd>原图 3 的 UVD、Imon、ThermCtl</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -115,6 +117,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12443260b2-fig-2-begin" data-reading-target="us12443260b2-fig-2-begin">另一环路先开始补偿</a><p>较慢环路有时从趋势较早发现事件，它不总是最后开始反应。</p></li><li><a href="#us12443260b2-fig-2-credit" data-reading-target="us12443260b2-fig-2-credit">传递补偿状态</a><p>credit 表示其他环路正在做的动作或其补偿量，不等同于单独分配给 CPU 的瓦数额度。</p></li><li><a href="#us12443260b2-fig-2-apply" data-reading-target="us12443260b2-fig-2-apply">动作关联计算</a><p>CPMS 可按是否可能发现同一事件、动作是否互补决定如何分配 credit。</p></li><li><a href="#us12443260b2-fig-2-scale" data-reading-target="us12443260b2-fig-2-scale">后续减少重复动作</a><p>两路检测到一件事时，可减小甚至暂缓第二路动作。事件不同时仍需要分别处理。</p></li></ul>
   <p class="figure-evidence">原图 1、2；说明书归档段 0017、0018、0024、0029、0032、0033、0034、0035；权利要求 2、9、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>CPMS 控制</dt><dd>原图 2 的 30</dd></div><div><dt>遥测</dt><dd>原图 2 的 36A–C</dd></div><div><dt>credit 电路</dt><dd>原图 2 的 34A–C</dd></div><div><dt>节流</dt><dd>原图 2 的 32A–D</dd></div></dl></details>
 </figure></section><section id="coast" class="article-section reading-chapter" aria-labelledby="coast-title"><h2 id="coast-title">短时停驱动要先估计可用储能</h2><p>图 3 是说明书中的可选工作模式。PMU 停驱动前，协调器核对低功耗负载持续时间和电容提供的余量。期间监测负载侧电压，时钟逐步调整以维持时序。</p><p>当储能窗口接近结束时，先恢复调节器。分析时应分开输出桥高阻、轨电压缓慢下降和系统断电三个观察点。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -150,6 +153,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12443260b2-fig-3-check" data-reading-target="us12443260b2-fig-3-check">检查可用时间与裕量</a><p>使用负载耗能及可用的电容储能估计保持窗口，检查即将到来的负载。</p></li><li><a href="#us12443260b2-fig-3-first" data-reading-target="us12443260b2-fig-3-first">通知时钟控制先准备</a><p>时钟随轨压缓慢调节以维持余量。这里讨论的是可控的低负载供电状态。</p></li><li><a href="#us12443260b2-fig-3-tri" data-reading-target="us12443260b2-fig-3-tri">暂时释放调节器输出</a><p>PMU 可将桥臂置于高阻，先由负载侧的去耦电容提供电流。</p></li><li><a href="#us12443260b2-fig-3-recover" data-reading-target="us12443260b2-fig-3-recover">退出后恢复 retention 电压</a><p>达到窗口边界或出现唤醒要求时恢复供电，实施例用 PFM 维护低档电压。</p></li></ul>
   <p class="figure-evidence">原图 5；说明书归档段 0044、0045、0046、0047、0048、0049、0050</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>coast 状态机</dt><dd>原图 5 的 80、82–90</dd></div><div><dt>电源调节器</dt><dd>原图 1 的 PMU 12</dd></div><div><dt>时钟控制</dt><dd>原图 3 的 ClockCtl 48</dd></div></dl></details>
 </figure></section><section id="loadline" class="article-section reading-chapter" aria-labelledby="loadline-title"><h2 id="loadline-title">相同电压档位可采用不同的负载线策略</h2><p>图 4 把目标状态的最大电流限制与历史轨迹汇合。对存在可重用特征的任务，控制器可取满足 droop 边界的负载线斜率。工作或状态改变时再退出。</p><p>验证应对齐每个环路的采样时刻、控制信号与实际轨压。把单次负载阶跃在各观测点记录下来，可判断第二次限制是否重复，并比较响应时间和吞吐损失。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -181,6 +185,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12443260b2-fig-4-state" data-reading-target="us12443260b2-fig-4-state">当前或下一性能状态</a><p>状态表给出该域最大电流条件，决定候选负载线。</p></li><li><a href="#us12443260b2-fig-4-trace" data-reading-target="us12443260b2-fig-4-trace">先前的工作负载轨迹</a><p>可按 task、应用或线程保留电气事件。相同标签的后续负载仍需按当前实测边界检查。</p></li><li><a href="#us12443260b2-fig-4-estimate" data-reading-target="us12443260b2-fig-4-estimate">估计允许的负载线</a><p>先判断状态的默认斜率，再结合轨迹和可接受的 droop 计算候选。</p></li><li><a href="#us12443260b2-fig-4-pmu" data-reading-target="us12443260b2-fig-4-pmu">调节器接收参数</a><p>改变负载线属于调节器动作。状态变化后可恢复默认值或用新参数。</p></li></ul>
   <p class="figure-evidence">原图 6；说明书归档段 0050、0051、0052、0053、0054</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>负载线状态机</dt><dd>原图 6 的 100</dd></div><div><dt>轨迹与斜率检查</dt><dd>原图 6 的 106</dd></div><div><dt>退出调整</dt><dd>原图 6 的 108、110</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -238,7 +243,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#domains">不同观测点对应不同控制带宽</a></li><li><a href="#coast">短时停驱动要先估计可用储能</a></li><li><a href="#loadline">相同电压档位可采用不同的负载线策略</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#domains">不同观测点对应不同控制带宽</a></li><li><a href="#coast">短时停驱动要先估计可用储能</a></li><li><a href="#loadline">相同电压档位可采用不同的负载线策略</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

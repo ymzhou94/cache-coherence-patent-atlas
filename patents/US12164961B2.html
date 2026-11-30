@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12164961B2 用快慢两路能耗估计控制后台活动准入 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#inputs">客户端通知、快慢估计和后台活动准入</a></li><li><a href="#coalescing">以慢估计的覆盖终点为界拼接两路能耗</a></li><li><a href="#boundary">预算临界处的准入决定怎样变化</a></li><li><a href="#calibration">电池总耗能怎样校准慢估计中的组件能耗</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#inputs">客户端通知、快慢估计和后台活动准入</a></li><li><a href="#coalescing">以慢估计的覆盖终点为界拼接两路能耗</a></li><li><a href="#boundary">预算临界处的准入决定怎样变化</a></li><li><a href="#calibration">电池总耗能怎样校准慢估计中的组件能耗</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">快速引擎及时补上最近一段的能耗，慢速引擎校准较早的累计量。合成时保留同一时刻对齐的两个快速累计值，用差值填补慢速估计尚未覆盖的区间。后台活动准入控制器据合成能耗及预算决定允许、推迟或阻止后台活动。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>能耗合成器用慢估计覆盖早段，仅用快估计的增量补齐尾段。<p class="xnu-citation"><a href="#us12164961b2-fig-2-combine">图 2 · 将快增量拼接到慢估计</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0056</p></dd></div><div><dt>XNU</dt><dd>CPU 切换回调返回离核线程的能量估计，XNU 将它归集到线程及其 task。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm/machine_routines_common.c#L459"><code>recount_add_energy</code> · L459</a></p></dd></div><div><dt>关联</dt><dd>这个接口可标定快路径的归因对象。要验证合成值，另需慢估计覆盖的截止时刻，按同一时刻截取快路径累计值。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="inputs" class="article-section reading-chapter" aria-labelledby="inputs-title"><h2 id="inputs-title">客户端通知、快慢估计和后台活动准入</h2><p>操作系统将客户端后台活动的开始和结束通知交给能耗估计系统。快速引擎基于较少模型或输入较早出数，慢速引擎可使用更多功率模型、设备遥测或电池状态校准，更新较早区间内的估计值。</p><p>图 1 将估计值与预算分开流转。预算调节器可按固定周期补充能量预算。后台活动准入控制器从预算中减去合成累计能耗，再决定是否允许进程开始或继续。第 15–17 项用剩余能量小于 0 与大于等于 0 区分动作。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -87,6 +88,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12164961b2-fig-1-notify" data-reading-target="us12164961b2-fig-1-notify">活动开始／结束</a><p>后台客户端向操作系统发开始或结束通知。能耗估计系统可据此归因活动。</p></li><li><a href="#us12164961b2-fig-1-fast" data-reading-target="us12164961b2-fig-1-fast">快速能耗估计引擎</a><p>快速估计使用较少输入或模型，可及时反映最近增加的 CPU 工作。</p></li><li><a href="#us12164961b2-fig-1-slow" data-reading-target="us12164961b2-fig-1-slow">慢速能耗估计引擎</a><p>慢速估计可用更多模型，并利用遥测或电池状态校准较早区间。</p></li><li><a href="#us12164961b2-fig-1-combine" data-reading-target="us12164961b2-fig-1-combine">能耗合成器</a><p>每路输出都带覆盖截止时刻。合成器在同一时间坐标上拼接历史与近期。</p></li><li><a href="#us12164961b2-fig-1-budget" data-reading-target="us12164961b2-fig-1-budget">预算调节器</a><p>预算调节器独立补充可用能量。准入控制器用该预算减去后台活动累计能耗。</p></li><li><a href="#us12164961b2-fig-1-decision" data-reading-target="us12164961b2-fig-1-decision">继续／推迟／阻止</a><p>已有活动在余额不足时可被要求推迟；尚未开始的活动可被阻止。</p></li></ul>
   <p class="figure-evidence">原图 2、3、4、5；说明书归档段 0026、0027、0034、0035、0036、0037、0038、0039、0040、0041、0042、0043、0044、0045、0047、0048、0049；权利要求 1、2、6、7、10、11、14、15、16、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">10 项</span></summary><dl><div><dt>后台活动客户端</dt><dd>202</dd></div><div><dt>后台活动准入控制器</dt><dd>206</dd></div><div><dt>快速能耗估计引擎</dt><dd>302</dd></div><div><dt>慢速能耗估计引擎</dt><dd>308</dd></div><div><dt>能耗合成器</dt><dd>316</dd></div><div><dt>合成累计能耗</dt><dd>318</dd></div><div><dt>系统能量预算／预算调节器</dt><dd>320/322</dd></div><div><dt>快累计估计／慢累计估计</dt><dd>324/326</dd></div><div><dt>活动开始和结束通知</dt><dd>332/334/336</dd></div><div><dt>推迟和阻止信号</dt><dd>338/340</dd></div></dl></details>
 </figure></section><section id="coalescing" class="article-section reading-chapter" aria-labelledby="coalescing-title"><h2 id="coalescing-title">以慢估计的覆盖终点为界拼接两路能耗</h2><p>记最新慢估计覆盖到 tS，当前快速估计覆盖到 tC。只采用初始时刻到 tS 的慢估计，再加上快速累计量在 tS 到 tC 之间的增量。图 2 对齐接收时间戳与查询两端估计的逻辑顺序；图 4 用共享横轴展示慢估计更新前后的覆盖关系。</p><p>第 19 项描述同一历史区间的两种估计及其后的快速估计。原图 8C 将最新慢估计截止向右推进，快估计只保留未覆盖尾段。同一历史区间不会在合成结果里重复累计。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -122,6 +124,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12164961b2-fig-2-slow" data-reading-target="us12164961b2-fig-2-slow">慢累计值与覆盖时刻</a><p>接收最新可用的慢速累计值及其覆盖终点 tS。终点用同一时间坐标表示。</p></li><li><a href="#us12164961b2-fig-2-range" data-reading-target="us12164961b2-fig-2-range">查 tS 与 tC 累计值</a><p>快速引擎准备 tS、tC 两个端点的累计能耗。两者相减得到 tS 至 tC 的区间能耗。</p></li><li><a href="#us12164961b2-fig-2-combine" data-reading-target="us12164961b2-fig-2-combine">将快增量拼接到慢估计</a><p>拼接规则为慢速累计值加上两个快速累计值之差。</p></li><li><a href="#us12164961b2-fig-2-report" data-reading-target="us12164961b2-fig-2-report">发送合成累计能耗</a><p>合成量发给后台活动准入控制器。它可据新的累计量改变下一次决定。</p></li></ul>
   <p class="figure-evidence">原图 4、6、7、8C；说明书归档段 0037、0043、0044、0052、0053、0054、0055、0056、0057；权利要求 1、4、5、10、11、12、13、19、20</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>recount_add_energy</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>快估计与慢估计的时间戳</dt><dd>328/330</dd></div><div><dt>接收历史快速值、慢值与当前快速值</dt><dd>702/704/706</dd></div><div><dt>合成累计能耗</dt><dd>708</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -177,6 +180,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12164961b2-fig-4-old" data-reading-target="us12164961b2-fig-4-old">旧慢覆盖</a><p>旧慢覆盖时刻之后的累计增量由快估计承担，直到新的慢估计覆盖更多历史区间。</p></li><li><a href="#us12164961b2-fig-4-latest" data-reading-target="us12164961b2-fig-4-latest">新慢覆盖</a><p>原图 8C 的第二个慢覆盖时刻先于当前时刻。它把整个较早区间替换为新慢累计量。</p></li><li><a href="#us12164961b2-fig-4-fused" data-reading-target="us12164961b2-fig-4-fused">合成累计</a><p>合成结果的前一段取慢值 16.7 mWh，后段取快增量 5 mWh。两段不重叠，和为 21.7 mWh。</p></li><li><a href="#us12164961b2-fig-4-axis" data-reading-target="us12164961b2-fig-4-axis">时间刻度</a><p>0、1、3、4 分别表示初始、旧慢覆盖、更新后慢覆盖和当前。阶段间距为示意。</p></li></ul>
   <p class="figure-evidence">原图 6、8A、8B、8C；说明书归档段 0052、0053、0054、0055、0056、0057；权利要求 1、3、4、5、11、12、13、19、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>初始时刻</dt><dd>602</dd></div><div><dt>旧慢估计覆盖终点</dt><dd>604</dd></div><div><dt>新慢估计覆盖终点</dt><dd>802</dd></div><div><dt>当前时刻</dt><dd>606</dd></div></dl></details>
 </figure></section><section id="boundary" class="article-section reading-chapter" aria-labelledby="boundary-title"><h2 id="boundary-title">预算临界处的准入决定怎样变化</h2><p>图表 3 用同一段活动做算例。预算为 16 mJ 时，早段若暂用 11 mJ 快估计，加后段 4 mJ 得 15 mJ。收到覆盖同窗的 14 mJ 慢估计后，合成值改为 18 mJ，剩余额度从 +1 mJ 变成 −2 mJ。</p><p>实际控制还受快速估计偏差和更新延迟影响。若新的短时后台负载未包含在快速模型输入中，这一路也可能低估能耗。说明书给出的原图 8A–8C 使用 mWh；表里的 mJ 是另设预算的教学输入。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -193,6 +197,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="对同一个后台活动区间，准入结果可能在校准后改变"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">当时可用信息</th><th scope="col">早段能耗</th><th scope="col">近期能耗</th><th scope="col">合成量</th><th scope="col">预算剩余</th></tr></thead><tbody><tr id="fig-3-fast"><th scope="row">只收到快估计</th><td>11 mJ</td><td>4 mJ</td><td>15 mJ</td><td>+1 mJ</td></tr><tr id="fig-3-slow"><th scope="row">收到早段慢估计</th><td>14 mJ</td><td>4 mJ</td><td>18 mJ</td><td>−2 mJ</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-fast" data-reading-target="fig-3-fast">只收到快估计</a><p>只有两段快估计时，合成 15 mJ，剩余 +1 mJ。</p></li><li><a href="#fig-3-slow" data-reading-target="fig-3-slow">收到早段慢估计</a><p>同一早段改用慢估计后增加 3 mJ，合成 18 mJ，剩余 −2 mJ。活动已起则可推迟，未开始则可阻止。</p></li></ul>
   <p class="figure-evidence">原图 5、8C；说明书归档段 0035、0047、0048、0049、0053、0054、0057；权利要求 14、15、16、17、19</p>
+  
 
 </figure></section><section id="calibration" class="article-section reading-chapter" aria-labelledby="calibration-title"><h2 id="calibration-title">电池总耗能怎样校准慢估计中的组件能耗</h2><p>原图 3 的慢速估计在功率模型以外还可用设备遥测和电池电量检测。组件功率模型给出同一历史窗口内各组件的消耗估计，电池提供该窗口的总耗能参照。原文允许比较两者并校正功率模型。组件遥测配合客户端活动起止，帮助估计其中属于后台活动的能耗。</p><p>图 5 区分总量参照与软件归因。电池总耗能含前台和后台等工作，输出给合成器的是归属于后台活动的慢累计估计。说明书没有给出按客户端分配总耗能的具体公式。校准所用的设备信号和处理窗口可解释为何这一条路径覆盖到较早的时间。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -233,6 +238,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12164961b2-fig-5-battery" data-reading-target="us12164961b2-fig-5-battery">电池电量检测</a><p>电池电量检测器能记录所用窗口的总耗能。其观测范围覆盖设备，并不提供独立进程的实际能耗读数。</p></li><li><a href="#us12164961b2-fig-5-calibrate" data-reading-target="us12164961b2-fig-5-calibrate">慢引擎中的模型校准</a><p>将组件模型的估计与电池总耗能对照。说明书允许用差异调整模型，没有给固定比例算法。</p></li><li><a href="#us12164961b2-fig-5-activity" data-reading-target="us12164961b2-fig-5-activity">设备遥测及活动区间</a><p>设备遥测和客户端活动起止为归因提供活动窗口，组件能耗由模型估计。</p></li><li><a href="#us12164961b2-fig-5-slow" data-reading-target="us12164961b2-fig-5-slow">慢累计估计与时间戳</a><p>输出是后台活动慢累计估计与覆盖时刻。图 2、图 4 使用这个时刻区分快值与慢值。</p></li></ul>
   <p class="figure-evidence">原图 3、4；说明书归档段 0037、0038、0039、0040、0041、0043、0044、0045；权利要求 1、2、6、7、10、11、14、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>慢速能耗估计引擎</dt><dd>308</dd></div><div><dt>组件功率模型</dt><dd>310</dd></div><div><dt>设备遥测</dt><dd>312</dd></div><div><dt>电池电量检测</dt><dd>314</dd></div><div><dt>慢累计估计与覆盖时刻</dt><dd>326/330</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -308,7 +314,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#inputs">客户端通知、快慢估计和后台活动准入</a></li><li><a href="#coalescing">以慢估计的覆盖终点为界拼接两路能耗</a></li><li><a href="#boundary">预算临界处的准入决定怎样变化</a></li><li><a href="#calibration">电池总耗能怎样校准慢估计中的组件能耗</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#inputs">客户端通知、快慢估计和后台活动准入</a></li><li><a href="#coalescing">以慢估计的覆盖终点为界拼接两路能耗</a></li><li><a href="#boundary">预算临界处的准入决定怎样变化</a></li><li><a href="#calibration">电池总耗能怎样校准慢估计中的组件能耗</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

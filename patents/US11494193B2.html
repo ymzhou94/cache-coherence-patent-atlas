@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11494193B2 协处理器完成工作时，CLPC 用哪一个控制量恢复 CPU · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#handoff">保存点在卸载提交，重置点在结果交付</a></li><li><a href="#overlap">CPU 忙闲计数决定恢复幅度</a></li><li><a href="#deadline">完成时限反馈是说明书的另一条控制路径</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#handoff">保存点在卸载提交，重置点在结果交付</a></li><li><a href="#overlap">CPU 忙闲计数决定恢复幅度</a></li><li><a href="#deadline">完成时限反馈是说明书的另一条控制路径</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">卸载前按线程组保存 CPU 的 control effort。结果交付后，用保存值计算新的控制初值。对工作高度串行的情况，可以恢复更高的初值，以缩短 CPU 恢复执行后的爬坡。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>协处理器的结果返回给 CPU 线程组时，专利按卸载前保存的 control effort 设置 CPU 控制初值。<p class="xnu-citation"><a href="#us11494193b2-fig-1-done">图 1 · 协处理结果就绪</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0126</p></dd></div><div><dt>XNU</dt><dd>驱动通过设备工作的结束回调把 token 对应的线程组上下文交给性能控制接口。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L510"><code>IOPerfControlClient::workEnd</code> · L510</a></p></dd></div><div><dt>关联</dt><dd>可用同一 token 对齐该项卸载的开始与结束。控制器在 CPU 可消费结果前是否已经更新 CE 或 OPP，需要额外的控制器或生效时戳。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="handoff" class="article-section reading-chapter" aria-labelledby="handoff-title"><h2 id="handoff-title">保存点在卸载提交，重置点在结果交付</h2><p>原图 3 明确给出 AP 的 CPU complex、OS 服务和 GPU 或神经引擎接力。说明书 0056 和 0063 将工作提交方定义为运行 OS 程序的应用处理器，独权则约束跨处理器与协处理器的控制量保存和重置。</p><p>图 1 将 OS 提交、协处理完成通知和 CLPC 对同一线程组的控制串起来。保存值用于处理器侧控制。协处理器仍有自己的控制量。</p><p>CPU 的 OS 线程是否就绪、何时重新被调度，以及 CPU 何时达到选定的 DVFS 状态，属于不同事件。独权规定的是 control effort 的保存与重置时点。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -82,6 +83,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11494193b2-fig-1-submit" data-reading-target="us11494193b2-fig-1-submit">提交协处理工作</a><p>同一线程组的处理器和协处理器各有对应控制量。提交本身并不说明 CPU 何时被调度。</p></li><li><a href="#us11494193b2-fig-1-save" data-reading-target="us11494193b2-fig-1-save">保存 CPU control effort</a><p>记录卸载边界上的 CPU 控制量。工作卸载期间 CLPC 普通反馈仍可改变 CPU 当前值。</p></li><li><a href="#us11494193b2-fig-1-done" data-reading-target="us11494193b2-fig-1-done">协处理结果就绪</a><p>驱动通知结束；工作结果送回处理器时进入独权规定的重置边界。</p></li><li><a href="#us11494193b2-fig-1-seed" data-reading-target="us11494193b2-fig-1-seed">重新设置 CPU 控制初值</a><p>界面能选择从保存值、或从其派生量起步，不用等待普通反馈从低值逐步上调。</p></li></ul>
   <p class="figure-evidence">原图 3、11、12；说明书归档段 0055、0056、0057、0061、0117、0118、0121、0124、0125、0126、0127；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00012" aria-label="原文权利要求 12">12</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>IOPerfControlClient::workEnd</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>处理器 complex</dt><dd>原图 3 的 111</dd></div><div><dt>操作系统与 I/O 驱动</dt><dd>原图 3 的 120、2210、2220</dd></div><div><dt>GPU</dt><dd>原图 3 的 2230</dd></div><div><dt>保存与恢复</dt><dd>原图 11 的 1108A、1110A</dd></div><div><dt>结果通知与恢复</dt><dd>原图 12 的 1214–1218</dd></div></dl></details>
 </figure></section><section id="overlap" class="article-section reading-chapter" aria-labelledby="overlap-title"><h2 id="overlap-title">CPU 忙闲计数决定恢复幅度</h2><p>图 2 示出等待结果与准备后一帧两种路径。前者在协处理窗口内几乎没有 CPU busy，后者可用这段时间继续计算。图 3 按这两个计数边界生成串行程度因子。</p><p>在原文给出的乘积示例中，控制下限等于保存 CE 乘以串行程度、耗时函数和策略因子。完全串行且另外两项取 1 时，可以恢复保存值。流水化使串行因子趋近于 0。权利要求 3–5 分别约束不同缩放因子。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -145,6 +147,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11494193b2-fig-2-s-cpu" data-reading-target="us11494193b2-fig-2-s-cpu">串行情形的 CPU</a><p>CPU 先准备然后等待协处理结果。协处理执行窗口内的 CPU busy 差分接近零。</p></li><li><a href="#us11494193b2-fig-2-s-gpu" data-reading-target="us11494193b2-fig-2-s-gpu">同一工作项的协处理器</a><p>图中两个计算阶段属于同一个工作项。完成边界用于读第二份时间和 busy 计数。</p></li><li><a href="#us11494193b2-fig-2-p-cpu" data-reading-target="us11494193b2-fig-2-p-cpu">流水化情形的 CPU</a><p>前一帧在协处理器上处理期间，CPU 可准备后一帧，因此不必按完全串行情形抬高起点。</p></li><li><a href="#us11494193b2-fig-2-p-gpu" data-reading-target="us11494193b2-fig-2-p-gpu">流水化情形的协处理器</a><p>两个 work item 在 CPU 和协处理器间重叠，观察窗仍以同一个协处理工作项为准。</p></li></ul>
   <p class="figure-evidence">原图 13A、13B、13C、14；说明书归档段 0128、0129、0130、0131、0132、0133、0134、0137、0138、0139；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>完全串行</dt><dd>原图 13A</dd></div><div><dt>流水化</dt><dd>原图 13B</dd></div><div><dt>部分重叠</dt><dd>原图 13C</dd></div><div><dt>两个计数采样点</dt><dd>原图 14 的 1406、1412</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -176,6 +179,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11494193b2-fig-3-stored" data-reading-target="us11494193b2-fig-3-stored">提交侧的 CE 保存值</a><p>同一个线程组离开 CPU 时记录该值，后续按组恢复。</p></li><li><a href="#us11494193b2-fig-3-scale" data-reading-target="us11494193b2-fig-3-scale">串行度和工作时长</a><p>计算窗口从协处理工作开始到完成。公式示例的 S 为 1 减去这一段 CPU busy 时长占比。</p></li><li><a href="#us11494193b2-fig-3-floor" data-reading-target="us11494193b2-fig-3-floor">CLPC 初值计算</a><p>说明书的一种策略用 S、时长函数和调节因子缩放保存值。独权允许其他派生方式。</p></li><li><a href="#us11494193b2-fig-3-cpu" data-reading-target="us11494193b2-fig-3-cpu">处理器侧状态控制</a><p>该初值能影响 DVFS 状态或执行资源。实际 OPP 生效要另看硬件切换。</p></li></ul>
   <p class="figure-evidence">原图 11、14；说明书归档段 0118、0133、0134、0135、0136、0137、0138、0139、0140、0141、0142；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>CE 保存点</dt><dd>原图 11 的 1108A</dd></div><div><dt>串行程度计算</dt><dd>原图 14 的 1414</dd></div><div><dt>floor 计算</dt><dd>原图 14 的 1416</dd></div><div><dt>控制量恢复</dt><dd>原图 14 的 1418</dd></div></dl></details>
 </figure></section><section id="deadline" class="article-section reading-chapter" aria-labelledby="deadline-title"><h2 id="deadline-title">完成时限反馈是说明书的另一条控制路径</h2><p>图 4 把 deadline 超前或落后的误差分给 CPU 和 GPU。归档 0178 指出单独执行只能估计关键性的一部分。两个引擎并行执行仍可能存在关键路径。</p><p>复核时比较相同 GPU 工作时长、不同 CPU 重叠度的窗口，记录保存与恢复的 CE、实际 OPP、结果交付至下一段完成的时间以及额外能量。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -207,6 +211,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11494193b2-fig-4-time" data-reading-target="us11494193b2-fig-4-time">每个引擎的时间计数</a><p>独占工作时长是关键执行时长的下界，重叠时段也可能包含关键路径。</p></li><li><a href="#us11494193b2-fig-4-err" data-reading-target="us11494193b2-fig-4-err">deadline 误差分配</a><p>数据还包含工作起止和 deadline。分配路径可带入串行程度和效率权重。</p></li><li><a href="#us11494193b2-fig-4-cpu" data-reading-target="us11494193b2-fig-4-cpu">CPU 可扩展性模型</a><p>配给 CPU 的误差输入 CPU 控制量模型。</p></li><li><a href="#us11494193b2-fig-4-gpu" data-reading-target="us11494193b2-fig-4-gpu">GPU PI 路径</a><p>原图 19 示例用 PI 计算 GPU 控制量。与返回时的重置机制采用不同触发条件。</p></li></ul>
   <p class="figure-evidence">原图 15B、17A、19；说明书归档段 0148、0149、0156、0158、0159、0176、0178、0179、0181、0187</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>关键执行时间</dt><dd>原图 15B 的 1521C、1522C</dd></div><div><dt>误差分配</dt><dd>原图 19 的 1906</dd></div><div><dt>CPU 可扩展性模型</dt><dd>原图 19 的 1902</dd></div><div><dt>GPU PI 控制器</dt><dd>原图 19 的 1903</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -257,7 +262,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#handoff">保存点在卸载提交，重置点在结果交付</a></li><li><a href="#overlap">CPU 忙闲计数决定恢复幅度</a></li><li><a href="#deadline">完成时限反馈是说明书的另一条控制路径</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#handoff">保存点在卸载提交，重置点在结果交付</a></li><li><a href="#overlap">CPU 忙闲计数决定恢复幅度</a></li><li><a href="#deadline">完成时限反馈是说明书的另一条控制路径</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

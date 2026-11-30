@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11941401B1 返回地址预测附带后续取指宽度和 bank · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#return-target">同一个 RET 可对应多个续段，参数随返回地址选择</a></li><li><a href="#training">先实测续段布局，再在 call 或 return 取参数</a></li><li><a href="#correction">错误提示不会改变需要验证的返回地址</a></li><li><a href="#capacity">预测表容量与调用结构决定训练的复用率</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#return-target">同一个 RET 可对应多个续段，参数随返回地址选择</a></li><li><a href="#training">先实测续段布局，再在 call 或 return 取参数</a></li><li><a href="#correction">错误提示不会改变需要验证的返回地址</a></li><li><a href="#capacity">预测表容量与调用结构决定训练的复用率</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">用 RAS 的返回地址访问一份单独的续段参数表。首次返回学习宽度和方向预测 bank，之后在 call 侧将参数一并压栈，或在 return 侧据已取出的地址查表，合成带提示的请求。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>前端用从 RAS 取出的返回地址查参数表，得到续取的宽度和分支预测 bank 提示。<p class="xnu-citation"><a href="#us11941401b1-fig-1-pred">图 1 · 参数表按已见的返回地址索引</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0039</p></dd></div><div><dt>XNU</dt><dd>KPC 读取当前 CPU 上由掩码选中的可配置计数器。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/kern/kpc_common.c#L316"><code>kpc_get_configurable_counters</code> · L316</a></p></dd></div><div><dt>关联</dt><dd>在同一 CPU 反复运行相同 call 和 return，可比较首次与训练后的取指效果。若返回目标一直正确，仍需独立观测返回参数表的命中才能确认宽度或 bank 变化。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="return-target" class="article-section reading-chapter" aria-labelledby="return-target-title"><h2 id="return-target-title">同一个 RET 可对应多个续段，参数随返回地址选择</h2><p>原图 1–4 把返回预测元数据用于 CPU 内部的指令取数和分支方向预测。原图 10 给出装有 CPU 的 SoC 及手机用途。</p><p>同一子程序可被不同 call site 调用，RET 的地址相同，后继不同。RAS 通过调用关系解析地址。按这个返回地址找到宽度和 bank 后，前端把宽度带给 I-cache，把 bank 和地址带给方向预测器。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -81,6 +82,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11941401b1-fig-1-ras" data-reading-target="us11941401b1-fig-1-ras">地址来自 call 后继指令</a><p>call 时 push 后继地址，匹配 return 取栈顶。同一函数从不同 call site 调用可得到不同续段。</p></li><li><a href="#us11941401b1-fig-1-pred" data-reading-target="us11941401b1-fig-1-pred">参数表按已见的返回地址索引</a><p>这里取到的是续段的宽度、预测表 bank 等元数据。与 RAS 关联时还可把参数随地址一起入栈。</p></li><li><a href="#us11941401b1-fig-1-req" data-reading-target="us11941401b1-fig-1-req">返回请求带三个不同字段</a><p>续段起点决定 I-cache 地址；宽度决定结束位置；bank 字段引导条件分支预测查询。</p></li><li><a href="#us11941401b1-fig-1-inst" data-reading-target="us11941401b1-fig-1-inst">续段仍由 I-cache 提供</a><p>本方案的返回预测电路给元数据。专利 US12373215B2 的 RFS 另存指令内容并可绕过相应 I-cache 请求。</p></li></ul>
   <p class="figure-evidence">原图 1、2、6；说明书归档段 0010、0011、0012、0013、0014、0016、0017、0020、0021、0022、0023、0038、0039、0082、0083、0084；权利要求 1、2、3、4、6、7、10、16</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>kpc_get_configurable_counters</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>返回地址栈</dt><dd>原图 1：110</dd></div><div><dt>返回预测表</dt><dd>原图 1：130</dd></div><div><dt>返回请求及参数</dt><dd>原图 1：175、160</dd></div><div><dt>取指宽度与 bank</dt><dd>原图 2：261、263</dd></div></dl></details>
 </figure></section><section id="training" class="article-section reading-chapter" aria-labelledby="training-title"><h2 id="training-title">先实测续段布局，再在 call 或 return 取参数</h2><p>首次 call 的参数表未命中时仍记录返回地址。等对应 return 后，用正常取回的续段和方向预测查询结果生成一项。已有项时，原图 1 的两种实现分别把查表安排在 call 或 return；call 端查表可减少 return 上的串行访问，但栈要增加元数据字段。方法独权 10 明确要求前一种 push/pop 参数方式。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -119,6 +121,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11941401b1-fig-2-miss" data-reading-target="us11941401b1-fig-2-miss">初次 call 的查表 miss 说明续段参数未知</a><p>仍正常 push 返回地址，识别 RET 后可用地址发出全宽请求。</p></li><li><a href="#us11941401b1-fig-2-learn" data-reading-target="us11941401b1-fig-2-learn">初次 return 的实际续段用于确定宽度和 bank</a><p>I-cache 的全宽结果和分支预测器的 bank 状态为建项提供数据。</p></li><li><a href="#us11941401b1-fig-2-early" data-reading-target="us11941401b1-fig-2-early">后续 call 可以先读取元数据</a><p>在 call 侧把地址与参数一起 push，把参数表访问移出 return 的依赖链。</p></li><li><a href="#us11941401b1-fig-2-late" data-reading-target="us11941401b1-fig-2-late">也可在后续 return 时用刚 pop 的地址查表</a><p>RAS 项更窄，但 return 的地址路径之后还要串行访问返回预测表。</p></li></ul>
   <p class="figure-evidence">原图 1、4、6、7；说明书归档段 0021、0022、0023、0024、0035、0037、0038、0039、0052、0053、0054、0055、0080、0082、0083、0087、0088、0089；权利要求 1、2、3、4、10、13</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>两种取参时机</dt><dd>原图 1：系统 100a、100b</dd></div><div><dt>创建表项的来源</dt><dd>原图 4：返回地址、宽度及 bank</dd></div><div><dt>查询与训练方法</dt><dd>原图 6：634、638；原图 7：710、720</dd></div></dl></details>
 </figure></section><section id="correction" class="article-section reading-chapter" aria-labelledby="correction-title"><h2 id="correction-title">错误提示不会改变需要验证的返回地址</h2><p>原图 3 的宽度如果停在后续控制转移之前，前端可以取回全宽组后重算。方向预测器错开 bank 时可用其他 bank 的查找结果反馈。最终应分别测量窄读减少的字节数、少激活的 bank 和恢复额外请求。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -153,6 +156,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11941401b1-fig-3-hints" data-reading-target="us11941401b1-fig-3-hints">一项预测保存两个互补提示</a><p>宽度用于取指数据量，bank 是条件分支历史的查找提示。两个字段各有失效方式。</p></li><li><a href="#us11941401b1-fig-3-ic" data-reading-target="us11941401b1-fig-3-ic">修正取指范围</a><p>原图 3 的宽度覆盖到后续分支。若在该分支前错误截断，实施例重取全宽组，再按分支位置更正。</p></li><li><a href="#us11941401b1-fig-3-bp" data-reading-target="us11941401b1-fig-3-bp">修正 bank 选择</a><p>指定 bank 找不到条目时可查其他 bank。没有适用条件分支时可以撤销 bank 指示。</p></li><li><a href="#us11941401b1-fig-3-update" data-reading-target="us11941401b1-fig-3-update">把修正写回原返回地址对应条目</a><p>之后同一续段请求得到新的提示。更正代价分别落在 I-cache 和方向预测器流量。</p></li></ul>
   <p class="figure-evidence">原图 2、3；说明书归档段 0038、0039、0040、0041、0042、0044、0045、0048、0049、0050、0076、0077；权利要求 6、7、11、12、16、18、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>指定方向预测 bank</dt><dd>原图 2：263、275a–275c</dd></div><div><dt>截断后的取指组</dt><dd>原图 3：目标地址、宽度和后续分支</dd></div><div><dt>全宽取指范围</dt><dd>原图 3：390</dd></div></dl></details>
 </figure></section><section id="capacity" class="article-section reading-chapter" aria-labelledby="capacity-title"><h2 id="capacity-title">预测表容量与调用结构决定训练的复用率</h2><p>原图 4、7 给出从 LFSR 选择入口位置开始扫描的例子。相应位置没有可用槽时调节条目计数，达到阈值才覆盖。这样定期反复返回的地址更可能命中已有参数。母案独权围绕返回地址训练和消费，继续申请 US12430134B2 的独权指向顺序取指地址及其元数据。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -190,6 +194,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11941401b1-fig-4-lfsr" data-reading-target="us11941401b1-fig-4-lfsr">LFSR 只用于选择代表性搜索起点</a><p>返回地址仍是验证相关表项的关键字。不同实现也可用另一种选项策略。</p></li><li><a href="#us11941401b1-fig-4-search" data-reading-target="us11941401b1-fig-4-search">从该起点扫描空闲项</a><p>遇到有效项可顺序扫描后续槽位。剩余空槽优先用作分配。</p></li><li><a href="#us11941401b1-fig-4-age" data-reading-target="us11941401b1-fig-4-age">找不到空位才调整相应计数</a><p>对候选项减计数是一个实施方式，命中项可增计数至上限。</p></li><li><a href="#us11941401b1-fig-4-write" data-reading-target="us11941401b1-fig-4-write">新项更新地址、宽度及 bank 元数据</a><p>计数到阈的有效项可以被替换。没有候选项达到条件时，未命中的返回继续走普通请求。</p></li></ul>
   <p class="figure-evidence">原图 4、7；说明书归档段 0052、0053、0054、0055、0056、0057、0058、0059、0087、0088、0089、0090、0091、0092、0093；权利要求 5、13、14</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>线性反馈移位寄存器</dt><dd>原图 4：480</dd></div><div><dt>表中的已有项及空槽</dt><dd>原图 4：450a、450b</dd></div><div><dt>分配与计数调整</dt><dd>原图 7：730、740、750、760</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -256,7 +261,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#return-target">同一个 RET 可对应多个续段，参数随返回地址选择</a></li><li><a href="#training">先实测续段布局，再在 call 或 return 取参数</a></li><li><a href="#correction">错误提示不会改变需要验证的返回地址</a></li><li><a href="#capacity">预测表容量与调用结构决定训练的复用率</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#return-target">同一个 RET 可对应多个续段，参数随返回地址选择</a></li><li><a href="#training">先实测续段布局，再在 call 或 return 取参数</a></li><li><a href="#correction">错误提示不会改变需要验证的返回地址</a></li><li><a href="#capacity">预测表容量与调用结构决定训练的复用率</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

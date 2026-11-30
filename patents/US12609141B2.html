@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12609141B2 按客户端需求限制内存的时钟门控和电源门控 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#paths">内存请求和旁带运行参数各有接收方</a></li><li><a href="#wake">从通道 A 的首笔请求开始提前唤醒通道 B</a></li><li><a href="#per-resource">GPU、显示和软件可以给不同资源设不同的下限</a></li><li><a href="#diedecision">跨裸片协调只纳入能访问该资源的客户端</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#paths">内存请求和旁带运行参数各有接收方</a></li><li><a href="#wake">从通道 A 的首笔请求开始提前唤醒通道 B</a></li><li><a href="#per-resource">GPU、显示和软件可以给不同资源设不同的下限</a></li><li><a href="#diedecision">跨裸片协调只纳入能访问该资源的客户端</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">PMGR 将运行参数变成按资源的电源状态下限，内存控制器在允许范围内门控；如果近期可能有跨通道访问，还能借第一笔请求选择提前唤醒其他通道。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>异构客户端把操作参数交给电源控制器，作为内存资源的最低电源状态输入。<p class="xnu-citation"><a href="#us12609141b2-fig-1-hint">图 1 · 客户端运行参数</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0021</p></dd></div><div><dt>XNU</dt><dd>IOPerfControlClient::workBegin 按设备、token 和 thread group 通知工作开始。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L504"><code>workBegin</code> · L504</a></p></dd></div><div><dt>关联</dt><dd>驱动事件可以标出哪个设备刚进入工作期。要检验它是否阻止门控，仍需同一客户端的未完成内存事务、floor 请求以及资源的实际门控状态。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="paths" class="article-section reading-chapter" aria-labelledby="paths-title"><h2 id="paths-title">内存请求和旁带运行参数各有接收方</h2><p>图 1 上方的内存请求经互连发给内存控制器，下方的运行参数交给电源管理电路。参数可以来自客户端直接报告，也可以由互连估计。例如客户端无法报告在途事务状态时，互连可按带滞回的活动指示生成替代量。其他输入包括偏重性能或低功耗的负载类型，以及请求保留资源的下限有效位。</p><p>映射电路把客户端参数变为多位 KeepAlive。每个客户端可用不同配置，映射结果也可按资源变化。PMGR 对同一资源合并要求，选各方所需的最活跃状态。内存控制器执行内存访问，也按实际条件限制时钟门控（clock gating）和电源门控（power gating）。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -92,6 +93,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12609141b2-fig-1-access" data-reading-target="us12609141b2-fig-1-access">访问资源</a><p>上方实线是访问路径。控制器访问内存缓存或 DRAM 通道控制电路等；访问所走互连可以因实施例而变。</p></li><li><a href="#us12609141b2-fig-1-hint" data-reading-target="us12609141b2-fig-1-hint">客户端运行参数</a><p>旁带提供未完成请求、倾向性能或低功耗的负载分类与下限请求有效位。未完成请求指示可以是布尔位，也可以是数量。</p></li><li><a href="#us12609141b2-fig-1-limit" data-reading-target="us12609141b2-fig-1-limit">电源状态下限</a><p>每个客户端映射到电源状态要求。PMGR 逐资源选所需的最活跃状态。内存控制器可按自身空闲逻辑门控，动作不能让资源进入更深状态。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3；说明书归档段 0003、0007、0011、0012、0013、0016、0019、0020、0021、0022、0023、0024、0025、0026、0027、0028、0029、0030、0031、0032、0035、0041；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>workBegin</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>异构客户端</dt><dd>FIG. 1 · 118 / 120</dd></div><div><dt>请求互连</dt><dd>FIG. 1 · 116</dd></div><div><dt>内存控制器</dt><dd>FIG. 1 · 112</dd></div><div><dt>内存资源</dt><dd>FIG. 1 · 102</dd></div><div><dt>电源管理电路 PMGR</dt><dd>FIG. 1 · 114</dd></div><div><dt>下限映射电路</dt><dd>FIG. 2 · 202</dd></div><div><dt>未完成请求 / 负载 / 下限请求的输入逻辑</dt><dd>FIG. 3 · 340 / 342 / 346</dd></div></dl></details>
 </figure></section><section id="wake" class="article-section reading-chapter" aria-labelledby="wake-title"><h2 id="wake-title">从通道 A 的首笔请求开始提前唤醒通道 B</h2><p>图 2 的第一笔请求只抵达通道 A。若电源管理电路允许并行唤醒，它还会解除通道 B 的门控。给定示例中，通道 B 在第二笔请求抵达前已可服务。按需策略则要等第二笔请求到达通道 B 后再解除门控。</p><p>控制器未提前知道第二笔请求一定落到 B。若后续访问很快会跨通道，提前唤醒能让两段等待重叠；若始终只访问 A，B 被提前唤醒可能增加能耗。模型给定通道 B 的退出时间 W、两笔请求相隔 Δ，从 B 请求到达起，提前和按需两种策略的唤醒等待分别为 max(0, W−Δ) 和 W，假设提前动作可自 A 请求到达开始。分析实机时可在发起唤醒、通道就绪、首笔请求服务三个位置分别计时。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -142,6 +144,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12609141b2-fig-2-trigger" data-reading-target="us12609141b2-fig-2-trigger">A 请求触发选择</a><p>通道 A 的首次请求已足以触发评估。PMGR 根据客户端运行参数决定是否也唤醒其他通道。</p></li><li><a href="#us12609141b2-fig-2-b-early" data-reading-target="us12609141b2-fig-2-b-early">B 在后续请求前就绪</a><p>例中通道 B 未收到它自己的请求，却先退出门控。随后的 B 请求到达时，取数路径无需再等 B 唤醒。</p></li><li><a href="#us12609141b2-fig-2-b-demand" data-reading-target="us12609141b2-fig-2-b-demand">等到 B 也有请求才唤醒</a><p>保留按需唤醒时，B 的请求到达后才发起退出。请求至控制器可处理该请求的等待包括本次退出门控。</p></li><li><a href="#us12609141b2-fig-2-service-demand" data-reading-target="us12609141b2-fig-2-service-demand">退出门控后才能服务</a><p>如果 B 的后续请求来得更早，它仍需等待尚未重叠的部分。若 B 没有收到请求，前置唤醒则可能提高能耗。图中顺序与距离为解释性示例。</p></li></ul>
   <p class="figure-evidence">原图 3；说明书归档段 0004、0005、0007、0008、0017、0033、0047、0069；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>并行通道唤醒控制</dt><dd>FIG. 3 · Parallel channel controller wakeup control</dd></div><div><dt>电源管理电路 PMGR</dt><dd>FIG. 3 · 114</dd></div><div><dt>受控内存资源</dt><dd>FIG. 1 · 102</dd></div></dl></details>
 </figure></section><section id="per-resource" class="article-section reading-chapter" aria-labelledby="per-resource-title"><h2 id="per-resource-title">GPU、显示和软件可以给不同资源设不同的下限</h2><p>表 3 的 GPU 和显示都允许对 DRAM 通道控制电路（DCS）执行某些门控，但显示要求互连网络接口保持活跃。两侧都禁止拆除特定链路。拆链前要确认信用已归还、应答已收齐；保留它可避免重新建立链路的等待，也可能延后进入相关互连门控的时机。</p><p>图 5 在硬件路径旁边加了一条软件请求。软件通过寄存器选 KeepAlive，再选该客户端对应的门控动作。本例里硬件原本允许关时钟和关电源，软件更严格，只允许关时钟。合并后内存控制器仍可在适当时候关时钟，电源却须保持。说明书另外还让 PMGR 控制并行通道唤醒、内存自刷新和 PLL 功率，具体信号各自作用于不同硬件。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -158,6 +161,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="GPU 和显示单元的下限要按资源分别合并"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">受控对象（说明书示例）</th><th scope="col">GPU 所选 CPG 动作</th><th scope="col">显示所选 CPG 动作</th><th scope="col">合并后的约束</th></tr></thead><tbody><tr id="fig-3-dcs"><th scope="row">DRAM 通道控制电路 DCS</th><td>允许一项或多项门控</td><td>允许一项或多项门控</td><td>可执行受允许的门控</td></tr><tr id="fig-3-fabric"><th scope="row">互连网络接口</th><td>允许一项或多项门控</td><td>要求限制相关门控</td><td>禁止该例中的门控动作</td></tr><tr id="fig-3-link"><th scope="row">特定互连链路</th><td>禁止拆除</td><td>禁止拆除</td><td>禁止拆除</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-fabric" data-reading-target="fig-3-fabric">互连网络接口</a><p>GPU 允许互连网络接口门控，显示单元限制这类动作，合并后接口维持较活跃状态。</p></li><li><a href="#fig-3-link" data-reading-target="fig-3-link">特定互连链路</a><p>两侧都要求禁止链路拆除。要保留信用与确认状态的链路退出，与阻止时钟门控是不同控制。</p></li><li><a href="#fig-3-dcs" data-reading-target="fig-3-dcs">DRAM 通道控制电路 DCS</a><p>该例允许部分 DCS 门控。哪项允许、是否立即实施由所选动作及实际进入条件决定。</p></li></ul>
   <p class="figure-evidence">原图 3；说明书归档段 0023、0024、0031、0035、0041、0042、0043、0044、0045、0049；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00011" aria-label="原文权利要求 11">11</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>GPU 示例所选 CPG 动作</dt><dd>FIG. 3 · 308N</dd></div><div><dt>显示单元示例所选 CPG 动作</dt><dd>FIG. 3 · 310A</dd></div><div><dt>逐资源合并电源状态下限的控制电路</dt><dd>FIG. 3 · 362</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -197,6 +201,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12609141b2-fig-5-keepalive-sw" data-reading-target="us12609141b2-fig-5-keepalive-sw">软件 KeepAlive</a><p>固件或 CPU 上的软件可以经寄存器提交目标资源的下限。软件得到自己的 KeepAlive，按配置选中该客户端的动作集合。</p></li><li><a href="#us12609141b2-fig-5-vote-hw" data-reading-target="us12609141b2-fig-5-vote-hw">允许时钟和电源门控</a><p>图示的硬件动作允许时钟门控与电源门控。实际映射可由客户端及资源的配置选择。</p></li><li><a href="#us12609141b2-fig-5-vote-sw" data-reading-target="us12609141b2-fig-5-vote-sw">只允许时钟门控</a><p>图示软件请求只允许时钟门控。两个动作先按资源分别比较，软件没有绕过内存控制器执行门控。</p></li><li><a href="#us12609141b2-fig-5-output" data-reading-target="us12609141b2-fig-5-output">应用最严格的下限</a><p>合并后可时钟门控，但仍保持供电。进入门控还由控制器观察实际条件；较严格下限仅限定动作。</p></li></ul>
   <p class="figure-evidence">原图 3、4；说明书归档段 0013、0016、0031、0041、0042、0043、0045、0050、0051、0052、0053、0054、0055、0064、0065、0066；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00009" aria-label="原文权利要求 9">9</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>软件电源状态下限寄存器</dt><dd>FIG. 4 · 410</dd></div><div><dt>软件 KeepAlive</dt><dd>FIG. 4 · 420 / 422</dd></div><div><dt>硬件 CPG 动作选择</dt><dd>FIG. 4 · 352 / 354</dd></div><div><dt>软件 CPG 动作选择</dt><dd>FIG. 4 · 424 / 426</dd></div><div><dt>下限控制电路</dt><dd>FIG. 4 · 362</dd></div></dl></details>
 </figure></section><section id="diedecision" class="article-section reading-chapter" aria-labelledby="diedecision-title"><h2 id="diedecision-title">跨裸片协调只纳入能访问该资源的客户端</h2><p>图 4 中两个裸片各有一组请求客户端、内存控制器和 PMGR。新增的裸片间信号传送电源状态下限。以 A 为例，PMGR A 把远端要求与本侧要求合并，再用本侧唤醒和门控限制线约束 A 的资源。若访问拓扑限制了远端客户端，说明书允许只考虑能够访问目标资源的那些客户端。</p><p>权利要求 1、18、20 的共同主线是依据异构客户端运行参数维持内存资源下限。逐客户端取最活跃状态、软件请求、并行唤醒和跨裸片阈值交换分别由从属权利要求扩展。实际工程评估要核对通道就绪时间、尾延迟、门控驻留时间与误唤醒后的能量开销。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -246,6 +251,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12609141b2-fig-4-b-to-a" data-reading-target="us12609141b2-fig-4-b-to-a">B → A 电源状态下限</a><p>B 侧的 PMGR 依据本侧客户端生成下限，在裸片间接口传给 A。A 侧用它与本侧要求共同决定自己的资源门控边界。</p></li><li><a href="#us12609141b2-fig-4-a-to-b" data-reading-target="us12609141b2-fig-4-a-to-b">A → B 电源状态下限</a><p>原图 5 同时画出 A 向 B 的阈值线。两根跨裸片线运送的是状态要求；没有披露内存请求在这对线上传输。</p></li><li><a href="#us12609141b2-fig-4-a-local" data-reading-target="us12609141b2-fig-4-a-local">Wakeup / NO_CG / NO_PG</a><p>唤醒、禁止时钟门控（NO_CG）和禁止电源门控（NO_PG）走本侧路径。若远端限制访问某些本地资源，可只纳入有访问资格的远端客户端。</p></li></ul>
   <p class="figure-evidence">原图 5；说明书归档段 0016、0017、0056、0057、0058、0059、0070、0071；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12609141B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>裸片 A / 裸片 B</dt><dd>FIG. 5 · 502 / 504</dd></div><div><dt>每颗裸片的客户端</dt><dd>FIG. 5 · 520A–520N / 522A–522N</dd></div><div><dt>本地内存控制器</dt><dd>FIG. 5 · 112A / 112Q</dd></div><div><dt>本地 PMGR</dt><dd>FIG. 5 · 114A / 114Q</dd></div><div><dt>本地电源状态下限控制</dt><dd>FIG. 5 · 362A / 362Q</dd></div><div><dt>每颗裸片的内存资源</dt><dd>FIG. 5 · 510A–510M / 512A–512M</dd></div><div><dt>双向电源状态下限</dt><dd>FIG. 5 · Threshold power state signals</dd></div><div><dt>唤醒 / 禁止时钟门控 / 禁止电源门控</dt><dd>FIG. 5 · Wakeup / NO_CG / NO_PG</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -339,7 +345,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#paths">内存请求和旁带运行参数各有接收方</a></li><li><a href="#wake">从通道 A 的首笔请求开始提前唤醒通道 B</a></li><li><a href="#per-resource">GPU、显示和软件可以给不同资源设不同的下限</a></li><li><a href="#diedecision">跨裸片协调只纳入能访问该资源的客户端</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#paths">内存请求和旁带运行参数各有接收方</a></li><li><a href="#wake">从通道 A 的首笔请求开始提前唤醒通道 B</a></li><li><a href="#per-resource">GPU、显示和软件可以给不同资源设不同的下限</a></li><li><a href="#diedecision">跨裸片协调只纳入能访问该资源的客户端</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

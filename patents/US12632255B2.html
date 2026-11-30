@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12632255B2 LSU 保留站把多源、单源和精简 load 分配到不同大小的槽 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#dispatch">决定使用多大条目的时点在派发</a></li><li><a href="#credits">小条目先吸收单源流量，耗尽后让完整槽服务</a></li><li><a href="#pairing">配对重排字段以利用剩下的布局</a></li><li><a href="#storage">地址已就绪后长期等待数据，会另外释放完整槽</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#dispatch">决定使用多大条目的时点在派发</a></li><li><a href="#credits">小条目先吸收单源流量，耗尽后让完整槽服务</a></li><li><a href="#pairing">配对重排字段以利用剩下的布局</a></li><li><a href="#storage">地址已就绪后长期等待数据，会另外释放完整槽</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">主阵列配备完整条目、单源窄条目，实施例还设省去部分预测字段的精简 load 条目。操作按实际依赖字段分流。独权同时要求把满足条件、地址已就绪而长期等待数据的 store 移到另一组次级条目。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>单源访存操作取得不到窄槽 credit 时，保留站把它分配到完整条目。<p class="xnu-citation"><a href="#us12632255b2-fig-2-spill">图 2 · 窄槽无 credit 时尝试用 full entry</a> · <a href="#claim-3">权利要求 3</a> · 说明书归档段 0073</p></dd></div><div><dt>XNU</dt><dd>KPC 配置核心事件前检查给定编号是否允许。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/kpc.c#L939"><code>cpc_event_allowed</code> · L939</a></p></dd></div><div><dt>关联</dt><dd>可用单源访存压力逐步挤满窄槽，再观察平台提供的派发或停顿事件。总体停顿无法区分窄槽 credit 用完与完整条目也已饱和，需分别读两类条目的占用。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="dispatch" class="article-section reading-chapter" aria-labelledby="dispatch-title"><h2 id="dispatch-title">决定使用多大条目的时点在派发</h2><p>原图 1、8、9 把机制放在 CPU 发射之前的 LSU 保留站，调配多源与单源 load/store 的在途槽位。原图 13 说明运行 OS 和用户应用的 CPU compute complex，原图 14 明示手机。</p><p>完整条目得保存多个源的就绪、标签及操作相关字段。原图 8 将单源 load/store 放进删去多余字段的 partial 条目。原图 9 的 load-partial 更小，实例处理不用 load-store predictor（LSP）字段的单源 load。这里的‘源数’是保留站所跟踪的输入依赖，不能从指令文本上的寄存器数量直接判断所有实现。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -78,6 +79,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12632255b2-fig-1-ctrl" data-reading-target="us12632255b2-fig-1-ctrl">保留站先检查操作数个数和操作类型</a><p>控制器从进入的 load/store 操作判断源数。更窄的 load 实施例还查是否使用 load-store predictor 信息。</p></li><li><a href="#us12632255b2-fig-1-full" data-reading-target="us12632255b2-fig-1-full">完整条目支持多个源和额外字段</a><p>较宽的存储和唤醒匹配资源可覆盖需要多个源的 load/store。</p></li><li><a href="#us12632255b2-fig-1-part" data-reading-target="us12632255b2-fig-1-part">普通 partial entry 跟踪一个源</a><p>单源 load 或 store 无需占用多个源字段的完整槽。</p></li><li><a href="#us12632255b2-fig-1-slim" data-reading-target="us12632255b2-fig-1-slim">load-partial entry 面向符合条件的 load</a><p>正文实例省略 load-store predictor 字段。权项 4、11、18 只明示单源 load 和更少存储量。</p></li></ul>
   <p class="figure-evidence">原图 8、9、10A、11、12；说明书归档段 0052、0053、0054、0056、0057、0059、0060、0061、0062、0063、0064、0070、0076；权利要求 1、2、4、7、8、11、14、15、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>主阵列与操作分类</dt><dd>原图 8：801–805；原图 9：901–906</dd></div><div><dt>完整与窄条目字段</dt><dd>原图 10A：1001、1002</dd></div><div><dt>识别单源 load</dt><dd>原图 12：1203、1204</dd></div></dl></details>
 </figure></section><section id="credits" class="article-section reading-chapter" aria-labelledby="credits-title"><h2 id="credits-title">小条目先吸收单源流量，耗尽后让完整槽服务</h2><p>窄槽的 credit 表示可接收一项操作。接收时消耗，发射后回收。没有对应 credit 的单源操作可以占用完整槽，避免阵列分区后空置。此时多源操作与回退的单源操作会竞争保留站完整容量。</p><p>在抽象元数据位预算、发射宽度和五组输入就绪事件相同的保留站模型中，单源操作占 80%、其操作数额外等待 32 周期时，全宽改为按源数分配后，因头部操作等空槽而停顿的平均周期数从 1993.0 降至 162.0。到达至发射的 p95 仍为 36 周期，说明此输入下条目分流缓解的是派发阻塞，长操作数依赖仍决定尾部延迟。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -115,6 +117,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12632255b2-fig-2-reserve" data-reading-target="us12632255b2-fig-2-reserve">查询并占用窄槽 credit</a><p>获得 credit 后写对应的 partial 条目，每个 credit 对应一个可用槽。</p></li><li><a href="#us12632255b2-fig-2-write" data-reading-target="us12632255b2-fig-2-write">保留站等待该单源操作数</a><p>窄槽内的源依赖仍参加就绪检查。操作未发射时不归还 credit。</p></li><li><a href="#us12632255b2-fig-2-issue" data-reading-target="us12632255b2-fig-2-issue">发射之后回收该槽的 credit</a><p>新操作可使用该项。发射仍由执行流水线的发射条件控制。</p></li><li><a href="#us12632255b2-fig-2-spill" data-reading-target="us12632255b2-fig-2-spill">窄槽无 credit 时尝试用 full entry</a><p>扩展可适应单源突发，同时占用原本可给多源操作的槽位。</p></li></ul>
   <p class="figure-evidence">原图 8、9、11；说明书归档段 0056、0057、0058、0063、0064、0065、0071、0072、0073；权利要求 3、9、10、16、17</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>cpc_event_allowed</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>partial credit pool</dt><dd>原图 8：807</dd></div><div><dt>带 load-partial 的池</dt><dd>原图 9：908</dd></div><div><dt>存入窄槽</dt><dd>原图 11：1104</dd></div></dl></details>
 </figure></section><section id="pairing" class="article-section reading-chapter" aria-labelledby="pairing-title"><h2 id="pairing-title">配对重排字段以利用剩下的布局</h2><p>原图 10A、10B 给出完整项和窄项的字段差异，配对形成两个各有源标签和 payload 的 buddy，再将剩余字段合在一起服务二源 load/store。其收益依赖适合这种布局的源宽及操作比例。多源来源、可用完整项和配对收录条件对应从属权项。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -147,6 +150,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12632255b2-fig-3-original" data-reading-target="us12632255b2-fig-3-original">两种原始条目的字段密度不等</a><p>完整条目有多个源、伴随状态和 payload，窄 load 只占一个源及自身 payload。</p></li><li><a href="#us12632255b2-fig-3-buddy" data-reading-target="us12632255b2-fig-3-buddy">两个单源 buddy 保留独立依赖字段</a><p>重新组合后，每个 buddy 有自己的源标签和操作 payload，可以表示不同 load。</p></li><li><a href="#us12632255b2-fig-3-shared" data-reading-target="us12632255b2-fig-3-shared">余下区域作为共享资源</a><p>正文用两源 load/store 举例。不要把图中的共享资源外推为任意三源条目。</p></li><li><a href="#us12632255b2-fig-3-mux" data-reading-target="us12632255b2-fig-3-mux">主路径没有空 full entry 时可以使用配对资源</a><p>对应限定是按多源操作及普通完整槽可用性选择，容量收益随配对布局而变。</p></li></ul>
   <p class="figure-evidence">原图 9、10A、10B；说明书归档段 0065、0066、0067；权利要求 4、5、11、12、18、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>原完整条目与窄条目</dt><dd>原图 10A：1001、1002</dd></div><div><dt>两项 buddy</dt><dd>原图 10B：1012、1013</dd></div><div><dt>共享字段</dt><dd>原图 10B：1020</dd></div></dl></details>
 </figure></section><section id="storage" class="article-section reading-chapter" aria-labelledby="storage-title"><h2 id="storage-title">地址已就绪后长期等待数据，会另外释放完整槽</h2><p>授权独权 1、7、14 均同时要求窄项分配和 store 迁移。按类型分流发生在进入保留站时，迁移则发生于驻留之后。达到定义的等待阈值后可将数据依赖转到专用次级存储，主槽进而容纳新操作。US12461677B2 将迁移和次级 store-data 条目作为独权中心，与本案的主阵列条目组织互补。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -182,6 +186,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12632255b2-fig-4-admit" data-reading-target="us12632255b2-fig-4-admit">派发入口决定使用哪一档条目</a><p>单源 partial 的分配条件看操作来源数，跟 store 数据是否延后无关。</p></li><li><a href="#us12632255b2-fig-4-wide" data-reading-target="us12632255b2-fig-4-wide">多源 store 初始跟踪两个不同的就绪事件</a><p>地址可用与 store data 可用可能差很多周期。等待期间宽槽仍占用。</p></li><li><a href="#us12632255b2-fig-4-secondary" data-reading-target="us12632255b2-fig-4-secondary">久等数据的 store 可只保留剩余依赖</a><p>达到地址已可用、数据未可用的阈值时，可把数据相关部分转到次级 store-data 条目。</p></li><li><a href="#us12632255b2-fig-4-reuse" data-reading-target="us12632255b2-fig-4-reuse">迁移完成后释放主阵列槽</a><p>后来的新 load/store 可用这个宽槽。次级条目尚有 credit 时才能接收的策略由实施例给出。</p></li></ul>
   <p class="figure-evidence">原图 1、6、8、11；说明书归档段 0008、0009、0010、0013、0014、0015、0016、0056、0062、0073；权利要求 1、6、7、13、14、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>主阵列和次级阵列</dt><dd>原图 1：102、103</dd></div><div><dt>store 转移及 credit pool</dt><dd>原图 1：107、110</dd></div><div><dt>主阵列多条目类型</dt><dd>原图 8：802–804</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -248,7 +253,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#dispatch">决定使用多大条目的时点在派发</a></li><li><a href="#credits">小条目先吸收单源流量，耗尽后让完整槽服务</a></li><li><a href="#pairing">配对重排字段以利用剩下的布局</a></li><li><a href="#storage">地址已就绪后长期等待数据，会另外释放完整槽</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#dispatch">决定使用多大条目的时点在派发</a></li><li><a href="#credits">小条目先吸收单源流量，耗尽后让完整槽服务</a></li><li><a href="#pairing">配对重排字段以利用剩下的布局</a></li><li><a href="#storage">地址已就绪后长期等待数据，会另外释放完整槽</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

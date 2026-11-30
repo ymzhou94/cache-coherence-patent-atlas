@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12422913B1 GPU 的通电占空限制和后续运行点怎样共同调节 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#loop">一次功率测量如何产生两个执行动作</a></li><li><a href="#actuation">通电上限随停机请求下降，降到下限后保持</a></li><li><a href="#carry">提前完成可影响后续窗口的通电许可</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#loop">一次功率测量如何产生两个执行动作</a></li><li><a href="#actuation">通电上限随停机请求下降，降到下限后保持</a></li><li><a href="#carry">提前完成可影响后续窗口的通电许可</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">功率误差先约束固定窗口的通电上限；GPU 控制单元再用实际通电时长选下一运行点。提前完成还可能让后续某次通电超过通常上限。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>控制器按功率误差限制当前周期可通电时间，以符合电池续航或热条件。<p class="xnu-citation"><a href="#us12422913b1-fig-1-to-gates">图 1 · 本窗口通电上限</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0041</p></dd></div><div><dt>XNU</dt><dd>IOPMPowerSource::timeRemaining 读取驱动发布的电池剩余时间属性。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L488"><code>timeRemainingKey</code> · L488</a></p></dd></div><div><dt>关联</dt><dd>可在相同剩余时长下比较不同轨功率和负载，分辨策略输入变化与负载变化。GPU 的实际通电时刻与运行点需读取控制器或实测供电轨。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="loop" class="article-section reading-chapter" aria-labelledby="loop-title"><h2 id="loop-title">一次功率测量如何产生两个执行动作</h2><p>图 1 从 GPU 的功率观测开始。控制器可以直接量专用 VGPU 轨的电流并结合供电电压，也可以依据 GPU 活动与已校准的系数估计功率。可选低通把这些观测送入较慢的控制环。目标功率在独立权利要求 1、11 中以电池剩余续航为依据；原图 3 则展示由温度误差产生目标的实施例。</p><p>功率误差送入 PI 控制器，比例项响应当前差值，积分项带限幅。原图的非负限制使合成的停机请求不能小于零。GPU 控制单元同时做两件事。它把结果换成本窗口通电上限，再根据实际通电时长从运行点表选择后续工作的频率和供电电压。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -100,6 +101,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12422913b1-fig-1-error" data-reading-target="us12422913b1-fig-1-error">功率误差</a><p>原图 3 以测得功率减目标功率送入功率跟踪控制。目标可以由温控产生，独立权项要求目标依据电池剩余续航，期望持续时长属于从属权项。</p></li><li><a href="#us12422913b1-fig-1-off-command" data-reading-target="us12422913b1-fig-1-off-command">停机请求</a><p>PI 的比例项跟踪当前误差，积分项累积慢变化并经限幅。原图中合成的负停机请求被压到零，另可加应用指定的停机时间。</p></li><li><a href="#us12422913b1-fig-1-to-gates" data-reading-target="us12422913b1-fig-1-to-gates">本窗口通电上限</a><p>GPU 控制单元把停机请求换算为本窗口通电上限。芯片内的电源门控可关掉下游 GPU 域，不等同调低时钟频率。</p></li><li><a href="#us12422913b1-fig-1-to-opp" data-reading-target="us12422913b1-fig-1-to-opp">按实际通电时间选择</a><p>GPU 控制单元也按实际通电时间在表里选择后续通电运行点，再通过时钟和电源调节器改变频率或供电幅度。</p></li></ul>
   <p class="figure-evidence">原图 2、3、4、5、8；说明书归档段 0022、0023、0024、0025、0026、0027、0028、0029、0030、0031、0036、0037、0038、0039、0041、0042、0043、0044、0045、0046、0047、0049、0051、0052、0056；权利要求 1、2、3、4、5、6、8、9、11、12、13、14</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>timeRemainingKey</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>电源管理单元 PMU</dt><dd>FIG. 2 · 26</dd></div><div><dt>时钟发生器 / 电源</dt><dd>FIG. 2 · 28 / 32</dd></div><div><dt>VGPU 供电测量电路</dt><dd>FIG. 2 · 34</dd></div><div><dt>温度控制单元</dt><dd>FIG. 3 · 42</dd></div><div><dt>功率误差计算</dt><dd>FIG. 3 · 44</dd></div><div><dt>GPU 功率测量 / 可选低通滤波</dt><dd>FIG. 3 · 46 / 48</dd></div><div><dt>功率跟踪控制 / 比例 / 积分 / 限幅 / 非负停机请求</dt><dd>FIG. 3 · 49 / 50 / 52 / 54 / 58</dd></div><div><dt>GPU 控制单元 / 运行点表</dt><dd>FIG. 3 · 62 / 64</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -116,6 +118,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="不要把通电上限、利用率或功率当成同一个观测值"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">观测量</th><th scope="col">读数位置</th><th scope="col">在闭环中的含义</th></tr></thead><tbody><tr id="fig-3-limit"><th scope="row">通电上限 L</th><td>通电占空控制器 / GPU 控制单元</td><td>固定窗最多允许通电的时长；可写成 L/T</td></tr><tr id="fig-3-util"><th scope="row">实际通电利用率</th><td>GPU 域电源状态与固定窗时间</td><td>实际通电 t_on/T，可随任务结束提前下降</td></tr><tr id="fig-3-operating-point"><th scope="row">通电运行点</th><td>时钟发生器、GPU 供电与状态表</td><td>GPU 有电时的非零频率和电压</td></tr><tr id="fig-3-power"><th scope="row">功率误差 ΔP</th><td>GPU 供电测量 / 活动估计与目标值</td><td>决定停机请求，可先经低通；单位 W</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-limit" data-reading-target="fig-3-limit">通电上限 L</a><p>固定窗口 T 的通电上限 L 受功率反馈限制。早完成时实际通电时长可以低于 L。</p></li><li><a href="#fig-3-operating-point" data-reading-target="fig-3-operating-point">通电运行点</a><p>频率和供电电压属于通电状态的参数。把断电区间算在分母里的平均频率，会掩盖实际运行点。</p></li><li><a href="#fig-3-power" data-reading-target="fig-3-power">功率误差 ΔP</a><p>功率可以由专用 GPU 供电轨测电流再结合供电电压，或根据 GPU 活动估计。看数据时要标出采样位置和滤波窗口。</p></li></ul>
   <p class="figure-evidence">原图 2、3、4、6、7；说明书归档段 0022、0024、0025、0027、0029、0031、0036、0041、0042、0043、0044、0049、0053、0054；权利要求 1、3、4、7、8、9、11、13、14、16</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>GPU 供电轨与测量电路</dt><dd>FIG. 2 · VGPU / 34</dd></div><div><dt>功率误差与低通滤波</dt><dd>FIG. 3 · 44 / 48</dd></div><div><dt>GPU 控制单元和运行点表</dt><dd>FIG. 3 · 62 / 64</dd></div><div><dt>通电占空比 / 停机时间</dt><dd>FIG. 6 · Duty Cycle / Off Time</dd></div></dl></details>
 </figure></section><section id="actuation" class="article-section reading-chapter" aria-labelledby="actuation-title"><h2 id="actuation-title">通电上限随停机请求下降，降到下限后保持</h2><p>图 5 将停机时间请求映射到通电占空比上限。示例在线性区减少允许通电的比例，达到配置的最小占空比后保持。这个最小占空比约束上限的计算。即使控制器不再下调上限，任务提早完成也可让实际通电时间更短。</p><p>图 4 把实际通电和工作时钟画成两条轨。同一固定窗口可分几段供电和关断；运行点只描述有电时的频率与电压。控制器见到低实际利用率，可以选更低运行点，让相同的工作在更低电压下运行更久。较高的实际利用率与已达到最大通电上限，是另一项提高后续运行点的条件。</p><p>用纯计算模型核对这一权衡：假设窗口内通电上限为 10 ms，500 万周期工作量在 600 MHz 下需约 8.33 ms、800 MHz 下需 6.25 ms；若工作量升至 700 万周期，两者分别需约 11.67 ms 与 8.75 ms，前者超出通电许可。</p><p>设两档电压分别为 0.70 V 与 0.82 V 且单位周期开关活动相同，仅计动态能耗时，低电压点约为高电压点的 73%。该算例为教学假设，未计唤醒开销、静态漏电或访存等待。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -162,6 +165,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12422913b1-fig-4-fr1" data-reading-target="us12422913b1-fig-4-fr1">当前任务提前完成</a><p>任务提前完成时可直接关 GPU 域。一个固定窗内的通电时长是各段高电平时长之和。</p></li><li><a href="#us12422913b1-fig-4-settle" data-reading-target="us12422913b1-fig-4-settle">本窗口由供电门控进入断电</a><p>片上电源门控关断的是本域后级供电。外部电源可以仍按相应幅度输出到开关前级。</p></li><li><a href="#us12422913b1-fig-4-fr2" data-reading-target="us12422913b1-fig-4-fr2">下一次通电可用另一运行点</a><p>后续工作时钟采用另一非零频率。图内示意频率降低，供电电压仍由运行点表一起确定，断电区间不属于工作运行点。</p></li><li><a href="#us12422913b1-fig-4-fr2complete" data-reading-target="us12422913b1-fig-4-fr2complete">较低运行点示例占用更长</a><p>同等工作量在较低频率下往往需要更久。是否按期完成，要比较执行与唤醒等开销的总时长和本固定窗的允许通电时间。</p></li></ul>
   <p class="figure-evidence">原图 2、4、7；说明书归档段 0006、0024、0025、0031、0041、0042、0048、0049、0053、0054；权利要求 1、3、4、7、11、13、14</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>GPU 域通电 / 断电</dt><dd>FIG. 7 · GPU On / GPU Off</dd></div><div><dt>固定帧时间</dt><dd>FIG. 7 · Frame Times</dd></div><div><dt>芯片内电源门控</dt><dd>FIG. 2 · Power Gate</dd></div><div><dt>GPU 时钟 / 外部 GPU 供电</dt><dd>FIG. 2 · GPU Clk / VGPU</dd></div><div><dt>选更低 / 更高通电运行点</dt><dd>FIG. 4 · 72 / 76</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -199,6 +203,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12422913b1-fig-5-unlimited" data-reading-target="us12422913b1-fig-5-unlimited">不增加控制器停机时间</a><p>停机请求为零，原图 6 的通电上限是完整的固定窗。应用另有停机时间请求时，应先合并完整的停机控制输入。</p></li><li><a href="#us12422913b1-fig-5-decrease" data-reading-target="us12422913b1-fig-5-decrease">有效请求越大，通电许可越短</a><p>有效停机请求增加会减少本窗通电许可。实际通电仍取决于任务完成与门控动作，不能直接由曲线读作利用率。</p></li><li><a href="#us12422913b1-fig-5-clamp" data-reading-target="us12422913b1-fig-5-clamp">占空比到下限后保持</a><p>到最小占空比后，继续增加请求不再降低输出。这个下限在通电上限的映射处，PI 的积分限幅在前级，两处作用对象不同。</p></li></ul>
   <p class="figure-evidence">原图 3、5、6；说明书归档段 0036、0037、0038、0039、0041、0050、0051、0052、0053；权利要求 1、3、4、11、13、14</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>积分快慢项与限幅</dt><dd>FIG. 3 · 52 / 54</dd></div><div><dt>去除负停机请求 / 合并应用指定的停机时间</dt><dd>FIG. 3 · 58 / 60</dd></div><div><dt>减少／增加通电占空比</dt><dd>FIG. 5 · 82 / 86</dd></div><div><dt>尚能减少通电许可的斜段</dt><dd>FIG. 6 · 90</dd></div><div><dt>通电占空比下限</dt><dd>FIG. 6 · 92</dd></div></dl></details>
 </figure></section><section id="carry" class="article-section reading-chapter" aria-labelledby="carry-title"><h2 id="carry-title">提前完成可影响后续窗口的通电许可</h2><p>图 2 对照权利要求 16、17。任务提前完成后，积分控制器可累计未用的通电时间。专利允许后续任务在满足前述条件时超过通常上限。原图 1 另画低功耗时段与瞬时功率高于静态限制的例子。两者分别讨论通电时间和功率，不能把滤波器的功率输出直接当成累积时长。</p><p>现场验证至少要记录 GPU 电源状态、运行点、实际通电耗时和任务完成边界。外部电源测量与片上门控位置不同，平均功率是否符合目标还要用明确的采样时间和观测点检验。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -239,6 +244,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12422913b1-fig-2-finish" data-reading-target="us12422913b1-fig-2-finish">计通电时间</a><p>第一帧到任务结束只使用 52 个时间单位。权利要求 7 对应提前完成即可关电，即使 70 个单位的本窗上限尚未用完。</p></li><li><a href="#us12422913b1-fig-2-unused" data-reading-target="us12422913b1-fig-2-unused">上限 − 已用</a><p>本例用 70−52 得到 18。权利要求 17 明确积分控制器累计未用通电时间；该量是时间。</p></li><li><a href="#us12422913b1-fig-2-excess" data-reading-target="us12422913b1-fig-2-excess">超额请求</a><p>第二帧任务若需 84 个时间单位，就比原上限多 14。权利要求 16 允许在先前提前完成之后超出第一上限。</p></li><li><a href="#us12422913b1-fig-2-grant" data-reading-target="us12422913b1-fig-2-grant">允许本次额外通电</a><p>示例从此前累计量中取 14 个单位使任务在固定窗口内完成。专利没有规定此处示意的扣减策略、窗口可持续累计数量或统一释放条件。</p></li></ul>
   <p class="figure-evidence">原图 1、3、7；说明书归档段 0019、0020、0024、0025、0036、0037、0044、0054；权利要求 7、10、15、16、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>低功耗区间，说明书的反馈背景</dt><dd>FIG. 1 · 16</dd></div><div><dt>积分控制器</dt><dd>FIG. 3 · 52</dd></div><div><dt>固定窗口的示例背景</dt><dd>FIG. 7 · Frame Times</dd></div><div><dt>后续窗口的额外通电许可 / 累计未用时间</dt><dd>权利要求 16 / 17</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -296,7 +302,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#loop">一次功率测量如何产生两个执行动作</a></li><li><a href="#actuation">通电上限随停机请求下降，降到下限后保持</a></li><li><a href="#carry">提前完成可影响后续窗口的通电许可</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#loop">一次功率测量如何产生两个执行动作</a></li><li><a href="#actuation">通电上限随停机请求下降，降到下限后保持</a></li><li><a href="#carry">提前完成可影响后续窗口的通电许可</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

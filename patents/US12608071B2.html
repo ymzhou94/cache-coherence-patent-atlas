@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12608071B2 负载阶跃到来前，给客户端重算电池功率预算 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#two-paths">同一个客户端有两份候选预算</a></li><li><a href="#before-step">预算何时先于负载生效</a></li><li><a href="#bound">从预算合成方式判断边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#two-paths">同一个客户端有两份候选预算</a></li><li><a href="#before-step">预算何时先于负载生效</a></li><li><a href="#bound">从预算合成方式判断边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">先用未来负载与当前电池状态预测供电能力，给每个客户端生成前瞻预算，再与基于近期观测的闭环预算合成。三组独立权利要求要求加权求和，说明书还列了取较小值的实施方式。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>闭环控制器用测得的系统功率估计近期余量，更新交给显示器的预算。<p class="xnu-citation"><a href="#us12608071b2-fig-2-measure">图 2 · 采样后更新闭环预算</a> · 说明书归档段 0088</p></dd></div><div><dt>XNU</dt><dd>IOPMPowerSource::amperage 从电源属性字典读取驱动上报的电池电流。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L500"><code>amperageKey</code> · L500</a></p></dd></div><div><dt>关联</dt><dd>在抬腕提亮之前和之后同步记录电池端电流电压，可确定实际负载何时升高。还需要显示客户端收到的前瞻预算和闭环预算，才能区分提前限功率与事后反馈。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="two-paths" class="article-section reading-chapter" aria-labelledby="two-paths-title"><h2 id="two-paths-title">同一个客户端有两份候选预算</h2><p>原图 2 上支路先由长期负载估计器 产生未来系统功率，再由电池能力预测器 结合当前电池信息估算可支持的功率，最后经长期预算控制器 分配给客户端。预测器可以把内阻和开路电压在窗口内的变化纳入最低安全电压判断。这个流程允许实测功率还较低时，提前调低某客户端的可用预算。</p><p>下支路观察近期能力和实测系统功率，经闭环控制器 形成另一份预算。预算合成器 逐客户端合成后下发。客户端按自身接口降低亮度、音量或其他运行参数。分配值与实际取电是两个观测量。说明书 0055 提到的 US11513576B2 可作为闭环控制的具体实现来源。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -91,6 +92,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12608071b2-fig-1-prediction" data-reading-target="us12608071b2-fig-1-prediction">电池能力预测器</a><p>电池能力预测器接收未来需求估计与当前电池状态。内阻、开路电压等可在预测窗口内变化。</p></li><li><a href="#us12608071b2-fig-1-closed" data-reading-target="us12608071b2-fig-1-closed">闭环控制器</a><p>闭环控制器使用近期电池能力和实测功率，反馈调整仍会受到采样、滤波与客户端响应的延迟。</p></li><li><a href="#us12608071b2-fig-1-combine" data-reading-target="us12608071b2-fig-1-combine">预算合成器</a><p>预算合成器按客户端接收两套预算；三项独立权要求加权求和。</p></li><li><a href="#us12608071b2-fig-1-client" data-reading-target="us12608071b2-fig-1-client">客户端</a><p>显示用亮度实现预算，扬声器可用音量，实际功率仍应在执行端观测。</p></li></ul>
   <p class="figure-evidence">原图 1、2；说明书归档段 0045、0047、0049、0051、0052、0053、0054、0055、0062、0063、0064、0065、0066、0067、0068；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>长期负载估计器</dt><dd>222</dd></div><div><dt>电池能力预测器</dt><dd>224</dd></div><div><dt>长期预算控制器</dt><dd>226</dd></div><div><dt>电池状态估计器</dt><dd>202</dd></div><div><dt>功率测量模块</dt><dd>206</dd></div><div><dt>近端能力预测器</dt><dd>208</dd></div><div><dt>闭环控制器</dt><dd>210</dd></div><div><dt>预算合成器</dt><dd>228</dd></div><div><dt>客户端</dt><dd>212</dd></div></dl></details>
 </figure></section><section id="before-step" class="article-section reading-chapter" aria-labelledby="before-step-title"><h2 id="before-step-title">预算何时先于负载生效</h2><p>显示软件如果先得到新预算，再按上限提亮，功率阶跃就受新预算约束。图 2 采用段 0094 描述的先触发变体。原图 4A 的例子是显示先按现有预算升亮，再更新预算，两处顺序分别保留。读图时要先辨认触发来源，再判断提前量是否足以覆盖预测、下发和执行延迟。</p><p>阶跃后，测量经滤波和闭环调节才会改变反馈侧预算。若更新后的反馈预算更紧，合成器还可能进一步收紧。前瞻通路看得远，生效依然受客户端响应限制。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -127,6 +129,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12608071b2-fig-2-trigger" data-reading-target="us12608071b2-fig-2-trigger">显示即将增加负载</a><p>例子采用抬腕或即将升亮的预告；权利要求 9、13 描述会造成功率阶跃的动作。</p></li><li><a href="#us12608071b2-fig-2-deliver" data-reading-target="us12608071b2-fig-2-deliver">下发新的显示预算</a><p>合成器给显示新预算，在此变体中预算先到，显示再按预算设置最大亮度。</p></li><li><a href="#us12608071b2-fig-2-measure" data-reading-target="us12608071b2-fig-2-measure">采样后更新闭环预算</a><p>发生阶跃后才有新实测功率。反馈侧要等采样、滤波及闭环调节。</p></li><li><a href="#us12608071b2-fig-2-trim" data-reading-target="us12608071b2-fig-2-trim">必要时进一步收紧</a><p>如果后续更新显示应进一步收紧，客户端接收新预算再改亮度。</p></li></ul>
   <p class="figure-evidence">原图 4A、4B、4C、5；说明书归档段 0077、0078、0079、0080、0081、0083、0084、0088、0089、0091、0093、0094、0107；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00013" aria-label="原文权利要求 13">13</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>amperageKey</code></a></p>
 
 </figure></section><section id="bound" class="article-section reading-chapter" aria-labelledby="bound-title"><h2 id="bound-title">从预算合成方式判断边界</h2><p>独立权利要求 1、10、14 都保留加权求和。若前瞻为 6 W、闭环为 10 W，权重分别为 0.75、0.25，算例结果是 7 W。取较小值会给出 6 W，这是另一个说明书实施例。在前瞻侧代表硬上限的工程策略里，需要另行检查 7 W 是否允许。</p><p>原图 3 将近端终点 T₁ 和长期终点 T₂ 对齐到同一时域。在 T₀ 至 T₁ 之间，内阻和开路电压变化可能看起来很小。拉长到 T₂，增加的阻抗或降低的开路电压会收紧可支持的功率。图 4 只标注这两个预测范围与暴露风险的先后，不给出产品延时、电压或电池参数。</p><p>图 5 沿预测窗同时追踪开路电压、内阻、端电压和功率上限。原图 3 的两种估计都从 T0 开始。短窗在 T1 结束，忽略较慢的电池参数变化，给出更高功率。考虑预测期间可能的内阻增大或开路电压下降后，长窗方案允许的功率更低，目标是到 T2 仍可用。客户端最终收到的预算还需要和闭环策略合成。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -143,6 +146,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="同一组输入，加权与取小值产生不同的预算"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">合成规则</th><th scope="col">前瞻／闭环</th><th scope="col">结果</th><th scope="col">依据</th></tr></thead><tbody><tr id="fig-3-weighted"><th scope="row">加权求和</th><td>6 W／10 W</td><td>7 W</td><td>权利要求 1、10、14</td></tr><tr id="fig-3-minimum"><th scope="row">取两者较小值</th><td>6 W／10 W</td><td>6 W</td><td>说明书 0067、0101</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-weighted" data-reading-target="fig-3-weighted">加权求和</a><p>0.75×6 W＋0.25×10 W＝7 W。权重是教学例子的假设，独立权写的是加权求和。</p></li><li><a href="#fig-3-minimum" data-reading-target="fig-3-minimum">取两者较小值</a><p>取小值会选 6 W；该分支来自说明书 0067、0101。</p></li></ul>
   <p class="figure-evidence">原图 2、5；说明书归档段 0009、0010、0016、0019、0020、0067、0101；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
+  
 
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -189,6 +193,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12608071b2-fig-4-near" data-reading-target="us12608071b2-fig-4-near">近端预算</a><p>近端观察至 T₁，原图中这段内阻和开路电压变化可忽略。</p></li><li><a href="#us12608071b2-fig-4-long" data-reading-target="us12608071b2-fig-4-long">前瞻预算</a><p>预测至 T₂ 时，较低 OCV 或较高内阻可能收紧可供功率。</p></li><li><a href="#us12608071b2-fig-4-risk" data-reading-target="us12608071b2-fig-4-risk">端电压风险</a><p>原图 3 的高功率与较低功率 对应两条定性端电压轨迹。这里标出所解释的风险区间，不伪造曲线或电压数据。</p></li></ul>
   <p class="figure-evidence">原图 3；说明书归档段 0051、0052、0053、0064、0065、0071、0072、0073；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>允许的较高功率</dt><dd>322</dd></div><div><dt>长期支路的较低功率</dt><dd>324</dd></div><div><dt>高功率下的电池端电压</dt><dd>312</dd></div><div><dt>较低功率下的端电压</dt><dd>314</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -235,6 +240,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12608071b2-fig-5-ocv" data-reading-target="us12608071b2-fig-5-ocv">预测窗拉长后，开路电压变化进入模型</a><p>原图 3 以 OCV 下降和内阻增加示意。上面两条轨使用各自量纲，同一纵向位置没有可比关系。</p></li><li><a href="#us12608071b2-fig-5-short-hit" data-reading-target="us12608071b2-fig-5-short-hit">短窗功率较高，在 T1 已用完端电压余量</a><p>原图在短窗末端画到 V_cut，未画以后在同一功率下的电压。维持时间超出短窗，需要重新预测。</p></li><li><a href="#us12608071b2-fig-5-long-hit" data-reading-target="us12608071b2-fig-5-long-hit">长期预算要让端电压在 T2 前仍可用</a><p>较低的长窗上限让轨迹缓慢靠近截止线。在相同剩余电量下，该方法还依赖负载估计和电池当前状态。</p></li><li><a href="#us12608071b2-fig-5-power-long" data-reading-target="us12608071b2-fig-5-power-long">下方比较的是预测得到的两种可用功率上限</a><p>短窗允许更高峰值，长期窗口输出的上限更低。客户端实际执行的预算还要经预算控制器合成。</p></li></ul>
   <p class="figure-evidence">原图 3；说明书归档段 0062、0064、0065、0066、0070、0071、0072、0073；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12608071B2/en#CLM-00013" aria-label="原文权利要求 13">13</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>短窗高功率下的端电压</dt><dd>312</dd></div><div><dt>长窗较低功率下的端电压</dt><dd>314</dd></div><div><dt>短窗功率上限</dt><dd>322</dd></div><div><dt>长窗功率上限</dt><dd>324</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -319,7 +325,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#two-paths">同一个客户端有两份候选预算</a></li><li><a href="#before-step">预算何时先于负载生效</a></li><li><a href="#bound">从预算合成方式判断边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#two-paths">同一个客户端有两份候选预算</a></li><li><a href="#before-step">预算何时先于负载生效</a></li><li><a href="#bound">从预算合成方式判断边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

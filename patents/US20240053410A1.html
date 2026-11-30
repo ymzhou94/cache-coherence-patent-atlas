@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20240053410A1 用外电连接窗口和电网数据安排后台工作 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#input">先估计外电能用多久，再决定引用哪份电网数据</a></li><li><a href="#dispatch">网况分层后，任务的重要程度也影响动作</a></li><li><a href="#early-unplug">较低碳强度和同一完成度需要同时成立</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#input">先估计外电能用多久，再决定引用哪份电网数据</a></li><li><a href="#dispatch">网况分层后，任务的重要程度也影响动作</a></li><li><a href="#early-unplug">较低碳强度和同一完成度需要同时成立</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">设备结合供电来源和预计断开时刻界定可用窗口。随后读取这段时间的电网数据，对可延后的备份、索引等工作选择正常执行、减少或暂停。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>策略检测外电接入，并把这次连接作为选择后续后台工作窗口的起点。<p class="xnu-citation"><a href="#us20240053410a1-fig-1-source-context">图 1 · 时间、位置与接入信号</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0029</p></dd></div><div><dt>XNU</dt><dd>IOPMPowerSource::setExternalConnected 将平台上报的连接布尔值写入设备电源属性。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L260"><code>externalConnectedKey</code> · L260</a></p></dd></div><div><dt>关联</dt><dd>把这一事件与后台操作实际启动时间对齐，可确认是否在本次外电时段执行。电网数据和预测拔线时刻来自另一个策略层。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="input" class="article-section reading-chapter" aria-labelledby="input-title"><h2 id="input-title">先估计外电能用多久，再决定引用哪份电网数据</h2><p>图 1 的两条输入分别说明设备何时可能拔线，以及供电来源在该时间内的碳强度或电价。前一条可根据接入信号、历史及环境估计，后一条可由区域电网或本地电源的数据服务提供。它们在设备端对齐到同一个外电窗口。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -85,6 +86,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20240053410a1-fig-1-source-context" data-reading-target="us20240053410a1-fig-1-source-context">时间、位置与接入信号</a><p>接入外电触发流程。历史、位置、时间或供电接口信息可以辅助识别场景并估计断开。机器学习是披露的做法之一。</p></li><li><a href="#us20240053410a1-fig-1-horizon" data-reading-target="us20240053410a1-fig-1-horizon">以估计拔线为窗口上界</a><p>只在估计断开以前的时段择时。预计断开给出一个上界，实际连接时间可更短。</p></li><li><a href="#us20240053410a1-fig-1-refresh" data-reading-target="us20240053410a1-fig-1-refresh">更新碳强度或电价数据</a><p>数据服务可能给当前或预测的电网信息。说明书允许在接入前和接入后刷新，所以查询到达与动作时间不同。</p></li><li><a href="#us20240053410a1-fig-1-admit" data-reading-target="us20240053410a1-fig-1-admit">设置后台任务执行等级</a><p>策略输出是允许或抑制后台工作。用碳强度或电价只改变择时依据，不能直接得到设备消耗的能量。</p></li></ul>
   <p class="figure-evidence">原图 1、5、7、8；说明书归档段 0001、0002、0003、0004、0019、0020、0023、0024、0029、0030、0031、0032、0035、0036、0037、0038、0039、0040；权利要求 1、2、3、4、5、6、7、10、11、12、13、16</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>externalConnectedKey</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>设备端电网数据框架 / 电网数据服务器 / 第三方来源</dt><dd>FIG. 5 · 542 / 543 / 544</dd></div><div><dt>接入与信号 / 预计断开 / 取数据 / 窗口识别 / 后台处理</dt><dd>FIG. 8 · 831 / 832 / 833 / 834 / 835</dd></div><div><dt>后台路径及接入、取数与执行</dt><dd>USPTO PDF [0043]–[0047]</dd></div></dl></details>
 </figure></section><section id="dispatch" class="article-section reading-chapter" aria-labelledby="dispatch-title"><h2 id="dispatch-title">网况分层后，任务的重要程度也影响动作</h2><p>图 2 把原图 7 的相对等级和后台动作对齐。较优窗口可开更多工作，轻度不利窗口可留下重要备份并延后普通更新，更不利窗口可暂停多数后台工作。文献在此调整后台处理的执行量和时段。</p><p>图 3 将后台工作分支与同文献的充电分支拆开：充电路径另需评估电池荷电状态及断开前能否补足电量，后台处理路径则决定可延后任务的执行时段与强度。</p><p>需说明文本差异：公开申请权利要求 1、10 在后台工作区间与“电池充电区间”的措辞上存在混用（权利要求 10 前半写识别不理想后台区间，末句写在理想电池充电区间抑制）。原图 8 与说明书实施例明确为有利窗口执行、不利窗口减少或暂停，正文技术流程从原图与说明书，权项释义保留原句。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -154,6 +156,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20240053410a1-fig-2-grid" data-reading-target="us20240053410a1-fig-2-grid">电网条件</a><p>原图 7 按外电期间的网况分段，深浅表示相对可取程度。图中的电池充电曲线用于承接前面的实施例。</p></li><li><a href="#us20240053410a1-fig-2-urgent" data-reading-target="us20240053410a1-fig-2-urgent">高优先后台任务</a><p>例如较差窗口可禁止软件更新，但维持重要备份。后台重要性可影响抑制程度。</p></li><li><a href="#us20240053410a1-fig-2-defer" data-reading-target="us20240053410a1-fig-2-defer">低优先后台任务</a><p>低优先任务可等下一个较优窗口。原公开说明书未规定必须采用哪个 OS 优先级或如何抢占线程。</p></li><li><a href="#us20240053410a1-fig-2-lim" data-reading-target="us20240053410a1-fig-2-lim">较差时的控制</a><p>设备可以减少处理量，或在更不利的窗口停掉多数乃至全部后台工作。</p></li></ul>
   <p class="figure-evidence">原图 7、8；说明书归档段 0035、0036、0037、0038、0039；权利要求 1、3、4、5、6、10、12、13、14、15</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>预计断开 / 四个后台执行窗口</dt><dd>FIG. 7 · 720 / 721–724</dd></div><div><dt>筛选窗口 / 执行或抑制后台处理</dt><dd>FIG. 8 · 834–835</dd></div><div><dt>后台任务按相对网况与重要性调整</dt><dd>USPTO PDF [0044]–[0047]</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -190,6 +193,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20240053410a1-fig-3-for-charge" data-reading-target="us20240053410a1-fig-3-for-charge">充电实施例的窗口</a><p>充电计划可破例在电量很低时立即补电，或在接近预计断开前完成最后充电阶段。</p></li><li><a href="#us20240053410a1-fig-3-for-task" data-reading-target="us20240053410a1-fig-3-for-task">后台实施例的窗口</a><p>后台计划可在同一个有利窗口启动备份、媒体分析等。优先级可影响任务是否被推迟。</p></li><li><a href="#us20240053410a1-fig-3-control-charge" data-reading-target="us20240053410a1-fig-3-control-charge">调整充电输出</a><p>原图 5 有实际充电控制器。它可以使能、暂停或减小充电速率，改变电池荷电状态曲线。</p></li><li><a href="#us20240053410a1-fig-3-control-task" data-reading-target="us20240053410a1-fig-3-control-task">允许、减量或暂停</a><p>原图 8 调的是后台处理的吞吐或是否运行。说明书没有改变 OS 线程调度策略的具体要求。</p></li></ul>
   <p class="figure-evidence">原图 2、3、4、5、6、7、8；说明书归档段 0001、0002、0003、0004、0006、0019、0021、0022、0023、0025、0026、0027、0028、0029、0030、0031、0032、0033、0034、0035、0036、0037、0038、0039；权利要求 1、3、4、5、6、8、9、10、12、13、14、15、17、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>充电各阶段 / 预计断开</dt><dd>FIG. 3 · 312–318 / 320</dd></div><div><dt>充电控制器 / 电网数据框架</dt><dd>FIG. 5 · 541 / 542</dd></div><div><dt>沿用的荷电状态曲线 / 后台使用的预计断开</dt><dd>FIG. 7 · 710 / 720</dd></div><div><dt>后台工作执行控制</dt><dd>FIG. 8 · 835</dd></div><div><dt>充电及后台处理的执行路径</dt><dd>USPTO PDF [0033]–[0047]</dd></div></dl></details>
 </figure></section><section id="early-unplug" class="article-section reading-chapter" aria-labelledby="early-unplug-title"><h2 id="early-unplug-title">较低碳强度和同一完成度需要同时成立</h2><p>图 4 给出 6 小时的合成连接预测。三项工作各需要 1 小时、用电 0.1 kWh。立即开始从 0 小时连续处理三项，累计 100 gCO₂e。择时把工作排到 1–3 小时和 4–5 小时，三项都完成时累计 70 gCO₂e，两者消耗的电能都是 0.3 kWh。</p><p>实际在第 4 小时拔线时，延后方案只完成两项。此时比较碳排还需考虑未完成工作后来在哪里执行，以及是否使用电池。模型限定后台工作仅在外电上执行，原文未规定提前拔线后的重试进度。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -265,6 +269,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20240053410a1-fig-4-availability" data-reading-target="us20240053410a1-fig-4-availability">外电实际／预计</a><p>原文按预计断开时间计划。模型在 0 h 接入，预计到 6 h，实际 4 h 拔线。2 h 误差会截掉计划窗口。</p></li><li><a href="#us20240053410a1-fig-4-baseline" data-reading-target="us20240053410a1-fig-4-baseline">立即处理</a><p>按先到先执行，从 0 h 连续处理三项任务。每项耗时 1 h、用电 0.1 kWh，实际拔线前都完成。</p></li><li><a href="#us20240053410a1-fig-4-select" data-reading-target="us20240053410a1-fig-4-select">按网况延后</a><p>选择碳强度较低的 1–3 h 和 4–5 h。计划能完成相同的三项任务，但早拔线时工作 C 失去外电执行窗口。</p></li><li><a href="#us20240053410a1-fig-4-carbon" data-reading-target="us20240053410a1-fig-4-carbon">碳强度</a><p>若比较三项任务都完成，立即执行消耗的外电对应 100 gCO₂e，择时是 70 gCO₂e。实际只完成两项时不可拿两者直接比较。</p></li></ul>
   <p class="figure-evidence">原图 7、8；说明书归档段 0002、0003、0004、0006、0020、0023、0024、0032、0035、0036、0037、0038、0039；权利要求 1、2、3、5、6、7、10、11、12、14、15、16</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>预计断开、不同网况时段</dt><dd>FIG. 7 · 720–724</dd></div><div><dt>估计断开 / 选择窗口 / 背景处理</dt><dd>FIG. 8 · 832 / 834 / 835</dd></div><div><dt>选择后台任务并考虑可用外电时段</dt><dd>USPTO PDF [0043]–[0047]</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -324,7 +329,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#input">先估计外电能用多久，再决定引用哪份电网数据</a></li><li><a href="#dispatch">网况分层后，任务的重要程度也影响动作</a></li><li><a href="#early-unplug">较低碳强度和同一完成度需要同时成立</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#input">先估计外电能用多久，再决定引用哪份电网数据</a></li><li><a href="#dispatch">网况分层后，任务的重要程度也影响动作</a></li><li><a href="#early-unplug">较低碳强度和同一完成度需要同时成立</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

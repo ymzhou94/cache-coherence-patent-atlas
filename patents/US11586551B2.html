@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11586551B2 CPU 核心从空闲恢复前，如何处理积累的阵列失效 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#capture">在哪一侧拦截请求和记录地址</a></li><li><a href="#resume">恢复请求到达后，先维护再取指</a></li><li><a href="#power-off">断电路径要看阵列是否仍供电</a></li><li><a href="#capacity">溢出影响对应阵列的维护粒度</a></li><li><a href="#shared-buffer">共用地址缓冲怎样区分 ICache 与 TLB</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#capture">在哪一侧拦截请求和记录地址</a></li><li><a href="#resume">恢复请求到达后，先维护再取指</a></li><li><a href="#power-off">断电路径要看阵列是否仍供电</a></li><li><a href="#capacity">溢出影响对应阵列的维护粒度</a></li><li><a href="#shared-buffer">共用地址缓冲怎样区分 ICache 与 TLB</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">电源管理电路请求缓存侧拦截发给空闲核心的失效，并保存目标地址。直接恢复时按记录维护匹配项。记录容量用完时，整个对应阵列失效。从 idle 转为断电时，权项要求丢弃空闲期的第一批信息。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>目标核进入 idle 后，电源管理电路在失效缓冲中记录请求所指地址，等恢复运行前再处理。<p class="xnu-citation"><a href="#us11586551b2-fig-2-log">图 2 · 保存地址 X</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0045</p></dd></div><div><dt>XNU</dt><dd>配置支持 retention 时，XNU 在全系统 DSB 之后走 arm64_retention_wfi。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/cpu.c#L595"><code>arm64_retention_wfi</code> · L595</a></p></dd></div><div><dt>关联</dt><dd>可把有 retention 的 idle 区间作为向空闲核发失效请求的实验窗口。是否由核外接收，以及 ICache 哪个地址被记入缓冲，仍需查平台电源和失效信号。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="capture" class="article-section reading-chapter" aria-labelledby="capture-title"><h2 id="capture-title">在哪一侧拦截请求和记录地址</h2><p>CPU 核心为断电做准备时，可以先进入 idle。它停止执行指令，保持供电。原图 3 中，电源管理电路在 WFI 阶段重置失效计数器，清空地址缓冲，并与 L2 缓存管理器握手。收到发给空闲核心的失效后，缓存管理器转送通知。</p><p>图 1 展开的两套记录各含计数器与地址缓冲。ICache 通知与 TLB 通知分别登记。原图 2 的共用缓冲变体需要在每项内保存所属阵列。说明书也允许发起端不经 L2 直接通知电源管理电路。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -85,6 +86,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11586551b2-fig-1-notify" data-reading-target="us11586551b2-fig-1-notify">通知发往电源管理电路</a><p>目标核心处于 idle 时，缓存侧截住原来的失效请求，改向电源管理电路通知。</p></li><li><a href="#us11586551b2-fig-1-icache-log" data-reading-target="us11586551b2-fig-1-icache-log">按阵列保存地址</a><p>保存目标地址，计数用于判断记录能否表示本次空闲期的所有通知。</p></li><li><a href="#us11586551b2-fig-1-apply" data-reading-target="us11586551b2-fig-1-apply">放行运行前应用记录</a><p>电源管理电路协助目标核心使匹配的条目失效。</p></li></ul>
   <p class="figure-evidence">原图 1、2；说明书归档段 0017、0021、0022、0026、0028、0029、0031、0032、0038；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00007" aria-label="原文权利要求 7">7</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>目标 CPU 核心</dt><dd>110A</dd></div><div><dt>其他 CPU 核心</dt><dd>110B</dd></div><div><dt>ICache</dt><dd>114</dd></div><div><dt>TLB</dt><dd>116</dd></div><div><dt>失效请求</dt><dd>115</dd></div><div><dt>电源管理电路</dt><dd>120</dd></div><div><dt>ICache 和 TLB 失效记录</dt><dd>140/150</dd></div><div><dt>两类失效计数器</dt><dd>210A/210B</dd></div><div><dt>两类地址缓冲</dt><dd>220A/220B</dd></div></dl></details>
 </figure></section><section id="resume" class="article-section reading-chapter" aria-labelledby="resume-title"><h2 id="resume-title">恢复请求到达后，先维护再取指</h2><p>图 2 跟踪 ICache 地址 X。记录保存后，电源管理电路等到收到退出 idle 的请求，再查找目标阵列。只有地址匹配的条目需要失效。维护完成后，核心进入 run，可取指和执行。</p><p>测试可把恢复请求、维护完成、首次取指和首次执行作为独立时间点。减少全阵列失效主要影响恢复后的缓存和 TLB 命中。单次恢复收益仍随实际保存的条目数、阵列访问和维护成本变化。权利要求 6 提到第二套 TLB 维护，权利要求 16 要求维护后切回 run。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -123,6 +125,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11586551b2-fig-2-arm" data-reading-target="us11586551b2-fig-2-arm">缓存侧改走通知路径</a><p>缓存管理器配合电源管理电路截住发给空闲核心的失效。</p></li><li><a href="#us11586551b2-fig-2-log" data-reading-target="us11586551b2-fig-2-log">保存地址 X</a><p>恢复时只需定位对应地址的条目。</p></li><li><a href="#us11586551b2-fig-2-apply" data-reading-target="us11586551b2-fig-2-apply">先完成失效</a><p>匹配项失效后，电源管理电路才允许进入 run。</p></li></ul>
   <p class="figure-evidence">原图 3、5；说明书归档段 0027、0030、0037、0038、0039、0040、0044、0045、0046、0047；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>arm64_retention_wfi</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>WFI 状态</dt><dd>340</dd></div><div><dt>idle 状态</dt><dd>350</dd></div><div><dt>恢复前失效阶段</dt><dd>360</dd></div><div><dt>run 状态</dt><dd>330</dd></div><div><dt>接收和保存信息</dt><dd>510/520</dd></div><div><dt>检测恢复请求并执行失效</dt><dd>530/540</dd></div></dl></details>
 </figure></section><section id="power-off" class="article-section reading-chapter" aria-labelledby="power-off-title"><h2 id="power-off-title">断电路径要看阵列是否仍供电</h2><p>从 idle 转断电时，独立权利要求 1、10、18 丢弃第一批记录。原图 3 的普通断电例中，缺少 retention 的阵列在断电状态复位。恢复时按复位后的状态进入初始化，再回到 run。</p><p>原图 4 中，CPU 核心断电而 ICache 与 TLB 可继续留电。电源管理电路可继续接受断电期间发给该核心的失效通知。恢复时还要处理这些阵列，说明书允许交换维护与初始化的顺序。图 3 分开权项规定丢弃的第一批记录与实施例可继续收集的新通知。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -169,6 +172,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11586551b2-fig-3-normal-off" data-reading-target="us11586551b2-fig-3-normal-off">普通断电</a><p>从 idle 转入断电时，独立权项要求丢弃第一批记录。普通断电例中未保留的阵列可复位。</p></li><li><a href="#us11586551b2-fig-3-resume" data-reading-target="us11586551b2-fig-3-resume">直接恢复</a><p>仍使用本轮 idle 的记录。</p></li><li><a href="#us11586551b2-fig-3-retention" data-reading-target="us11586551b2-fig-3-retention">阵列留电</a><p>原图 4 所示分支可以收集断电期间的新通知。</p></li></ul>
   <p class="figure-evidence">原图 3、4；说明书归档段 0034、0035、0036、0039、0040、0041、0042、0049；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>idle 状态</dt><dd>350</dd></div><div><dt>断电状态</dt><dd>310</dd></div><div><dt>初始化状态</dt><dd>320</dd></div><div><dt>失效维护状态</dt><dd>360</dd></div><div><dt>run 状态</dt><dd>330</dd></div></dl></details>
 </figure></section><section id="capacity" class="article-section reading-chapter" aria-labelledby="capacity-title"><h2 id="capacity-title">溢出影响对应阵列的维护粒度</h2><p>说明书 0031 让 TLB 地址缓冲容纳八条记录。第九条通知超过容量，可以置溢出标志。表 4 缩小成两条 ICache 地址的算例。只有 ICache 溢出时，整个 ICache 失效，TLB 仍按自己的记录。</p><p>说明书 0033 还允许每个阵列只记录是否曾收到通知。被标记的阵列在恢复前全失效。权利要求 17 的调试覆盖也可触发整阵列失效。权利要求 10 覆盖供制造使用的设计信息，权利要求 18 覆盖运行时的操作方法。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -185,6 +189,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="容量用完后扩大全阵列维护范围"><table class="comparison-table" aria-labelledby="fig-4-title"><thead><tr><th scope="col">idle 期的 ICache 通知</th><th scope="col">ICache 恢复前维护</th><th scope="col">TLB 恢复前维护</th></tr></thead><tbody><tr id="fig-4-table-row-1"><th scope="row">只收到 X、Y</th><td>只检查 X、Y 的匹配条目</td><td>按 TLB 独立记录</td></tr><tr id="fig-4-table-row-2"><th scope="row">继续收到 Z，超过容量</th><td>整个 ICache 失效</td><td>TLB 自身溢出时才整阵列失效</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-4-table-row-1" data-reading-target="fig-4-table-row-1">未超出容量</a><p>只检查保留的地址。</p></li><li><a href="#fig-4-table-row-2" data-reading-target="fig-4-table-row-2">ICache 地址缓冲溢出</a><p>记录不能覆盖全部请求，恢复前整个 ICache 失效。</p></li></ul>
   <p class="figure-evidence">原图 2、5、6；说明书归档段 0028、0029、0031、0033、0047、0053、0054；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>独立失效计数器</dt><dd>210A/210B</dd></div><div><dt>独立地址缓冲</dt><dd>220A/220B</dd></div></dl></details>
 </figure></section><section id="shared-buffer" class="article-section reading-chapter" aria-labelledby="shared-buffer-title"><h2 id="shared-buffer-title">共用地址缓冲怎样区分 ICache 与 TLB</h2><p>原图 2 画出两个独立的地址缓冲。段 0032 与 0054 也允许二者共用同一个缓冲。图 5 把这一实现的条目拆成两部分。地址负责找到匹配项，阵列标记决定将地址交给 ICache 还是 TLB。</p><p>权利要求 12 约束两个独立缓冲。权利要求 13 则约束同一个缓冲内保存地址到阵列的关联指示。共享实现的阈值和仲裁仍由具体硬件决定。表 4 的单独溢出结论对应的是独立记录的示例。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -224,6 +229,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11586551b2-fig-5-shared-log" data-reading-target="us11586551b2-fig-5-shared-log">真实条目字段</a><p>说明书的共用实现需要保存地址和阵列标记。图中的两个例子使用同一个地址缓冲。</p></li><li><a href="#us11586551b2-fig-5-dispatch" data-reading-target="us11586551b2-fig-5-dispatch">按阵列派发维护</a><p>恢复维护时根据阵列标记选择目标。地址用于检查相应阵列是否存在匹配条目。</p></li><li><a href="#us11586551b2-fig-5-ic-out" data-reading-target="us11586551b2-fig-5-ic-out">指令缓存维护</a><p>地址 X 写在 ICache 类别，只用于检查指令缓存的条目。</p></li></ul>
   <p class="figure-evidence">原图 2、5、6；说明书归档段 0028、0032、0045、0048、0052、0054；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586551B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>原图 2 的独立地址缓冲</dt><dd>220A/220B</dd></div><div><dt>ICache 和 TLB 失效记录</dt><dd>140/150</dd></div><div><dt>ICache 和 TLB</dt><dd>114/116</dd></div><div><dt>保存失效信息</dt><dd>520/630</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -308,7 +314,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#capture">在哪一侧拦截请求和记录地址</a></li><li><a href="#resume">恢复请求到达后，先维护再取指</a></li><li><a href="#power-off">断电路径要看阵列是否仍供电</a></li><li><a href="#capacity">溢出影响对应阵列的维护粒度</a></li><li><a href="#shared-buffer">共用地址缓冲怎样区分 ICache 与 TLB</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#capture">在哪一侧拦截请求和记录地址</a></li><li><a href="#resume">恢复请求到达后，先维护再取指</a></li><li><a href="#power-off">断电路径要看阵列是否仍供电</a></li><li><a href="#capacity">溢出影响对应阵列的维护粒度</a></li><li><a href="#shared-buffer">共用地址缓冲怎样区分 ICache 与 TLB</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12596658B2 按命令与数据 beat 组合调度手机 AP 互连 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#buses">命令只占一个位置，数据可能还要继续传输</a></li><li><a href="#choice">前轮有无赢家，以及下游能否吸收发包，决定是否切换规则</a></li><li><a href="#qos">组内 QoS 份额由虚拟通道计数管理</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#buses">命令只占一个位置，数据可能还要继续传输</a></li><li><a href="#choice">前轮有无赢家，以及下游能否吸收发包，决定是否切换规则</a></li><li><a href="#qos">组内 QoS 份额由虚拟通道计数管理</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">fabric 把纯命令和带数据包分开仲裁。发现相邻上一轮空闲且下游通路允许时，参考更早的历史再选带数据包，留下下一数据 beat 所在的命令槽供纯命令使用。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>上一轮带数据包仍有续拍时，仲裁器可在另一条命令总线上同时发送独立命令。<p class="xnu-citation"><a href="#us12596658b2-fig-2-pack-data">图 2 · t3 的续拍与独立读命令可以并行</a> · <a href="#claim-9">权利要求 9</a> · 说明书归档段 0069</p></dd></div><div><dt>XNU</dt><dd>ml_memory_to_timebase_fence 将先前的访存安排在随后的时间基准读取之前。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/machine_routines.c#L2473"><code>ml_memory_to_timebase_fence</code> · L2473</a></p></dd></div><div><dt>关联</dt><dd>以同一种边界计时并对比不同命令、数据组合，可测端到端等待。要区分命令并发与下游拥塞，仍需 local command bus、local data bus 的有效周期和接收端就绪状态。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="buses" class="article-section reading-chapter" aria-labelledby="buses-title"><h2 id="buses-title">命令只占一个位置，数据可能还要继续传输</h2><p>0022–0033 说明手机 SoC 的 CPU 与内存控制器可经各自 fabric 跨 die 访存，0038–0040 明确 application processors 和 L2。0051–0052 的仲裁可在接口、交换机、代理或内存控制器。0170–0175 给出电池移动设备和 LPDDR 实施例。</p><p>图 1 给出 AP 内存请求经过网络接口的一段。纯命令和带数据的包分开排队。上行读请求可能没有数据，写请求可能有写数据。下行读响应通常带数据。内存控制器的 DRAM 命令调度在后面，图中的周期属于 fabric。</p><p>图 2 重建说明书举例。最早的写包已占 t0、t1 的数据槽，t1 没有读请求可补。t2 两类都有效时，LRG 可能先选读，数据线就有空拍。先发第二个写包，t3 可以用命令线发读，同时传剩余写数据。这个例子的最后数据 beat 提前一周期。</p><p>逐周期模型固定三笔到达和两拍写数据。允许两轮历史触发切换时，数据空拍从 1 拍降到 0 拍，读命令从立即发出变成等待 1 拍。将历史窗扩大到四轮后，同一序列不再触发这次切换。模型记录 fabric 发包与数据续拍，量化的是这组输入下的仲裁取舍。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -86,6 +87,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12596658b2-fig-1-sources" data-reading-target="us12596658b2-fig-1-sources">CPU 和 GPU 的事务拆成多包</a><p>请求、响应和一致性消息分别排队。读请求通常是纯命令，下行的读返回可携带命令和数据。</p></li><li><a href="#us12596658b2-fig-1-arb" data-reading-target="us12596658b2-fig-1-arb">仲裁依据两种包在各自总线上的占用</a><p>在两条总线耦合的例子里，数据相对于命令有固定的周期位置，带数据包需预留后续数据 beat。</p></li><li><a href="#us12596658b2-fig-1-cd" data-reading-target="us12596658b2-fig-1-cd">本地总线和远端总线由队列连接</a><p>网络接口一侧和交换机一侧可处于不同频率。队列可保留顺序、吸收暂时的读出速度差。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3、4；说明书归档段 0007、0010、0022、0023、0028、0029、0033、0038、0039、0045、0047、0050、0051、0052、0053、0054、0055、0060、0061、0062、0063、0064、0065、0066、0067、0068、0069、0071；权利要求 1、6、7、8、9、10、11、17、19、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>CPU complex 和封装内互连</dt><dd>原图 1 · 134、140</dd></div><div><dt>网络接口与交换机</dt><dd>原图 2 · 230、220</dd></div><div><dt>本地及远端命令、数据总线</dt><dd>原图 3 · 334、344、336、346</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -171,6 +173,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12596658b2-fig-2-base-data" data-reading-target="us12596658b2-fig-2-base-data">LRG 会先选更久未获服务的纯命令</a><p>在示例里 t2 发读，数据 bus 空一个周期。第二个写包自 t3 开始占两个数据 beat。</p></li><li><a href="#us12596658b2-fig-2-pack-cmd" data-reading-target="us12596658b2-fig-2-pack-cmd">t2 可再次安排带数据包</a><p>若历史窗内第一笔仍可见、前一拍无获胜者且下游有余量，非 LRG 可让第二笔写请求先进入。</p></li><li><a href="#us12596658b2-fig-2-pack-data" data-reading-target="us12596658b2-fig-2-pack-data">t3 的续拍与独立读命令可以并行</a><p>读请求没有随附数据。相同的待发包从 t0 到最后数据 beat，占用窗口从五个周期缩至四个周期。</p></li></ul>
   <p class="figure-evidence">原图 3、6、12；说明书归档段 0009、0010、0011、0012、0013、0020、0021、0066、0067、0068、0069、0086、0088、0090、0144、0145、0146、0147；权利要求 3、8、9、17、18、20</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>ml_memory_to_timebase_fence</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>命令与数据并行传输</dt><dd>原图 3 · 334、344</dd></div><div><dt>前轮无赢家且第二笔仍可打包</dt><dd>原图 6 · 固定历史窗 600</dd></div><div><dt>维持带数据包的最小发送间隔</dt><dd>原图 12 · 1220</dd></div></dl></details>
 </figure></section><section id="choice" class="article-section reading-chapter" aria-labelledby="choice-title"><h2 id="choice-title">前轮有无赢家，以及下游能否吸收发包，决定是否切换规则</h2><p>图 3 按权利要求 2 和说明书原图 6 标出切换条件。紧邻前轮有赢家时，可沿用 LRG 选择另一类别。若前轮空闲，只有频差未达阈值且最旧的固定窗轮次已有赢家，才可用 non-LRG。下游缓冲 token 可以作为判断不同速率带来回压的一个信号。</p><p>说明书 0070 对较慢远端的描述举过非 LRG 的相反例子。图 5、6、0083–0092 以及权利要求 2 给出了更具体的有 token 与无 token 规则。本图按这些具体证据。最早轮次为纯命令时，下行还可能使用不同选择。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -208,6 +211,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12596658b2-fig-3-recent" data-reading-target="us12596658b2-fig-3-recent">看紧邻的前一仲裁轮</a><p>两类均可选且前一轮已有赢家时按 LRG。仅一种包存在时直接选择可发包。</p></li><li><a href="#us12596658b2-fig-3-gate" data-reading-target="us12596658b2-fig-3-gate">前一轮空闲时检查窗口与频率</a><p>图 5、6 把接收侧 buffer token 用作表明下游消化能力的代理信号，缺少 token 时用 LRG。权利要求 2 以总线频差阈值表达。</p></li><li><a href="#us12596658b2-fig-3-fill" data-reading-target="us12596658b2-fig-3-fill">非 LRG 可以重复选择固定窗内最老赢家的包类型</a><p>上行例选择 command-data 可延续数据占用。说明书还列出下行或整个历史窗口为空时的变体。</p></li></ul>
   <p class="figure-evidence">原图 5、6、10、11；说明书归档段 0015、0016、0017、0077、0078、0079、0080、0081、0082、0083、0084、0085、0086、0087、0088、0089、0090、0091、0092、0093、0094、0128、0130、0131、0132、0135、0136、0137、0138、0139、0140、0141；权利要求 1、2、3、4、5、12、13、14、15、16、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>策略与仲裁历史</dt><dd>原图 5 · 512、514、520</dd></div><div><dt>缓冲区 token</dt><dd>原图 5 · 530</dd></div><div><dt>两周期固定窗的示例</dt><dd>原图 6 · 600、610A–610C</dd></div></dl></details>
 </figure></section><section id="qos" class="article-section reading-chapter" aria-labelledby="qos-title"><h2 id="qos-title">组内 QoS 份额由虚拟通道计数管理</h2><p>图 4 把 pure command 和 command-data 分成两个仲裁组。每组可以按 VC 计数选择候选，有多个 subchannel 时还可先做组内 LRG。权重作为这次获选后计数递增量，较小权重可让较严格时延的 VC 更频繁回到低计数。</p><p>测试应同时看命令占用、data beat 空槽、读请求等待和相同配置下各 VC 的服务份额。遇到下游变慢时还要量化缓冲水位和 token 归还，判断换策略是否把空拍变成回压。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -248,6 +252,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12596658b2-fig-4-weighted-c" data-reading-target="us12596658b2-fig-4-weighted-c">组内比较有候选包的 VC 计数</a><p>各 VC 可用 subchannel 仲裁。加权组内选较低计数者，再按该 VC 的权重增加其计数。</p></li><li><a href="#us12596658b2-fig-4-weighted-d" data-reading-target="us12596658b2-fig-4-weighted-d">权重小可获得更高的重复获选频率</a><p>由于每次获选时增加得更少，real-time 的计数可连续维持在较低水平。平手的处理和饱和阈值按实施例而定。</p></li><li><a href="#us12596658b2-fig-4-reset" data-reading-target="us12596658b2-fig-4-reset">计数到门槛时可复位本组状态</a><p>限制历史差值，减小某个 VC 长时间独占链路之后重新有竞争时的阻塞。该层与上层填充数据 beat 的规则分开。</p></li></ul>
   <p class="figure-evidence">原图 4、7、8、9；说明书归档段 0018、0019、0049、0072、0073、0074、0075、0076、0094、0095、0096、0097、0098、0099、0100、0101、0102、0103、0104、0105、0106、0107、0108、0110、0111、0112、0113、0114、0115、0116、0117、0118、0119、0120、0121、0122、0123、0150、0151、0152、0153、0154、0155、0156、0157；权利要求 6、7、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>两组低级仲裁</dt><dd>原图 4 · 430A、430B</dd></div><div><dt>虚拟通道分组</dt><dd>原图 7 · 710A–710F、730A、730B</dd></div><div><dt>权重与计数、复位</dt><dd>原图 8 · 810、820、830</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -305,7 +310,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#buses">命令只占一个位置，数据可能还要继续传输</a></li><li><a href="#choice">前轮有无赢家，以及下游能否吸收发包，决定是否切换规则</a></li><li><a href="#qos">组内 QoS 份额由虚拟通道计数管理</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#buses">命令只占一个位置，数据可能还要继续传输</a></li><li><a href="#choice">前轮有无赢家，以及下游能否吸收发包，决定是否切换规则</a></li><li><a href="#qos">组内 QoS 份额由虚拟通道计数管理</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

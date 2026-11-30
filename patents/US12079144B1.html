@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12079144B1 子队列如何利用数据总线忙时的命令周期 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#buses">地址分队与总线发出是两个决定</a></li><li><a href="#overlap">W0 的尾段怎样与 C 的命令同时传输</a></li><li><a href="#hol">命令 C 和 W1 被散列到同一 FIFO 时仍会阻塞</a></li><li><a href="#arbitration">资格通过之后才比较 credit 或最近授权</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#buses">地址分队与总线发出是两个决定</a></li><li><a href="#overlap">W0 的尾段怎样与 C 的命令同时传输</a></li><li><a href="#hol">命令 C 和 W1 被散列到同一 FIFO 时仍会阻塞</a></li><li><a href="#arbitration">资格通过之后才比较 credit 或最近授权</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">队列管理器按地址把请求分散到多个 FIFO。仲裁器从各队首检查下一周期是否能承载请求。数据总线忙时，无需发出数据操作数的合资格队首仍可使用命令总线。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>数据总线正发送上一笔请求的剩余数据时，仲裁电路可以在独立命令总线上发出一笔不带数据操作数的请求。<p class="xnu-citation"><a href="#us12079144b1-fig-2-command">图 2 · 命令总线</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0038</p></dd></div><div><dt>XNU</dt><dd>XNU 用 DMB SY 加上带依赖的序列约束内存访问和随后取时。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/machine_routines.c#L2475"><code>__builtin_arm_dmb</code> · L2475</a></p></dd></div><div><dt>关联</dt><dd>可用统一软件时间窗比较并发流量改变后的请求批次耗时。要确认命令是在数据总线忙的同拍发出，得分别采样命令与数据通道，相同耗时也可能来自其他仲裁顺序。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="buses" class="article-section reading-chapter" aria-labelledby="buses-title"><h2 id="buses-title">地址分队与总线发出是两个决定</h2><p>图 1 中每个请求源都有队列管理器，按地址范围或散列结果选子队列。申请同一个存储系统的请求可先在多个 FIFO 中等待。总线仲裁器看到各队首，同时检查命令总线与数据总线的用量。</p><p>这里的「只带命令」指在这个出站方向没有要随请求发送的数据操作数。读请求仍会有返回数据。数据总线忙且命令总线可用时，它可以发出不含出站数据操作数的命令。这条规则依赖分开的命令总线和数据总线。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -93,6 +94,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12079144b1-fig-1-assign0" data-reading-target="us12079144b1-fig-1-assign0">按地址选子队列</a><p>本例按地址范围或散列值选择 FIFO，不以有无出站数据作为分队的唯一条件。</p></li><li><a href="#us12079144b1-fig-1-heads1" data-reading-target="us12079144b1-fig-1-heads1">B 的各个队首</a><p>仲裁器从每个队列看队首。同一地址的请求如何排在原队列仍由队列管理规则决定。</p></li><li><a href="#us12079144b1-fig-1-assess" data-reading-target="us12079144b1-fig-1-assess">总线仲裁器</a><p>包含数据的请求还需下一周期数据总线可传至少一段。没有出站数据的请求可在数据忙时发命令。</p></li><li><a href="#us12079144b1-fig-1-com" data-reading-target="us12079144b1-fig-1-com">命令总线与数据总线分开</a><p>命令携带地址。写数据可独自继续占用数据总线多个周期。</p></li></ul>
   <p class="figure-evidence">原图 1、2；说明书归档段 0025、0032、0033、0034、0035、0036、0037、0038、0057；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>请求源的队列管理器</dt><dd>205a–205b</dd></div><div><dt>两个请求源</dt><dd>220a–220b</dd></div><div><dt>按地址分配的请求子队列</dt><dd>210a–210d</dd></div><div><dt>地址散列逻辑</dt><dd>280a</dd></div><div><dt>散列输出</dt><dd>285a</dd></div><div><dt>总线仲裁器</dt><dd>240</dd></div><div><dt>命令总线</dt><dd>232</dd></div><div><dt>数据总线</dt><dd>234</dd></div><div><dt>目标存储电路</dt><dd>270</dd></div></dl></details>
 </figure></section><section id="overlap" class="article-section reading-chapter" aria-labelledby="overlap-title"><h2 id="overlap-title">W0 的尾段怎样与 C 的命令同时传输</h2><p>图 2 从原图 2 抽出三笔请求。W0 首个周期发送地址和第一段数据，周期 1 继续发送尾段。W1 虽处在另一队首，但需要发出数据，暂时无法使用总线。C 只发命令，便可填这一周期的命令位置。</p><p>下一周期数据总线释放后，从更新的队首集合中选择请求。例中 W1 当时发出命令和第一段数据。它的剩余数据继续占用后续周期。表 3 列出这三笔访问的资格条件。原图中的请求组合和其它仲裁规则可能改变排程。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -159,6 +161,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12079144b1-fig-2-command" data-reading-target="us12079144b1-fig-2-command">命令总线</a><p>周期 0 发 W0，周期 1 发不含出站数据的 C，周期 2 发 W1。</p></li><li><a href="#us12079144b1-fig-2-data" data-reading-target="us12079144b1-fig-2-data">数据总线</a><p>W0 跨周期 0 和 1。C 在周期 1 只用命令，无需和 W0 争数据总线。</p></li><li><a href="#us12079144b1-fig-2-w" data-reading-target="us12079144b1-fig-2-w">W1 仍在队首</a><p>该请求当前周期不合资格并不改变在 FIFO 中的位置。下一次可用时仍能参与仲裁。</p></li></ul>
   <p class="figure-evidence">原图 2、4、5；说明书归档段 0037、0038、0039、0058、0059、0062、0063、0064；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>__builtin_arm_dmb</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>命令总线</dt><dd>232</dd></div><div><dt>数据总线</dt><dd>234</dd></div><div><dt>前笔数据继续传输的周期</dt><dd>236</dd></div><div><dt>先发的数据请求 W0</dt><dd>250a</dd></div><div><dt>待发的数据请求 W1</dt><dd>260a</dd></div><div><dt>只带命令的请求 C</dt><dd>260c</dd></div><div><dt>W0 的两段写数据</dt><dd>254aa–254ab</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -175,6 +178,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="各类队首何时有资格发出"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">当前队首</th><th scope="col">下一周期数据总线</th><th scope="col">是否是候选</th><th scope="col">继续处理</th></tr></thead><tbody><tr id="fig-3-table-row-1"><th scope="row">W1 含数据操作数</th><td>忙</td><td>否</td><td>留在原队首</td></tr><tr id="fig-3-table-row-2"><th scope="row">C 不含数据操作数</th><td>忙</td><td>可</td><td>在剩余候选中仲裁</td></tr><tr id="fig-3-table-row-3"><th scope="row">W1 含数据操作数</th><td>可用</td><td>可</td><td>按规则参与仲裁</td></tr><tr id="fig-3-table-row-4"><th scope="row">C 在 W1 后面</th><td>忙或可用</td><td>否</td><td>等成为队首</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-basis" data-reading-target="fig-3-basis">资格条件</a><p>表内假定命令总线可用且其它系统约束满足。仲裁只比较有资格的请求。</p></li></ul>
   <p class="figure-evidence">原图 2、3、5、6；说明书归档段 0037、0038、0039、0043、0046、0062、0063、0064、0068、0069；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>总线仲裁器</dt><dd>240</dd></div><div><dt>数据总线</dt><dd>234</dd></div><div><dt>每请求源的可用 credit</dt><dd>324a–324b</dd></div><div><dt>每子队列的仲裁计数</dt><dd>325a–325f</dd></div></dl></details>
 </figure></section><section id="hol" class="article-section reading-chapter" aria-labelledby="hol-title"><h2 id="hol-title">命令 C 和 W1 被散列到同一 FIFO 时仍会阻塞</h2><p>图 4 对照同样的输入。若 C 排在 W1 后面，数据总线仍忙的周期 1 无法把 W1 从队首发出，C 又未成为候选。另一种布局中 C 属于独立 FIFO，能单独通过资格判定。这个对照说明地址分布如何影响队首阻塞。</p><p>以 W0 两段数据、W1 三段数据、C 不带数据的每周期模型核对，分队时 C 在周期 1 发出，合队时周期 3 才发出。两种布局里的 W1 都在周期 2 发出，整批数据尾段都在周期 4。该例可以缩短 C 的等待和命令总线空闲时间，整批写入结束时刻仍受数据尾段限制。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -218,6 +222,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12079144b1-fig-4-cback" data-reading-target="us12079144b1-fig-4-cback">C 在同一 FIFO 的后项</a><p>当前周期资格判定只看 W1，C 即使不需要数据也不能越过。</p></li><li><a href="#us12079144b1-fig-4-idle" data-reading-target="us12079144b1-fig-4-idle">命令周期空闲</a><p>如果没有其他合资格队首，数据继续传、命令总线空一拍。</p></li><li><a href="#us12079144b1-fig-4-c" data-reading-target="us12079144b1-fig-4-c">C 位于另一 FIFO 队首</a><p>C 独立参与资格选择。</p></li><li><a href="#us12079144b1-fig-4-filled" data-reading-target="us12079144b1-fig-4-filled">在同一周期发 C</a><p>命令总线发送 C，数据总线仍传 W0 的尾段。</p></li></ul>
   <p class="figure-evidence">原图 2、5；说明书归档段 0035、0036、0037、0038、0062、0063、0064；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>按地址分配的请求子队列</dt><dd>210a–210d</dd></div><div><dt>命令总线</dt><dd>232</dd></div><div><dt>数据总线</dt><dd>234</dd></div><div><dt>先发的数据请求 W0</dt><dd>250a</dd></div><div><dt>待发的数据请求 W1</dt><dd>260a</dd></div><div><dt>只带命令的请求 C</dt><dd>260c</dd></div></dl></details>
 </figure></section><section id="arbitration" class="article-section reading-chapter" aria-labelledby="arbitration-title"><h2 id="arbitration-title">资格通过之后才比较 credit 或最近授权</h2><p>图 5 把两次选择分开。先从各队首排除当前不能发的请求，并根据实现检查请求源的 credit。之后可从合资格队列里选最久没有拿到总线的一个。胜出队列的计数重置，其他队列计数更新以供下一轮比较。</p><p>专利还描述按队首 credit 提高请求源优先级、计数器集中或分布等选项。即使等待很久，只要 W1 所需的数据总线在下一周期不可用，它仍留在原 FIFO。性能测量需要看队首阻塞比例、命令／数据总线利用率和各类请求调度等待。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -259,6 +264,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12079144b1-fig-5-credit" data-reading-target="us12079144b1-fig-5-credit">credit 检查</a><p>该实施例可要求请求源有足够 credit。credit 与队列等待周期分别跟踪。</p></li><li><a href="#us12079144b1-fig-5-age" data-reading-target="us12079144b1-fig-5-age">最近一次授权计数</a><p>在一种实现中按未获选的总线周期递增。初始化和调整方式可变化。</p></li><li><a href="#us12079144b1-fig-5-win" data-reading-target="us12079144b1-fig-5-win">胜出请求</a><p>可在合资格队列中选择最久未获授权的一条。</p></li><li><a href="#us12079144b1-fig-5-reset" data-reading-target="us12079144b1-fig-5-reset">发出后更新</a><p>初始化胜出队列计数并更新其它队列的计数。credit 实现会扣除对应额度。</p></li></ul>
   <p class="figure-evidence">原图 3、5、6；说明书归档段 0042、0043、0044、0045、0046、0047、0066、0067、0068、0069；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12079144B1/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>每请求源的可用 credit</dt><dd>324a–324b</dd></div><div><dt>按队首调整优先级的 credit</dt><dd>326a–326b</dd></div><div><dt>每子队列的仲裁计数</dt><dd>325a–325f</dd></div><div><dt>请求源的队列管理器</dt><dd>205a–205b</dd></div><div><dt>集中维护计数及 credit 的仲裁器</dt><dd>340</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -334,7 +340,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#buses">地址分队与总线发出是两个决定</a></li><li><a href="#overlap">W0 的尾段怎样与 C 的命令同时传输</a></li><li><a href="#hol">命令 C 和 W1 被散列到同一 FIFO 时仍会阻塞</a></li><li><a href="#arbitration">资格通过之后才比较 credit 或最近授权</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#buses">地址分队与总线发出是两个决定</a></li><li><a href="#overlap">W0 的尾段怎样与 C 的命令同时传输</a></li><li><a href="#hol">命令 C 和 W1 被散列到同一 FIFO 时仍会阻塞</a></li><li><a href="#arbitration">资格通过之后才比较 credit 或最近授权</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

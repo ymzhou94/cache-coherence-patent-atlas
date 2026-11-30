@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12321751B2 重汇合之后可以复用错误路径上已求出的分支方向 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#reconvergence">区分只在一条路径执行的指令和共同块</a></li><li><a href="#recording">方向记录与 live-out 掩码在恢复时各有用途</a></li><li><a href="#independence">共同块中只复用与路径特有数据无关的分支</a></li><li><a href="#redirect">已求方向只在当前预测不同的时候重定向</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#reconvergence">区分只在一条路径执行的指令和共同块</a></li><li><a href="#recording">方向记录与 live-out 掩码在恢复时各有用途</a></li><li><a href="#independence">共同块中只复用与路径特有数据无关的分支</a></li><li><a href="#redirect">已求方向只在当前预测不同的时候重定向</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">CPU 正常恢复到较早分支的正确路径。新路径到达重汇合位置后，硬件核对先前所记的较年轻分支方向仍有效、其输入与路径特有数据独立，并确认该方向与当前预测不同，再用已记方向提前纠正前端。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>预测失败恢复时，重汇合点之后的投机分支方向从结果表复制到复用表，供正确路径重命名阶段查找。<p class="xnu-citation"><a href="#us12321751b2-fig-2-brt">图 2 · BRT 保留恢复时可查的方向</a> · <a href="#claim-7">权利要求 7</a> · 说明书归档段 0044</p></dd></div><div><dt>XNU</dt><dd>KPC 把当前 CPU 两次计数器快照之差累加到线程的 kpc_buf。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/kern/kpc_thread.c#L136"><code>kpc_buf</code> · L136</a></p></dd></div><div><dt>关联</dt><dd>可以比较有无重汇合和数据依赖的两组线程级事件。即使恢复代价降低，计数增量也无法区分分支方向复用和其他恢复动作，需要复用表命中或重新执行的证据。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="reconvergence" class="article-section reading-chapter" aria-labelledby="reconvergence-title"><h2 id="reconvergence-title">区分只在一条路径执行的指令和共同块</h2><p>原图 1 将机制放在 CPU 的预测、放弃推测结果和重命名路径中，原图 14–15 给出多核计算系统和手机用途。授权独权限定 CPU 分支方向复用。</p><p>错误预测可提前执行重汇合点之后的指令，较早分支求值又会 flush 这些推测指令。图 1 中正确路径先经过写 x6 的块再进入共同块，错误预测则直接跳到共同块。共同出现的控制流仍可能读取不同的数据。</p><p>重汇合 PC 可由预测器保存，也可在恢复时与已执行的地址区间匹配。图中的提前复用从共同块开始。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -80,6 +81,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12321751b2-fig-1-first" data-reading-target="us12321751b2-fig-1-first">较早条件分支决定走哪条路径</a><p>被预测 taken 时可直接进入共同块。若实际不跳转，修正后要补执行中间基本块。</p></li><li><a href="#us12321751b2-fig-1-cd" data-reading-target="us12321751b2-fig-1-cd">中间块只在正确路径执行</a><p>原图在此举例写 x6。进入共同块时，这类写入可能改变操作数和推导结果。</p></li><li><a href="#us12321751b2-fig-1-join" data-reading-target="us12321751b2-fig-1-join">汇合点由两条路径共同到达</a><p>控制独立从重汇合开始。可保存重汇合 PC，也可用已执行区间和 replay PC 查出重汇合点。</p></li><li><a href="#us12321751b2-fig-1-branch" data-reading-target="us12321751b2-fig-1-branch">较年轻分支是否可用还要判断数据</a><p>共同块中的第二条条件分支只有其输入不受中间路径数据影响时，才可能复用此前已经求得的方向。</p></li></ul>
   <p class="figure-evidence">原图 1、2A、2B、3；说明书归档段 0013、0021、0022、0023、0024、0025、0026、0028、0029；权利要求 1、8、14、17、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>较早条件分支</dt><dd>原图 2A：Block A 210 末尾</dd></div><div><dt>路径特有块</dt><dd>原图 2A：Block B 220</dd></div><div><dt>控制流重汇合</dt><dd>原图 2A：Block C 230 入口</dd></div><div><dt>较年轻条件分支</dt><dd>原图 2A：共同块末尾</dd></div></dl></details>
 </figure></section><section id="recording" class="article-section reading-chapter" aria-labelledby="recording-title"><h2 id="recording-title">方向记录与 live-out 掩码在恢复时各有用途</h2><p>图 2 将分支方向的记录与路径特有寄存器写集合分开。较早分支误判时，控制器可把对应的 live-out 数据复制给恢复路径，并将较年轻分支的已求方向从 BIT 复制到 BRT。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -115,6 +117,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12321751b2-fig-2-blot" data-reading-target="us12321751b2-fig-2-blot">早期分支在 BLOT 中有记录</a><p>live-out 掩码标出路径特有区间里写过的体系结构寄存器。重汇合 PC 与表索引可随该分支一起跟踪。</p></li><li><a href="#us12321751b2-fig-2-bit" data-reading-target="us12321751b2-fig-2-bit">BIT 存推测阶段所得的方向</a><p>方向必须已经计算有效才供之后的复用判断。表项另可记录哈希后的 PC 以匹配同一指令。</p></li><li><a href="#us12321751b2-fig-2-lom" data-reading-target="us12321751b2-fig-2-lom">误判时留下 live-out 掩码</a><p>把 BLOT 中的掩码复制到 replay 路径。年龄和重汇合边界用于筛选方向记录。</p></li><li><a href="#us12321751b2-fig-2-brt" data-reading-target="us12321751b2-fig-2-brt">BRT 保留恢复时可查的方向</a><p>控制流独立区间的方向记录复制到 BRT。到达同一条较年轻分支时还要验证方向有效和数据独立。</p></li></ul>
   <p class="figure-evidence">原图 4、5A、5B、5C、5D、6、10；说明书归档段 0033、0034、0035、0036、0037、0038、0044、0045、0050、0051、0052、0053、0054、0064、0065、0066；权利要求 1、6、7、11、14、18</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>kpc_buf</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>BLOT 分支 live-out 表</dt><dd>原图 4：420；原图 5A</dd></div><div><dt>BIT 分支信息表</dt><dd>原图 4：470</dd></div><div><dt>live-out 掩码</dt><dd>原图 4：430；原图 5B</dd></div><div><dt>BRT 分支复用表</dt><dd>原图 4：475；原图 5C</dd></div><div><dt>复用控制</dt><dd>原图 4：410</dd></div></dl></details>
 </figure></section><section id="independence" class="article-section reading-chapter" aria-labelledby="independence-title"><h2 id="independence-title">共同块中只复用与路径特有数据无关的分支</h2><p>图 3 跟踪原图 2A 中 x6 的依赖如何传给 x13，再影响后一条 load。与此相对，从未标记的输入得到的 x10 可供比较使用。权项 4 使用每个体系结构寄存器一位表示 live-out。</p><p>在同拍多指令解码时，原文允许把其他 lane 写的目标保守地当作已标记。它会少复用少数本可复用的情况，可降低本拍并行分析的代价。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -151,6 +154,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12321751b2-fig-3-src" data-reading-target="us12321751b2-fig-3-src">路径特有写入使 x6 带依赖</a><p>live-out 先标记路径特有区间中的写入。原图 2A 的共用块第一条乘法读 x6。</p></li><li><a href="#us12321751b2-fig-3-prop" data-reading-target="us12321751b2-fig-3-prop">使用相关源会传播标记</a><p>乘法结果 x13 受已标记输入影响，依赖会继续传播到使用 x13 计算地址的 load。</p></li><li><a href="#us12321751b2-fig-3-clear" data-reading-target="us12321751b2-fig-3-clear">独立写入可清除目标标记</a><p>合流后若写入的各源未被标记，结果与早期错误路径相隔离，目标寄存器旧依赖可清除。</p></li><li><a href="#us12321751b2-fig-3-check" data-reading-target="us12321751b2-fig-3-check">按分支源操作数测试</a><p>分支的数据来源不落在标记集合中时，进入方向有效和预测比较；多解码 lane 的实现可以保守报告更多依赖。</p></li></ul>
   <p class="figure-evidence">原图 2A、5A、5B、6、7；说明书归档段 0023、0024、0025、0030、0037、0050、0064、0065、0067、0068、0069、0070、0071、0072、0073、0074、0075；权利要求 4、5、15、16、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>原始示例程序</dt><dd>原图 2A：Block B 220 和 Block C 230</dd></div><div><dt>每个寄存器对应的掩码位</dt><dd>原图 5B：516</dd></div><div><dt>置位/清零机制</dt><dd>原图 7：710–780</dd></div><div><dt>掩码更新实例</dt><dd>原图 6</dd></div></dl></details>
 </figure></section><section id="redirect" class="article-section reading-chapter" aria-labelledby="redirect-title"><h2 id="redirect-title">已求方向只在当前预测不同的时候重定向</h2><p>恢复路径再次遇到较年轻分支，图 4 依次核对 PC、方向有效和数据独立。权项 1 还要求已求方向与当前预测不同。若当前预测已经一致，就执行常规路径。</p><p>收益来自减少第二次分支恢复中再次等待求值的时长。错误路径的物理结果不会因此直接提交，且出现新的数据依赖时，应观察因复用拒绝回到正常执行的比例。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -187,6 +191,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12321751b2-fig-4-flush" data-reading-target="us12321751b2-fig-4-flush">先按较早误判做恢复</a><p>依据较早分支的实际结果 flush 并重新走正确路径。推测方向表已按重汇合位置筛选。</p></li><li><a href="#us12321751b2-fig-4-lookup" data-reading-target="us12321751b2-fig-4-lookup">恢复过程中按较年轻分支的 PC 匹配</a><p>原图 9 使用 PC 哈希查 BRT。没有匹配时可以结束该区间的复用。</p></li><li><a href="#us12321751b2-fig-4-verify" data-reading-target="us12321751b2-fig-4-verify">同时检查方向有效与新的数据来源</a><p>输入与路径特有的寄存器写入无关，且历史中已实际计算过方向，才能把它拿到新预测旁比较。</p></li><li><a href="#us12321751b2-fig-4-redirect" data-reading-target="us12321751b2-fig-4-redirect">仅在新预测方向不同才提前纠错</a><p>当前预测已经给出相同方向时无须额外 redirect。存下的目标地址属权项 2 的另一个限定。</p></li></ul>
   <p class="figure-evidence">原图 1、9、10、13；说明书归档段 0021、0053、0066、0068、0079、0080、0081、0098、0099、0100；权利要求 1、2、3、9、10、11、14、18、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>前端重命名与 flush</dt><dd>原图 1：110、145</dd></div><div><dt>BRT 匹配</dt><dd>原图 9：910</dd></div><div><dt>方向有效检测</dt><dd>原图 9：920</dd></div><div><dt>掩码独立性检测</dt><dd>原图 9：930</dd></div><div><dt>方向不同与重定向</dt><dd>原图 9：940、950</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -244,7 +249,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#reconvergence">区分只在一条路径执行的指令和共同块</a></li><li><a href="#recording">方向记录与 live-out 掩码在恢复时各有用途</a></li><li><a href="#independence">共同块中只复用与路径特有数据无关的分支</a></li><li><a href="#redirect">已求方向只在当前预测不同的时候重定向</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#reconvergence">区分只在一条路径执行的指令和共同块</a></li><li><a href="#recording">方向记录与 live-out 掩码在恢复时各有用途</a></li><li><a href="#independence">共同块中只复用与路径特有数据无关的分支</a></li><li><a href="#redirect">已求方向只在当前预测不同的时候重定向</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

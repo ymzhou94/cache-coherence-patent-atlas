@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11868258B2 状态变更消息怎样约束接收端执行顺序 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#messages">区分消息中的预期状态与要变更到的状态</a></li><li><a href="#writeback">原图 4 的写回完成确认为什么要等待</a></li><li><a href="#match">目录状态编码决定哪些比较结果一致</a></li><li><a href="#claim">系统、代理与控制器各覆盖哪一端</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#messages">区分消息中的预期状态与要变更到的状态</a></li><li><a href="#writeback">原图 4 的写回完成确认为什么要等待</a></li><li><a href="#match">目录状态编码决定哪些比较结果一致</a></li><li><a href="#claim">系统、代理与控制器各覆盖哪一端</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">控制器在消息中带上目录所见的预期状态。目标代理对照本地状态再决定是否执行。图 4 的写回完成确认 先到但预期 S，持有 M 的 CA0 暂不丢弃副本，等另一条 snoop 让它供数并降为 S。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>代理先收到预期 S 态的写回确认时保留仍为 M 态的数据，等转发 snoop 到达后才处理确认。<p class="xnu-citation"><a href="#us11868258b2-fig-2-ack-first">图 2 · 先到的写回完成确认 Ack(S)</a> · <a href="#claim-12">权利要求 12</a> · 说明书归档段 0053</p></dd></div><div><dt>XNU</dt><dd>取时前，XNU 用 DMB SY 加带依赖的指令序列约束前序访存与后面的时间基准读取。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/machine_routines.c#L2475"><code>__builtin_arm_dmb</code> · L2475</a></p></dd></div><div><dt>关联</dt><dd>可对写后读的共享访问设定统一的取时边界。确认提前到达或传播慢都可能延长总时长，识别专利竞态需要同一行的 Ack 与转发 snoop 到达时刻。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="messages" class="article-section reading-chapter" aria-labelledby="messages-title"><h2 id="messages-title">区分消息中的预期状态与要变更到的状态</h2><p>一致性控制器从目录读取目标代理和预期当前状态，再将该状态随 snoop 发给目标代理。代理取本地缓存状态作比较，由比较结果决定能否立即处理该消息。</p><p>例如 SnpFwdS(E) 中的 E 表示接收代理处理消息前应见到的状态。SnpFwdS 要求目标代理向请求者转发数据，并在本地保留次共享副本 S。独立权利要求 16 描述控制器怎样发出状态，权利要求 12 描述接收方怎样使用状态。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -87,6 +88,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11868258b2-fig-1-msg" data-reading-target="us11868258b2-fig-1-msg">控制器消息头</a><p>消息携带目录的预期当前状态，也表达请求执行的状态变化。</p></li><li><a href="#us11868258b2-fig-1-state" data-reading-target="us11868258b2-fig-1-state">本地状态</a><p>接收方读取实际缓存行标签，形成与消息头独立的比较输入。</p></li><li><a href="#us11868258b2-fig-1-allow" data-reading-target="us11868258b2-fig-1-allow">执行门槛</a><p>不一致时推迟。此前序消息使状态推进后重新判断。</p></li></ul>
   <p class="figure-evidence">原图 1、5、6、8；说明书归档段 0033、0034、0045、0054、0055、0058、0063、0064、0065；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>一致性控制器</dt><dd>24</dd></div><div><dt>一致性目录</dt><dd>26</dd></div><div><dt>本地缓存</dt><dd>18</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -103,6 +105,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="三项独立权利要求对应消息链的不同观察点"><table class="comparison-table" aria-labelledby="fig-4-title"><thead><tr><th scope="col">独立权利要求</th><th scope="col">目录读取和带状态消息</th><th scope="col">接收代理比较并等待</th></tr></thead><tbody><tr id="fig-4-table-row-1"><th scope="row">1 系统</th><td>写明</td><td>写明</td></tr><tr id="fig-4-table-row-2"><th scope="row">12 一致性代理电路</th><td>作为接收消息的条件</td><td>写明</td></tr><tr id="fig-4-table-row-3"><th scope="row">16 控制器与目录装置</th><td>写明</td><td>具体执行由另项权利要求描述</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-4-table-row-1" data-reading-target="fig-4-table-row-1">系统（权利要求 1）</a><p>同时核对状态字段的来源与接收端何时执行。</p></li><li><a href="#fig-4-table-row-3" data-reading-target="fig-4-table-row-3">控制器装置（权利要求 16）</a><p>核对是否按目录向目标发送状态变更及状态标识。</p></li></ul>
   <p class="figure-evidence">原图 1、5、6、8；说明书归档段 0033、0034、0045、0054、0058、0064；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>一致性控制器</dt><dd>24</dd></div><div><dt>一致性目录</dt><dd>26</dd></div></dl></details>
 </figure></section><section id="writeback" class="article-section reading-chapter" aria-labelledby="writeback-title"><h2 id="writeback-title">原图 4 的写回完成确认为什么要等待</h2><p>CA0 发出一致性写回 CWB，CA1 同时发出共享读 CRdS。控制器先排序共享读，向 CA0 发出 SnpFwdS(E)，并在目录中更新为 CA0 留存次共享副本 S、CA1 取得主共享副本 P。控制器随后处理 CWB，发出写回完成确认 Ack(S)。CWB 把逐出的数据写向内存，供给 CA1 的数据来自转发消息 FillP。</p><p>Ack(S) 虽然后发，却先到 CA0。该代理仍有 M，执行 Ack 会让这份数据被丢弃，导致 CA1 无法从它取数。CA0 暂存写回完成确认，待 SnpFwdS(E) 到达，先向 CA1 发送 FillP 并降为 S。更新状态使早到 Ack 可以执行，CA0 随后丢弃副本并完成 CWB。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -139,6 +142,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11868258b2-fig-2-ordered" data-reading-target="us11868258b2-fig-2-ordered">控制器先排序 CA1 的读</a><p>所以给 CA0 的 SnpFwdS 预期 E，CA1 在该笔事务后拿到 P。后受理 CWB 时，目录已把 CA0 视为 S。</p></li><li><a href="#us11868258b2-fig-2-ack-first" data-reading-target="us11868258b2-fig-2-ack-first">先到的写回完成确认 Ack(S)</a><p>CA0 本地仍为 M。直接按写回完成确认 丢弃副本会使后续收到的转发请求无数可送。</p></li><li><a href="#us11868258b2-fig-2-snoop-last" data-reading-target="us11868258b2-fig-2-snoop-last">随后收到转发 snoop SnpFwdS(E)</a><p>M 可按目录 E 编码判为一致。CA0 供数后置 S，再处理已暂存的写回完成确认，最后为 I。</p></li></ul>
   <p class="figure-evidence">原图 4；说明书归档段 0047、0052、0053；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00013" aria-label="原文权利要求 13">13</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>__builtin_arm_dmb</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>一致性写回 CWB</dt><dd>46</dd></div><div><dt>共享读请求 CRdS</dt><dd>48</dd></div><div><dt>转发 snoop SnpFwdS(E)</dt><dd>50</dd></div><div><dt>写回完成确认 Ack(S)</dt><dd>52</dd></div><div><dt>主共享回填 FillP</dt><dd>54</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -155,6 +159,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="同一缓存块上的三次状态比较"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">消息时刻</th><th scope="col">预期当前状态</th><th scope="col">本地状态</th><th scope="col">执行结果</th></tr></thead><tbody><tr id="fig-3-table-row-1"><th scope="row">写回完成确认首次到达</th><td>S</td><td>M</td><td>暂存，保留数据</td></tr><tr id="fig-3-table-row-2"><th scope="row">收到较早排序的转发 snoop</th><td>E</td><td>M（目录可记成 E）</td><td>向 CA1 供数据，改为 S</td></tr><tr id="fig-3-table-row-3"><th scope="row">重试写回完成确认</th><td>S</td><td>S</td><td>完成写回，改成 I</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-table-row-1" data-reading-target="fig-3-table-row-1">M 遇到预期 S</a><p>暂存写回完成确认 以保留修改副本。</p></li><li><a href="#fig-3-table-row-2" data-reading-target="fig-3-table-row-2">目录把 M 记作 E 的实施例</a><p>SnpFwdS(E) 可处理，本地降为 S 后允许重试写回完成确认。</p></li></ul>
   <p class="figure-evidence">原图 4、8；说明书归档段 0052、0053、0061、0064、0065；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00013" aria-label="原文权利要求 13">13</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>转发 snoop SnpFwdS(E)</dt><dd>50</dd></div><div><dt>写回完成确认 Ack(S)</dt><dd>52</dd></div></dl></details>
 </figure></section><section id="match" class="article-section reading-chapter" aria-labelledby="match-title"><h2 id="match-title">目录状态编码决定哪些比较结果一致</h2><p>同一实施例中，目录可以用 E 表示本地 M。原图 4 的 CA0 因此可以在本地 M 时接受 SnpFwdS(E)，而 Ack(S) 需要等本地状态变成 S。表 3 列出各次比较的预期、本地和执行后状态。</p><p>图 5 中，控制器已经发出前一笔读的 FillE，但 CA0 先看到后发的 SnpFwdI(E)。CA0 仍为 I，必须先暂存 snoop。FillE 到达后，CA0 安装缓存行并可以先执行一次访存以保证前进性。本例中的写入使其进入 M，随后 CA0 将修改后数据直接转发给 CA1。</p><p>图 6 从接收代理看两个分支。比较通过时，snoop 类型决定本地状态变更以及回填、copy-back 响应或 Ack。比较失败时，代理可以把 snoop 留在专用缓冲区，也可以复用已有冲突事务的请求条目。前一事务改变本地状态后再比较。</p><p class="cross-ref"><a href="#fig-2">对照图 2 · 写回完成确认先到，CA0 留住待转发的数据</a></p><p class="cross-ref"><a href="#fig-3">对照表 3 · 同一缓存块上的三次状态比较</a></p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -192,6 +197,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-5-fill-launch" data-reading-target="fig-5-fill-launch">控制器先发送 FillE</a><p>目录将 CA0 记为 E，数据消息尚在互连上。控制器此时已经可以处理后来排序的请求。</p></li><li><a href="#fig-5-advance" data-reading-target="fig-5-advance">目录继续推进到 CA1</a><p>CA1 的请求排在后面。控制器对目录看到的 CA0 发 SnpFwdI(E)，并将目录更新成 CA0 为 I、CA1 为 E。</p></li><li><a href="#fig-5-pend" data-reading-target="fig-5-pend">CA0 仍为 I，暂存 snoop</a><p>早到 snoop 期待 E。CA0 缓存尚无数据并且不能向 CA1 供数，因此不执行所请求的无效化。</p></li><li><a href="#fig-5-fill-arrives" data-reading-target="fig-5-fill-arrives">FillE 写入才使本地达到 E</a><p>CA0 安装回填。说明书允许 CA0 先做一次访问以保证前进性，本例的访问使本地成为 M。</p></li><li><a href="#fig-5-forward" data-reading-target="fig-5-forward">CA0 向 CA1 直接转发 FillM</a><p>该目录编码可用 E 表示 M。比较通过后，CA0 向 CA1 转发修改后数据并取消自己的权限。</p></li></ul>
   <p class="figure-evidence">原图 3；说明书归档段 0047、0048、0049、0050、0051；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>CA0 的 CRdEx</dt><dd>36</dd></div><div><dt>CA1 的 CRdEx</dt><dd>38</dd></div><div><dt>控制器对 CA0 的 FillE</dt><dd>40</dd></div><div><dt>控制器对 CA0 的 SnpFwdI(E)</dt><dd>42</dd></div><div><dt>CA0 直接送往 CA1 的 FillM</dt><dd>44</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-6" aria-labelledby="fig-6-title">
   <figcaption class="exhibit-head">
@@ -235,6 +241,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-6-check" data-reading-target="fig-6-check">先比较处理前的状态</a><p>匹配由协议编码定义。原图 3 的本地 I 和预期 E 不一致，同一实例中目录可把本地 M 视为 E。</p></li><li><a href="#fig-6-pend" data-reading-target="fig-6-pend">暂存等待完成消息</a><p>可使用专用 pending snoop buffer，也可吸收进已有冲突事务的 request buffer 条目。</p></li><li><a href="#fig-6-retry" data-reading-target="fig-6-retry">先排序事务改变本地状态</a><p>图 5 的 FillE 是一种触发。在代理看到新状态后才重新判断暂存的 snoop 是否可以执行。</p></li><li><a href="#fig-6-change" data-reading-target="fig-6-change">按 snoop 类型改变本地状态</a><p>目标状态由 snoop 类型指定，例如 SnpFwdI 转发数据后置 I，SnpFwdS 转发后保留 S。</p></li><li><a href="#fig-6-complete" data-reading-target="fig-6-complete">按类型生成完成消息</a><p>实施例区分回填、copy-back snoop response 和 Ack，并把 snoop 带来的 completion count 写入完成消息。</p></li></ul>
   <p class="figure-evidence">原图 8；说明书归档段 0063、0064、0065；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11868258B2/en#CLM-00013" aria-label="原文权利要求 13">13</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>预期状态检查</dt><dd>100</dd></div><div><dt>暂存 snoop</dt><dd>102</dd></div><div><dt>执行状态变更</dt><dd>104</dd></div><div><dt>生成带 completion count 的完成消息</dt><dd>106</dd></div><div><dt>完成消息入队</dt><dd>108</dd></div><div><dt>请求缓冲区</dt><dd>62（原图 5）</dd></div></dl></details>
 </figure></section><section id="claim" class="article-section reading-chapter" aria-labelledby="claim-title"><h2 id="claim-title">系统、代理与控制器各覆盖哪一端</h2><p>权利要求 1 把目录控制器发出的带状态标识的消息，与目标代理比较、推迟状态变更这两端放在同一系统。权利要求 2 明写由另一请求的消息推进本地状态。</p><p>权利要求 12 从代理装置限定接收、比较和等待。权利要求 13 再指定由一致性控制器的不同消息改变状态。权利要求 16 把目录读取和状态标识的发送单独写在控制器装置中。</p><p class="cross-ref"><a href="#fig-4">对照表 4 · 三项独立权利要求对应消息链的不同观察点</a></p></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -301,7 +308,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#messages">区分消息中的预期状态与要变更到的状态</a></li><li><a href="#writeback">原图 4 的写回完成确认为什么要等待</a></li><li><a href="#match">目录状态编码决定哪些比较结果一致</a></li><li><a href="#claim">系统、代理与控制器各覆盖哪一端</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#messages">区分消息中的预期状态与要变更到的状态</a></li><li><a href="#writeback">原图 4 的写回完成确认为什么要等待</a></li><li><a href="#match">目录状态编码决定哪些比较结果一致</a></li><li><a href="#claim">系统、代理与控制器各覆盖哪一端</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

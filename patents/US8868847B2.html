@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US8868847B2 按物理页的共享范围筛选缓存 snoop 目标 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#scope">两个共享位回答缓存副本可能在哪个封装</a></li><li><a href="#initial">首次建表和命中有效表项使用不同的 snoop 路径</a></li><li><a href="#tag">页级比较只读 tag 的页字段</a></li><li><a href="#steer">逐核记录可在收到响应后再次缩小目标</a></li><li><a href="#unmap">内核通知解除映射后，处理缓存行与页跟踪两类状态</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#scope">两个共享位回答缓存副本可能在哪个封装</a></li><li><a href="#initial">首次建表和命中有效表项使用不同的 snoop 路径</a></li><li><a href="#tag">页级比较只读 tag 的页字段</a></li><li><a href="#steer">逐核记录可在收到响应后再次缩小目标</a></li><li><a href="#unmap">内核通知解除映射后，处理缓存行与页跟踪两类状态</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">每核缓存控制器记录物理页中是否有行被同封装或其他封装共享。缺失后，控制器先查页状态，并按需要用页级 snoop 建立或刷新共享范围。随后原有行级一致性协议只在相应范围内运行。收到解除映射通知时另处理本地缓存行和页状态表。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>专利的内核向 CPU 通报页映射撤销，使相关缓存行进入待逐出状态，并从页共享跟踪中撤出该物理页。<p class="xnu-citation"><a href="#us8868847b2-fig-3-notice">图 3 · 内核发解除映射通知</a> · <a href="#claim-7">权利要求 7</a> · 说明书归档段 0087</p></dd></div><div><dt>XNU</dt><dd>回收空页表前，pmap 在独占锁下等待可能观察到旧条目的 epoch 操作走完。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L3662"><code>pmap_epoch_drain</code> · L3662</a></p></dd></div><div><dt>关联</dt><dd>两处都以解除映射为上游事件。源码行约束页表和映射观察者的生命周期。验证专利还要看到跟踪表清掉该物理页及其对应缓存行的标记。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="scope" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">两个共享位回答缓存副本可能在哪个封装</h2><p>图 1 从封装 A 的 Core 0 发起。TLB 提供物理地址，本地缓存行缺失时，Core 0 缓存控制器按对应物理页查看页状态表。原图 5 的两个状态位分别表示同封装和跨封装是否有缓存保存了该页中任一行。</p><p>同封装共享且跨封装不共享时，目的地可限制在封装 A。若跟踪显示跨封装共享，可向其他核发出请求。若有效表项表明该页未共享，原图 7 可直接经内存控制器取行。每核的缓存状态与数据仍由其一致性协议决定。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -85,6 +86,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us8868847b2-fig-1-lookup" data-reading-target="us8868847b2-fig-1-lookup">发起核控制器</a><p>使用物理页号查看自己的页状态表。</p></li><li><a href="#us8868847b2-fig-1-status" data-reading-target="us8868847b2-fig-1-status">同封装与跨封装指示</a><p>两位都以是否任何一行共享为依据。</p></li><li><a href="#us8868847b2-fig-1-remote" data-reading-target="us8868847b2-fig-1-remote">跨封装共享</a><p>可把 snoop 范围扩展至其他封装。</p></li><li><a href="#us8868847b2-fig-1-loads" data-reading-target="us8868847b2-fig-1-loads">确认未共享后取行</a><p>可直接经内存控制器访问主存。</p></li></ul>
   <p class="figure-evidence">原图 3、5、6、7；说明书归档段 0034、0035、0036、0038、0039、0040、0041、0047、0051、0056、0057、0060；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00004" aria-label="原文权利要求 4">4</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">13 项</span></summary><dl><div><dt>处理器封装 A</dt><dd>38（Package A）</dd></div><div><dt>处理器封装 B</dt><dd>38（Package B）</dd></div><div><dt>CPU 核</dt><dd>40</dd></div><div><dt>每核私有缓存</dt><dd>42</dd></div><div><dt>每核缓存控制器</dt><dd>44</dd></div><div><dt>TLB</dt><dd>46</dd></div><div><dt>内存总线</dt><dd>48</dd></div><div><dt>页状态表</dt><dd>50</dd></div><div><dt>跟踪的物理页地址</dt><dd>56</dd></div><div><dt>同封装共享位</dt><dd>58</dd></div><div><dt>跨封装共享位</dt><dd>60</dd></div><div><dt>内存控制器</dt><dd>34</dd></div><div><dt>主存</dt><dd>36</dd></div></dl></details>
 </figure></section><section id="initial" class="article-section reading-chapter" aria-labelledby="initial-title"><h2 id="initial-title">首次建表和命中有效表项使用不同的 snoop 路径</h2><p>看表 2 第一行。还未追踪这个物理页时，首次缺失可发页级 snoop。对端回复自己是否有至少一行，发起者用结果建立页状态。已有条目且共享位表明某范围存在副本时，原图 7 也允许先向记录的范围发页级 snoop 复核，再处理目标行。</p><p>假定两个封装各有四个核，同封装已确认共享、跨封装无共享。全范围需联系其余 7 核，同封装最多联系其余 3 核。这是一次广播的目标数。若路径先发页级复核再发行级 snoop，实际消息量还要计入二者。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -101,6 +103,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="首次追踪和已有页状态决定是否再次发 snoop"><table class="comparison-table" aria-labelledby="fig-2-title"><thead><tr><th scope="col">查询页状态</th><th scope="col">首次页级 snoop 或复核</th><th scope="col">后续行级路径</th></tr></thead><tbody><tr id="fig-2-table-row-1"><th scope="row">无追踪项</th><td>向其他核发页级 snoop 建立状态</td><td>根据回复选择范围，或确认无共享后访问主存</td></tr><tr id="fig-2-table-row-2"><th scope="row">已追踪；同封装有共享，跨封装无共享</th><td>可只向同封装发页级 snoop 复核</td><td>确认仍共享时按行级一致性协议处理，可限制同封装</td></tr><tr id="fig-2-table-row-3"><th scope="row">已追踪；跨封装有共享</th><td>向其他核发页级 snoop 复核</td><td>确认仍跨封装共享时，可向所有其他核发目标行 snoop</td></tr><tr id="fig-2-table-row-4"><th scope="row">已追踪；两个共享位均清零</th><td>无需发页级 snoop</td><td>直接经内存控制器取行</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-2-basis" data-reading-target="fig-2-basis">页级 snoop 与行级路径分开</a><p>无记录需建立，只有有效记录明确未共享后才能跳过。</p></li></ul>
   <p class="figure-evidence">原图 5、6、7；说明书归档段 0047、0050、0051、0052、0053、0054、0055、0056、0057、0060、0061；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00010" aria-label="原文权利要求 10">10</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>页状态表</dt><dd>50</dd></div><div><dt>同封装共享位</dt><dd>58</dd></div><div><dt>跨封装共享位</dt><dd>60</dd></div></dl></details>
 </figure></section><section id="tag" class="article-section reading-chapter" aria-labelledby="tag-title"><h2 id="tag-title">页级比较只读 tag 的页字段</h2><p>图 4 保留原图 15 的三个字段。页级 snoop 比较 [35:12]。行级比较还用 [11:6] 指定页内的那一行。[5:0] 是例图的行内偏移。位宽仅用于解释文献中的比较器输入。</p><p>例如两个缓存 tag 的页号同为 P，页内行号分别是 10 和 33。查询页 P 时二者同属该页，查询行 10 时只有行号 10 的 tag 匹配。页一级的正响应基于任一行存在，故对同一页内未共享的行也可能触发后续行级 snoop。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -140,6 +143,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us8868847b2-fig-4-page" data-reading-target="us8868847b2-fig-4-page">输入的页字段</a><p>例图使用地址 [35:12]。</p></li><li><a href="#us8868847b2-fig-4-line" data-reading-target="us8868847b2-fig-4-line">输入的页内行号字段</a><p>例图使用 [11:6]。</p></li><li><a href="#us8868847b2-fig-4-pagecmp" data-reading-target="us8868847b2-fig-4-pagecmp">页级 snoop 比较</a><p>只要有该页任一行即可给页级正响应。</p></li><li><a href="#us8868847b2-fig-4-linecmp" data-reading-target="us8868847b2-fig-4-linecmp">行级 snoop 比较</a><p>页与页内行号均匹配才是目标行。</p></li></ul>
   <p class="figure-evidence">原图 15；说明书归档段 0084、0085；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>缓存 tag 示例</dt><dd>230</dd></div><div><dt>页地址位</dt><dd>232</dd></div><div><dt>页内行号位</dt><dd>234</dd></div><div><dt>行内偏移位</dt><dd>236</dd></div><div><dt>页级 snoop 电路</dt><dd>238</dd></div></dl></details>
 </figure></section><section id="steer" class="article-section reading-chapter" aria-labelledby="steer-title"><h2 id="steer-title">逐核记录可在收到响应后再次缩小目标</h2><p>图 5 展示原图 9、11 的逐核状态实施方式。Core 0 的初始记录显示 Core 1 和 Core 3 可能保有该页，页级 snoop 只发给这两个核。Core 1 回复已无该页的任何行，Core 3 回复仍持有一行。控制器清掉 Core 1 位，只让 Core 3 参与后续目标行的请求。</p><p>对该例枚举记录和返回集合，首次目的地为两个核，后续目的地为一个核。另合成两个页内行号做位段比较，确认页级命中无法推得目标行命中。原图 13 允许在最后一行逐出或失效时通知其他记录的核，原图 14 可另记录访问类型。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -177,6 +181,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us8868847b2-fig-5-start" data-reading-target="us8868847b2-fig-5-start">旧记录选中 Core 1 与 Core 3</a><p>表为每核保存页共享位。</p></li><li><a href="#us8868847b2-fig-5-reply1" data-reading-target="us8868847b2-fig-5-reply1">Core 1 已没有该页缓存行</a><p>收到否定响应后可清除相应位。</p></li><li><a href="#us8868847b2-fig-5-reply3" data-reading-target="us8868847b2-fig-5-reply3">Core 3 仍有页内某行</a><p>仍应在其上检查目标行。</p></li><li><a href="#us8868847b2-fig-5-line-final" data-reading-target="us8868847b2-fig-5-line-final">行级请求只发往 Core 3</a><p>原图 11 允许对仍记录为共享的核执行行级 snoop。</p></li></ul>
   <p class="figure-evidence">原图 9、10、11、12、13；说明书归档段 0065、0067、0068、0069、0070、0072、0073、0074、0075、0076、0078、0079、0080；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00006" aria-label="原文权利要求 6">6</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>页状态表</dt><dd>50</dd></div><div><dt>Core 1 页共享位</dt><dd>146</dd></div><div><dt>Core 2 页共享位</dt><dd>148</dd></div><div><dt>Core 3 页共享位</dt><dd>150</dd></div></dl></details>
 </figure></section><section id="unmap" class="article-section reading-chapter" aria-labelledby="unmap-title"><h2 id="unmap-title">内核通知解除映射后，处理缓存行与页跟踪两类状态</h2><p>图 3 从内核内存管理发出解除映射通知，到控制器分别更新私有缓存的行和页状态表。授权第 1、7、13 项均写到将相应行标记待逐出、标为非共享并停止跟踪。原图 17 对刊载实施方式给出立即逐出或标记的选择，页状态也可能只标不共享或停止跟踪。</p><p>授权第 1 项还要求用两位共享范围及访问类型信息作判断；第 7 项表述包含页内各行的状态信息；第 13、15 项进一步限定页字段比较。评估工程收益应分开统计页状态表命中、首次发现、复核和目标行 snoop，同时核对解除映射通知及生效时刻。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -212,6 +217,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us8868847b2-fig-3-notice" data-reading-target="us8868847b2-fig-3-notice">内核发解除映射通知</a><p>通知的是页生命周期事件。</p></li><li><a href="#us8868847b2-fig-3-mark" data-reading-target="us8868847b2-fig-3-mark">相关行标记待逐出</a><p>独立权项未要求图中此时已完成逐出。</p></li><li><a href="#us8868847b2-fig-3-share" data-reading-target="us8868847b2-fig-3-share">标为未共享</a><p>更新页粒度的共享状态。</p></li><li><a href="#us8868847b2-fig-3-drop" data-reading-target="us8868847b2-fig-3-drop">停止追踪物理页</a><p>该页状态不继续用于选择之后请求的 snoop 目标。</p></li></ul>
   <p class="figure-evidence">原图 16、17、18、19；说明书归档段 0086、0087、0088、0089；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8868847B2/en#CLM-00013" aria-label="原文权利要求 13">13</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>pmap_epoch_drain</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>OS 内核</dt><dd>240</dd></div><div><dt>内核内存管理代码</dt><dd>242</dd></div><div><dt>解除映射通知</dt><dd>248</dd></div><div><dt>将相关缓存行标记待逐出</dt><dd>250</dd></div><div><dt>清除共享记录或终止追踪</dt><dd>252</dd></div><div><dt>每核私有缓存</dt><dd>42</dd></div><div><dt>页状态表</dt><dd>50</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -278,7 +284,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#scope">两个共享位回答缓存副本可能在哪个封装</a></li><li><a href="#initial">首次建表和命中有效表项使用不同的 snoop 路径</a></li><li><a href="#tag">页级比较只读 tag 的页字段</a></li><li><a href="#steer">逐核记录可在收到响应后再次缩小目标</a></li><li><a href="#unmap">内核通知解除映射后，处理缓存行与页跟踪两类状态</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#scope">两个共享位回答缓存副本可能在哪个封装</a></li><li><a href="#initial">首次建表和命中有效表项使用不同的 snoop 路径</a></li><li><a href="#tag">页级比较只读 tag 的页字段</a></li><li><a href="#steer">逐核记录可在收到响应后再次缩小目标</a></li><li><a href="#unmap">内核通知解除映射后，处理缓存行与页跟踪两类状态</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

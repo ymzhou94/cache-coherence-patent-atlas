@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12216578B2 用两级 token 恢复分散设备请求的发出顺序 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#write-order">设备地址确定存放位置，token 另存到达顺序</a></li><li><a href="#strict-dequeue">发出时两级队首先后决定可读位置</a></li><li><a href="#local-order">有限重排只保存该设备需要的次序</a></li><li><a href="#blocked-target">设备暂不能接收时，等待会怎样传播</a></li><li><a href="#multi-issue">同周期可发多笔时，先找最老的共同前缀</a></li><li><a href="#claim-scope">授权权利要求关注的是定位与发出顺序</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#write-order">设备地址确定存放位置，token 另存到达顺序</a></li><li><a href="#strict-dequeue">发出时两级队首先后决定可读位置</a></li><li><a href="#local-order">有限重排只保存该设备需要的次序</a></li><li><a href="#blocked-target">设备暂不能接收时，等待会怎样传播</a></li><li><a href="#multi-issue">同周期可发多笔时，先找最老的共同前缀</a></li><li><a href="#claim-scope">授权权利要求关注的是定位与发出顺序</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">严格流用该处理器的二级 token FIFO 记录请求所在流水线，再用一级 FIFO 记录流水线内的缓冲。发送时按两级队首定位最老请求。有限重排流可只用独立的一级 token 维持同一设备顺序。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>缓存的二级令牌先定位保存最老保序请求的流水线，再查该流水线的一级令牌取得目标缓冲。<p class="xnu-citation"><a href="#fig-2-global">图 2 · 读取二级队首</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0029</p></dd></div><div><dt>XNU</dt><dd>OSSynchronizeIO 以 DSB SY 建立设备 I/O 的全系统同步点。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/machine_routines.c#L393"><code>__builtin_arm_dsb</code> · L393</a></p></dd></div><div><dt>关联</dt><dd>可以在一批设备写之后加屏障，测该批操作在软件可见边界的完成时间。同样的屏障结果可能来自多种内部排队方式，确认两级令牌路径需要缓存的出队记录。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="write-order" class="article-section reading-chapter" aria-labelledby="write-order-title"><h2 id="write-order-title">设备地址确定存放位置，token 另存到达顺序</h2><p>从图 1 左侧跟住一笔请求。处理器的 bank 选择接口先按设备地址选处理流水线，再看该流水线的哪个缓冲有空间。地址映射与空位分配都不提供时间顺序，不能仅从缓冲编号推断谁先到。</p><p>对严格流，接口把流水线编号放到该处理器的二级 token FIFO，并把缓冲编号放到该流水线对应的一级 FIFO。原始地址、请求类型和数据仍只保存在实际缓冲，token 用来还原位置。另一个处理器可用独立的两级顺序记录。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -90,6 +91,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-1-address" data-reading-target="fig-1-address">先按地址选择处理流水线</a><p>银行选择电路查设备地址所在区域。地址到管线的映射不提供请求到达顺序。</p></li><li><a href="#fig-1-occupancy" data-reading-target="fig-1-occupancy">再选有空间的请求缓冲</a><p>所选流水线可以有两个缓冲。控制器可比较空余条目，再写入完整请求。</p></li><li><a href="#fig-1-l2tok" data-reading-target="fig-1-l2tok">二级 token 记录流水线</a><p>在该处理器的严格有序序列中，按请求到达顺序保存被选流水线。二级 FIFO 不存完整请求数据。</p></li><li><a href="#fig-1-l1tok" data-reading-target="fig-1-l1tok">一级 token 记录流水线内的缓冲</a><p>对严格请求只在已选流水线对应 FIFO 记录缓冲。其他处理器可以有自己的两级 token 系统。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3A；说明书归档段 0016、0017、0018、0019、0020、0023、0024、0025、0026、0027、0039、0041；权利要求 1、2、5、6、8、9、12、13、15、16、19、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>各处理器的 bank 选择接口</dt><dd>141 / 142</dd></div><div><dt>多个请求处理流水线</dt><dd>151–154</dd></div><div><dt>请求缓冲</dt><dd>161–168</dd></div><div><dt>处理器及管线对应的一级 token 存储</dt><dd>171–178</dd></div><div><dt>各处理器的二级 token 存储</dt><dd>193 / 194</dd></div></dl></details>
 </figure></section><section id="strict-dequeue" class="article-section reading-chapter" aria-labelledby="strict-dequeue-title"><h2 id="strict-dequeue-title">发出时两级队首先后决定可读位置</h2><p>在图 2 的实例中，二级队首依次指向 A、B、A。第一笔必须从 A 找。再读 A 的一级队首，得到缓冲 1。若缓冲按 FIFO 存放相应请求，直接取最老项。说明书另允许一级条目带请求 ID，以在非 FIFO 的请求缓冲里定位。</p><p>第二笔 B 即使已在另一条流水线准备好，也不属于本次严格队首。这里使用的是请求从缓存向设备发出的顺序。设备处理时间和返回应答要另按接口协议定义。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -129,6 +131,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-2-global" data-reading-target="fig-2-global">读取二级队首</a><p>这一处理器在 A、B、A 三条路径顺序写入。二级队首表明第一笔在 A。</p></li><li><a href="#fig-2-local" data-reading-target="fig-2-local">再读取 A 的一级队首</a><p>A 有两项，最老的在缓冲 1。后面的 A 请求位于另一缓冲，不能先发。</p></li><li><a href="#fig-2-fifo" data-reading-target="fig-2-fifo">选择该缓冲的最老项</a><p>在 FIFO 的例子，缓冲顶部提供被选请求。若缓冲结构不同，一级信息也可携带请求 ID。</p></li><li><a href="#fig-2-out" data-reading-target="fig-2-out">选出的请求送出</a><p>出队条件同时依赖严格流的两级位置。其他流的本地仲裁规则见图 3。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3B；说明书归档段 0023、0024、0025、0026、0028、0029、0030、0031、0040；权利要求 1、5、8、12、15、19</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>__builtin_arm_dsb</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>二级 FIFO 选流水线</dt><dd>193</dd></div><div><dt>A 所用的一级 FIFO 选缓冲</dt><dd>171</dd></div><div><dt>两个请求缓冲</dt><dd>161 / 162</dd></div><div><dt>严格有序请求选择器</dt><dd>181</dd></div></dl></details>
 </figure></section><section id="local-order" class="article-section reading-chapter" aria-labelledby="local-order-title"><h2 id="local-order-title">有限重排只保存该设备需要的次序</h2><p>图 3 的有限重排条目仍按空闲位置分散在多个缓冲，但同一设备地址在这一例中映射到同一条流水线。独立一级 FIFO 足以定位同设备最老请求。其他流水线可各自提名，无需从同一个二级 FIFO 决定次序。</p><p>严格流和有限重排流可能同一周期在某条流水线产生候选。局部出口可采用 FIFO、优先级或轮询。各流水线提名后，还要由相应出口选择哪笔能够占用设备接口。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -171,6 +174,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-strict" data-reading-target="fig-3-strict">严格有序候选</a><p>从图 2 的两级队首得出。严格候选和有限重排候选之间若竞争同个出口，出口还要仲裁。</p></li><li><a href="#fig-3-limited" data-reading-target="fig-3-limited">同一设备的有限重排 FIFO</a><p>独立一级 FIFO 反馈所选缓冲。设备地址在这个例子落同一流水线，不需要二级 FIFO 判跨线顺序。</p></li><li><a href="#fig-3-out" data-reading-target="fig-3-out">出口仲裁</a><p>同一流水线先仲裁严格候选与有限重排候选。出口实现也可在各流水线提名之间再选择。</p></li><li><a href="#fig-3-parallel" data-reading-target="fig-3-parallel">两个目标设备可分别提名</a><p>另一流水线可独立得到有限重排候选。跨设备是否提前发，取决于接口资源和出口仲裁。</p></li></ul>
   <p class="figure-evidence">原图 1、2、4A、4B；说明书归档段 0020、0021、0022、0028、0032、0033、0034、0035、0036、0042、0043；权利要求 3、4、10、11、17、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>严格请求选择器</dt><dd>181</dd></div><div><dt>有限重排的一级 token 与选择器</dt><dd>271 / 281</dd></div><div><dt>同周期两类候选的出口仲裁</dt><dd>291</dd></div></dl></details>
 </figure></section><section id="blocked-target" class="article-section reading-chapter" aria-labelledby="blocked-target-title"><h2 id="blocked-target-title">设备暂不能接收时，等待会怎样传播</h2><p>图 4 固定 A1、B1、A2 到达顺序和设备接收状态。严格流先等 A1，这会推迟可以在 B 侧接收的 B1。有限重排流保留 A1 先于 A2，可用空闲的第 0 周期先发 B1。表 6 对照发出端点。</p><p>图中设定接口每周期接受一笔，并让 A 在窗口内暂时失去接收能力。通过在外发接口记录候选、选择与实际接受，可以区分等待来自两级顺序，还是来自设备接收门槛。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -219,6 +223,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-4-b-ready" data-reading-target="fig-4-b-ready">设备 B 一开始可接收</a><p>教学模型中每周期总共只发送一笔。设备 A 在前两个周期暂不能接收。</p></li><li><a href="#fig-4-strict" data-reading-target="fig-4-strict">严格序列先等 A1</a><p>B1 虽然对应的设备已准备好，仍要排在 A1 之后。</p></li><li><a href="#fig-4-limited" data-reading-target="fig-4-limited">只保同一设备内顺序时</a><p>B1 可以先发送。A1、A2 的内在次序仍保留。</p></li><li><a href="#fig-4-a-completes" data-reading-target="fig-4-a-completes">A 重新接收后的两笔发出</a><p>图上计的是接口发出时点，对设备执行和返回数据没有计时。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3B、4B；说明书归档段 0020、0021、0022、0029、0030、0031、0032、0034、0035、0036、0040、0043；权利要求 1、3、4、8、10、11、15、17、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>严格流的两级顺序记录</dt><dd>193 / 171</dd></div><div><dt>有限重排的设备内顺序记录</dt><dd>271</dd></div></dl></details>
 </figure></section><section id="multi-issue" class="article-section reading-chapter" aria-labelledby="multi-issue-title"><h2 id="multi-issue-title">同周期可发多笔时，先找最老的共同前缀</h2><p>图 5 展开说明书披露的多发射实施例。若二级队首连续三项都指向同一流水线，控制器可以一起考虑这三笔最老请求。再看该流水线的一级 FIFO，若前两项来自同一个允许多读的缓冲，这两项可在同周期发出。后一项和下一条流水线的请求继续等候。</p><p>同时发出只是可选带宽。硬件还需要读出多个请求、提供设备接口资源，并维持要求的顺序。原文也披露一次只发一笔的实施例。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -255,6 +260,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-5-prefix-pipe" data-reading-target="fig-5-prefix-pipe">二级 FIFO 读取连续前缀</a><p>前面连续三个 token 指向 A，说明跨流水线序列的最老三笔都在 A。第四笔 B 不能并入该例同线批次。</p></li><li><a href="#fig-5-prefix-bank" data-reading-target="fig-5-prefix-bank">一级 FIFO 再限制可并发读的缓冲</a><p>A 的最老两笔都在缓冲 1，第三笔在缓冲 0。这个简化的同缓冲批次止于两笔。</p></li><li><a href="#fig-5-send" data-reading-target="fig-5-send">发出以设备接口支持为前提</a><p>原文同时披露每周期只发一笔的实现。示意的是多个请求恰可同周期由所选缓冲送出的选项。</p></li></ul>
   <p class="figure-evidence">原图 1、2；说明书归档段 0025、0026、0029、0030、0031、0037、0038</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>连续流水线的二级 token</dt><dd>193</dd></div><div><dt>连续缓冲的一级 token</dt><dd>171</dd></div><div><dt>可一次取出多项的例示请求缓冲</dt><dd>161</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-6" aria-labelledby="fig-6-title">
   <figcaption class="exhibit-head">
@@ -271,6 +277,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="固定设备接收时点，比较两类请求的发出时间"><table class="comparison-table" aria-labelledby="fig-6-title"><thead><tr><th scope="col">规则</th><th scope="col">A1</th><th scope="col">B1</th><th scope="col">A2</th><th scope="col">全部发出</th></tr></thead><tbody><tr id="fig-6-strict"><th scope="row">严格有序</th><td>2</td><td>3</td><td>4</td><td>4</td></tr><tr id="fig-6-limited"><th scope="row">仅维持同设备顺序</th><td>2</td><td>0</td><td>3</td><td>3</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-6-strict" data-reading-target="fig-6-strict">严格序列等 A1</a><p>B 在起点已准备好，但是 B1 必须在更老的 A1 之后发。A2 仍等 B1。</p></li><li><a href="#fig-6-limited" data-reading-target="fig-6-limited">有限重排只等待同设备队首</a><p>B1 可以用第 0 周期。A1、A2 均仍在 A 的设备内顺序约束下。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3B、4B；说明书归档段 0020、0021、0022、0029、0033、0034、0036、0040、0043；权利要求 1、3、4、8、10、11、15、17、18</p>
+  
 
 </figure></section><section id="claim-scope" class="article-section reading-chapter" aria-labelledby="claim-scope-title"><h2 id="claim-scope-title">授权权利要求关注的是定位与发出顺序</h2><p>权利要求 1、8、15 关注两级 token 对严格有序请求的定位与发出。权利要求 3、4、10、11、17、18 增加不使用二级队首的有限重排路径，权利要求 6、13、20 涉及其他处理器独立记录。图 5 的同周期多发机制来自说明书。</p></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -337,7 +344,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#write-order">设备地址确定存放位置，token 另存到达顺序</a></li><li><a href="#strict-dequeue">发出时两级队首先后决定可读位置</a></li><li><a href="#local-order">有限重排只保存该设备需要的次序</a></li><li><a href="#blocked-target">设备暂不能接收时，等待会怎样传播</a></li><li><a href="#multi-issue">同周期可发多笔时，先找最老的共同前缀</a></li><li><a href="#claim-scope">授权权利要求关注的是定位与发出顺序</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#write-order">设备地址确定存放位置，token 另存到达顺序</a></li><li><a href="#strict-dequeue">发出时两级队首先后决定可读位置</a></li><li><a href="#local-order">有限重排只保存该设备需要的次序</a></li><li><a href="#blocked-target">设备暂不能接收时，等待会怎样传播</a></li><li><a href="#multi-issue">同周期可发多笔时，先找最老的共同前缀</a></li><li><a href="#claim-scope">授权权利要求关注的是定位与发出顺序</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

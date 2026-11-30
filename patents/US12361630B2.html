@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12361630B2 用帧提交截止时刻安排提前处理与较低功率设置 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#sources">帧提交期限、候选内容和处理量来自不同模块</a></li><li><a href="#prefetch">当前帧工作完成后怎样接受下一帧候选</a></li><li><a href="#total">相同时间窗口下，提前处理和低功率执行会争用余量</a></li><li><a href="#power">较低功率设置由谁选择、由谁执行</a></li><li><a href="#pipeline">把耗时项前移后，处理、渲染与显示各在哪一段</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#sources">帧提交期限、候选内容和处理量来自不同模块</a></li><li><a href="#prefetch">当前帧工作完成后怎样接受下一帧候选</a></li><li><a href="#total">相同时间窗口下，提前处理和低功率执行会争用余量</a></li><li><a href="#power">较低功率设置由谁选择、由谁执行</a></li><li><a href="#pipeline">把耗时项前移后，处理、渲染与显示各在哪一段</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">更新调度器给出离下一次帧提交还剩多少时间。帧工作安排器根据滚动内容等预测后续操作，检查必要工作与可选任务能否按时完成。另一实施例靠同一截止时刻筛选仍能及时完成当前任务的较低功率设置。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>帧工作安排器先算离第二次提交截止还有多久，再决定是否提前执行第三项工作。<p class="xnu-citation"><a href="#us12361630b2-fig-2-deadline">图 2 · 当前时刻到第二提交截止的剩余时间</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0074</p></dd></div><div><dt>XNU</dt><dd>XNU 向 PerfControl 转交工作区间的开始、完成和截止时刻。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm/machine_routines_common.c#L773"><code>sched_perfcontrol_work_interval_notify</code> · L773</a></p></dd></div><div><dt>关联</dt><dd>两边都用截止时刻限定工作窗口。XNU 的字段能核对时间边界，应用预测哪项工作、何时提交渲染结果仍由上层流程决定。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="sources" class="article-section reading-chapter" aria-labelledby="sources-title"><h2 id="sources-title">帧提交期限、候选内容和处理量来自不同模块</h2><p>应用滚动时，展示已经处理过的图像的一小部分，通常比第一次准备下一张图像短。原图 4 用更新调度器收集当前时刻、处理活动和刷新计划，再生成剩余时间。帧工作安排器询问已注册的应用观察者，获得候选数据、处理时间和对应未来帧，并结合预测引擎的结果排定任务。</p><p>应用框架、系统例程与处理单元分担不同职责。帧工作安排器决定何时通知哪些观察者，观察者准备后续工作并提交结果。渲染模块收到应用提交后准备图形命令，最后按显示周期呈现。这个专利定义的提交截止时刻是向渲染器交付处理结果的时限。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -85,6 +86,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12361630b2-fig-1-sys" data-reading-target="us12361630b2-fig-1-sys">系统例程与渲染模块</a><p>系统例程提供时钟、运行状态和渲染调度信息。它可以包含渲染模块和内核入口。</p></li><li><a href="#us12361630b2-fig-1-update" data-reading-target="us12361630b2-fig-1-update">更新调度器</a><p>更新调度器计算帧提交的剩余时间，可按变化后的刷新率更新截止时刻。</p></li><li><a href="#us12361630b2-fig-1-idle" data-reading-target="us12361630b2-fig-1-idle">帧工作安排器</a><p>帧工作安排器根据剩余窗口、估计工作量和优先级通知观察者。预测引擎提供候选信息。</p></li><li><a href="#us12361630b2-fig-1-app" data-reading-target="us12361630b2-fig-1-app">应用观察者</a><p>观察者如 UITableView 或 UICollectionView，可回报任务规模、估时等，获准后处理和提交结果。</p></li></ul>
   <p class="figure-evidence">原图 4、5；说明书归档段 0053、0054、0055、0056、0057、0058、0059、0060、0061、0063、0064、0065、0066、0067、0068、0069、0070、0071、0072、0073、0074、0075；权利要求 1、7、8、12、15、20、21、28、29、30</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>系统例程与渲染模块</dt><dd>402</dd></div><div><dt>更新调度器</dt><dd>404</dd></div><div><dt>帧工作安排器</dt><dd>406</dd></div><div><dt>应用观察者</dt><dd>408a–408c</dd></div><div><dt>预测引擎</dt><dd>430</dd></div><div><dt>系统时序／提交剩余时间通知</dt><dd>409/411</dd></div><div><dt>查询、候选应答、安排指令与结果提交</dt><dd>413/410/415/420</dd></div></dl></details>
 </figure></section><section id="prefetch" class="article-section reading-chapter" aria-labelledby="prefetch-title"><h2 id="prefetch-title">当前帧工作完成后怎样接受下一帧候选</h2><p>权利要求 1 把第二操作和预测的第三操作放在同一个第二提交截止时刻前，并明确要求第三帧在该截止时刻前完成渲染。图 2 按这项限定画出返还候选、准入、提交与渲染。候选可来自滚动序列或当前帧和内容顺序，权利要求 8、18、29 还允许按预测的发生可能性筛选。</p><p>原图 7 展开了另一个例子：先以第三提交截止时刻核对第三操作及附加操作的总处理时间，附加结果用于更后面的帧。具体时点应按权项或所分析的实施例来读。说明书 [0022] 把可用时间和总处理时间的大小关系写反。后文 [0073]–[0074] 和原图 7 明确只有总处理时间小于剩余时间，才发出同时安排的命令。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -122,6 +124,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12361630b2-fig-2-deadline" data-reading-target="us12361630b2-fig-2-deadline">当前时刻到第二提交截止的剩余时间</a><p>剩余时间从当前时刻量到指定提交截止。权利要求 1 使用第二提交截止，原图 7 的例子使用第三截止。</p></li><li><a href="#us12361630b2-fig-2-work" data-reading-target="us12361630b2-fig-2-work">返还候选任务、未来用途及处理时长</a><p>可按估计时长和未来发生可能性挑候选。原图 7 再把第三操作与附加操作的时长相加，对照剩余时间。</p></li><li><a href="#us12361630b2-fig-2-decide" data-reading-target="us12361630b2-fig-2-decide">比较剩余窗口与工作量</a><p>额外操作要通过其采用的时间约束。当余量不足，保留当前帧必要工作。</p></li><li><a href="#us12361630b2-fig-2-submit" data-reading-target="us12361630b2-fig-2-submit">提交第二、第三操作结果</a><p>应用提交的是操作结果，渲染器仍需形成对应帧。第三帧在第二截止前渲染是权利要求 1 的条件。</p></li></ul>
   <p class="figure-evidence">原图 4、7；说明书归档段 0005、0006、0007、0049、0063、0066、0067、0068、0070、0071、0072、0073、0074、0075、0101、0104、0105、0106、0108、0110、0111、0112、0113；权利要求 1、2、3、4、5、6、7、8、15、18、20、21、25、28、29</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>sched_perfcontrol_work_interval_notify</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>剩余时间通知</dt><dd>411</dd></div><div><dt>向观察者查询</dt><dd>413</dd></div><div><dt>候选任务与估时的应答</dt><dd>410</dd></div><div><dt>安排获准操作</dt><dd>415</dd></div><div><dt>提交操作结果</dt><dd>420</dd></div></dl></details>
 </figure></section><section id="total" class="article-section reading-chapter" aria-labelledby="total-title"><h2 id="total-title">相同时间窗口下，提前处理和低功率执行会争用余量</h2><p>表 3 给出的 9 ms 是教学设定。当前帧需要 5 ms 或 8 ms，取决于所选设置。候选额外工作假定为 3 ms。若采用当前设置并追加，合计 8 ms，留 1 ms。若下调设置且仅做当前工作，同样完成于 8 ms。两项一起用则需 11 ms，超过时限。实际准入还需考虑提交、渲染及估时误差。</p><p>这组数字只用于核对截止关系。单位工作能耗取决于处理单元运行时的功率和持续时间，不能从表中推出。没有被消费的提前结果也会使用带宽和存储。因此预测的用途和时间准入是两个独立判断。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -138,6 +141,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="剩余 9 ms 时，两种任务安排各用多少余量"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">安排</th><th scope="col">当前工作</th><th scope="col">追加工作</th><th scope="col">完成时间相对 9 ms 截止</th></tr></thead><tbody><tr id="fig-3-early"><th scope="row">当前设置，加做预测操作</th><td>5 ms</td><td>3 ms</td><td>8 ms，剩余 1 ms</td></tr><tr id="fig-3-low"><th scope="row">较低设置，只做当前操作</th><td>8 ms</td><td>—</td><td>8 ms，剩余 1 ms</td></tr><tr id="fig-3-over"><th scope="row">较低设置，加做预测操作</th><td>8 ms</td><td>3 ms</td><td>11 ms，越过 2 ms</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-early" data-reading-target="fig-3-early">当前设置，加做预测操作</a><p>5 ms 与 3 ms 是教学设定。合计 8 ms，离设定的截止还有 1 ms。</p></li><li><a href="#fig-3-low" data-reading-target="fig-3-low">较低设置，只做当前操作</a><p>若仅有当前操作，按较低功率设置估时 8 ms，同样留 1 ms。是否节能需观察实际能耗。</p></li><li><a href="#fig-3-over" data-reading-target="fig-3-over">较低设置，加做预测操作</a><p>低设置仍追加 3 ms，合计 11 ms，会越过截止 2 ms。两条策略不能据此无条件混用。</p></li></ul>
   <p class="figure-evidence">原图 6A、6B、7、8；说明书归档段 0074、0075、0081、0090、0091、0098、0099、0110、0111、0120、0121、0122、0123；权利要求 1、9、10、12、13</p>
+  
 
 </figure></section><section id="power" class="article-section reading-chapter" aria-labelledby="power-title"><h2 id="power-title">较低功率设置由谁选择、由谁执行</h2><p>图 4 展示原图 5 的显式请求路径。更新调度器先向帧工作安排器送剩余时间。安排器拿到待办操作及其处理时间后，在已有设置和较低设置间比较预计完成时刻。安排器把较低设置送回更新调度器，后者通过系统例程应用到一个或多个处理单元。权利要求 9 还限定前后帧的提交周期不同。</p><p>原文另有闭环性能控制器，以 CPU 利用率、出帧速率和截止未达标为反馈，逐步调整处理单元的功率设置。原文的 power setting 指该实施例给处理单元的运行设置，并未指定 OPP 表、P-state 字段或 OS 选核策略。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -179,6 +183,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12361630b2-fig-4-slack" data-reading-target="us12361630b2-fig-4-slack">剩余时间与当前设置</a><p>更新调度器送当前的运行设置及剩余时间，帧工作安排器比较任务在设置变化后的预计完成时间。</p></li><li><a href="#us12361630b2-fig-4-second" data-reading-target="us12361630b2-fig-4-second">估计较低设置下的完成时刻</a><p>说明书按当前设置和较低设置比较时间。预计在较低设置下仍赶得上，才可请求变更。</p></li><li><a href="#us12361630b2-fig-4-apply" data-reading-target="us12361630b2-fig-4-apply">应用设置，执行当前工作</a><p>系统例程将选定设置应用到处理单元。原文另披露由闭环性能控制器控制运行设置的实施例。</p></li></ul>
   <p class="figure-evidence">原图 5、8；说明书归档段 0076、0077、0078、0079、0080、0081、0082、0083、0119、0120、0121、0122、0123、0124、0125、0126；权利要求 9、10、11、12、13、14、22、30</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>系统例程、更新调度器、帧工作安排器及观察者</dt><dd>502/504/506/508a–508c</dd></div><div><dt>系统信息／剩余时间与设置通知</dt><dd>509/511</dd></div><div><dt>送选定设置／下发功率设置</dt><dd>515/520</dd></div></dl></details>
 </figure></section><section id="pipeline" class="article-section reading-chapter" aria-labelledby="pipeline-title"><h2 id="pipeline-title">把耗时项前移后，处理、渲染与显示各在哪一段</h2><p>在原图 6A 中，耗时项从周期 D 开始，跨过 D 末的提交截止。原图 6B 的大部分工作提前到周期 B，并延续到 C 的开头。该例在 D 补完剩余部分，周期 E 渲染所需结果，周期 F 显示。图 5 保留这种前移与三阶段流水的关系。原图没有给出这些阶段的时长或硬件计数。</p><p>原图 6A 的说明书把跨 D 截止关联到后续显示周期的卡顿。不能从原图的帧标记推导实际掉了几帧。原图 6B 允许把已处理结果先缓存，在未来被需要时才交给渲染模块，所以完成数据处理的时点也可早于渲染。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -238,6 +243,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12361630b2-fig-5-orig" data-reading-target="us12361630b2-fig-5-orig">原排程 · 处理</a><p>原图 6A 将耗时任务从 D 开始，处理条跨过 D 末提交线至 E。说明书关联之后的显示卡顿。</p></li><li><a href="#us12361630b2-fig-5-advanced" data-reading-target="us12361630b2-fig-5-advanced">提前排程 · 处理</a><p>原图 6B 把主体提前到 B 后段并延续至 C 开头。D 内只补齐剩余部分。</p></li><li><a href="#us12361630b2-fig-5-render" data-reading-target="us12361630b2-fig-5-render">提前排程 · 渲染</a><p>图中的渲染开始于 E，使用的是该耗时任务准备好的结果。</p></li><li><a href="#us12361630b2-fig-5-display" data-reading-target="us12361630b2-fig-5-display">提前排程 · 显示</a><p>F 是原图安排显示该帧的区间。图上显示的是阶段关系，实际扫屏时长未给定。</p></li></ul>
   <p class="figure-evidence">原图 2、3、6A、6B；说明书归档段 0030、0031、0032、0033、0034、0035、0036、0037、0038、0039、0042、0044、0045、0084、0085、0086、0090、0091、0094、0095、0096、0097、0098、0099、0100；权利要求 1、4、7、15、17、21、25</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>周期 B–F</dt><dd>604b–604f</dd></div><div><dt>C 末和 D 末提交截止</dt><dd>640c/640d</dd></div><div><dt>耗时项处理／用于渲染的结果／安排显示的帧</dt><dd>610a/610b/610c</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -320,7 +326,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#sources">帧提交期限、候选内容和处理量来自不同模块</a></li><li><a href="#prefetch">当前帧工作完成后怎样接受下一帧候选</a></li><li><a href="#total">相同时间窗口下，提前处理和低功率执行会争用余量</a></li><li><a href="#power">较低功率设置由谁选择、由谁执行</a></li><li><a href="#pipeline">把耗时项前移后，处理、渲染与显示各在哪一段</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#sources">帧提交期限、候选内容和处理量来自不同模块</a></li><li><a href="#prefetch">当前帧工作完成后怎样接受下一帧候选</a></li><li><a href="#total">相同时间窗口下，提前处理和低功率执行会争用余量</a></li><li><a href="#power">较低功率设置由谁选择、由谁执行</a></li><li><a href="#pipeline">把耗时项前移后，处理、渲染与显示各在哪一段</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

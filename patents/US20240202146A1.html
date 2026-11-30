@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20240202146A1 提前发送 SYNC，保留 DRAM 数据时钟的启动点 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#controller">控制器编排命令，DRAM 流水线执行 SYNC</a></li><li><a href="#slots">把周期 18 留给 ACT2，数据时钟仍在周期 19 启动</a></li><li><a href="#delay">延迟可以落在命令译码级，也可以落在 SYNC 执行级</a></li><li><a href="#datalanes">连续占用来自相邻 bank 的数据 beat 交错</a></li><li><a href="#scope">三个公开独立权项分别从器件、方法和控制器写起</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#controller">控制器编排命令，DRAM 流水线执行 SYNC</a></li><li><a href="#slots">把周期 18 留给 ACT2，数据时钟仍在周期 19 启动</a></li><li><a href="#delay">延迟可以落在命令译码级，也可以落在 SYNC 执行级</a></li><li><a href="#datalanes">连续占用来自相邻 bank 的数据 beat 交错</a></li><li><a href="#scope">三个公开独立权项分别从器件、方法和控制器写起</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">控制器在较早的空闲命令周期发送 SYNC。DRAM 收到后额外等一周期，再按原有时序启动数据时钟。以原图 3F 为例，周期 17 发送 SYNC，周期 18 保留给 bank E 的第二次 ACT，周期 19 仍是首条 RD 和数据时钟的启动点。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>DRAM 进入 SYNC 延迟模式后，在收到 SYNC 若干命令周期后才启动数据总线时钟。<p class="xnu-citation"><a href="#us20240202146a1-fig-2-wck">图 2 · 周期 19 开始启动</a> · <a href="#claim-9">权利要求 9</a> · 说明书归档段 0054</p></dd></div><div><dt>XNU</dt><dd>ml_memory_to_timebase_fence 对前面的访存和其后的时间基准读取排序。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/machine_routines.c#L2473"><code>ml_memory_to_timebase_fence</code> · L2473</a></p></dd></div><div><dt>关联</dt><dd>固定核型、访问地址与内存运行点后，可比较每批读取端到端时长。要验证 SYNC 延迟是否确实给 ACT 腾出命令槽，仍需 CMD 总线和数据时钟的边沿。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="controller" class="article-section reading-chapter" aria-labelledby="controller-title"><h2 id="controller-title">控制器编排命令，DRAM 流水线执行 SYNC</h2><p>沿图 1 追踪一次访问。互连请求由内存控制器仲裁。原图 2 的可选 memory cache 若不能完成请求，控制器把请求交给相应 MCU。调度器按 bank 和读写方向选择命令，再由内存接口把 ACT、RD、WR 和 SYNC 放进各自的 CMD 周期。</p><p>C CK 为命令和此处的计时基准，W CK 为数据时钟。DRAM 命令流水线接收 SYNC 后负责启动 W CK，而 RD 或 WR 指定访问的 bank 与方向。三件事分别是 CMD 上何时收到命令，DRAM 何时执行 SYNC，以及 DATA 上何时出现有效数据。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -93,6 +94,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20240202146a1-fig-1-miss" data-reading-target="us20240202146a1-fig-1-miss">内存 cache 缺失</a><p>在含有 memory cache 的实施例中送相应 MCU。</p></li><li><a href="#us20240202146a1-fig-1-sched" data-reading-target="us20240202146a1-fig-1-sched">MCU 通道调度器</a><p>排列 ACT、RD、WR、SYNC，且每个 CMD 周期只装一条命令。</p></li><li><a href="#us20240202146a1-fig-1-cmd" data-reading-target="us20240202146a1-fig-1-cmd">CMD 命令路径</a><p>使用 C CK 计时。</p></li><li><a href="#us20240202146a1-fig-1-dq" data-reading-target="us20240202146a1-fig-1-dq">DATA 数据路径</a><p>图画读返回，写数据方向相反；W CK 启动由 SYNC 控制。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3E、3F；说明书归档段 0022、0027、0030、0031、0033、0034、0039、0040、0053、0056；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">13 项</span></summary><dl><div><dt>内存控制器</dt><dd>110</dd></div><div><dt>控制电路</dt><dd>120</dd></div><div><dt>内存接口电路</dt><dd>130</dd></div><div><dt>命令时钟 C CK</dt><dd>142</dd></div><div><dt>命令总线 CMD</dt><dd>144</dd></div><div><dt>数据总线 DATA</dt><dd>146</dd></div><div><dt>DRAM 器件</dt><dd>150</dd></div><div><dt>DRAM bank A–D</dt><dd>152A–152D</dd></div><div><dt>请求队列</dt><dd>210A–210C</dd></div><div><dt>内存请求仲裁器</dt><dd>220</dd></div><div><dt>memory cache</dt><dd>230</dd></div><div><dt>内存通道单元（MCU）</dt><dd>240A–240B</dd></div><div><dt>通道调度器</dt><dd>244A–244B</dd></div></dl></details>
 </figure></section><section id="slots" class="article-section reading-chapter" aria-labelledby="slots-title"><h2 id="slots-title">把周期 18 留给 ACT2，数据时钟仍在周期 19 启动</h2><p>图 2 对比原图 3E 与 3F 在周期 16–19 的命令位置。第二次 ACT 在周期 18 打开 bank E 的行。若 SYNC 也排在周期 18，两条命令会争用同一个 CMD 周期。</p><p>启用 sync delay mode 后，调度器在空闲的周期 17 发出 SYNC。DRAM 在内部延迟一周期，效果等同于在周期 18 收到普通 SYNC。W CK 仍在周期 19 启动。</p><p>表 3 可逐项检查哪些观察点移动。bank A 的 RD 还是在 19，首个数据 beat 仍在 36。原图 4B 的虚线标出 bank A 的 RD 相对 tRCDr 最早时点被推迟两周期；这与 SYNC 在器件里增加一周期是两个独立调整。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -160,6 +162,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20240202146a1-fig-2-conflict" data-reading-target="us20240202146a1-fig-2-conflict">周期 18 的冲突</a><p>原图 3E 的计划将 SYNC 和 ACT2 E 放在同周期，实际总线不能同时发出。</p></li><li><a href="#us20240202146a1-fig-2-moved" data-reading-target="us20240202146a1-fig-2-moved">周期 17 接收 SYNC</a><p>DRAM 已有一周期延迟的有效指示，CMD 周期 18 只发送 ACT2 E。</p></li><li><a href="#us20240202146a1-fig-2-execute" data-reading-target="us20240202146a1-fig-2-execute">周期 18 等效生效</a><p>提前的一周期由器件内部等待补偿。</p></li><li><a href="#us20240202146a1-fig-2-wck" data-reading-target="us20240202146a1-fig-2-wck">周期 19 开始启动</a><p>与在周期 18 收到普通 SYNC 的启动时点相同。</p></li></ul>
   <p class="figure-evidence">原图 3E、3F、4B；说明书归档段 0049、0050、0051、0052、0053、0054、0057；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>ml_memory_to_timebase_fence</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>命令时钟 C CK</dt><dd>142</dd></div><div><dt>命令总线 CMD</dt><dd>144</dd></div><div><dt>SYNC 命令</dt><dd>原图 4B：Sync/BL</dd></div><div><dt>bank E 的第二次 ACT</dt><dd>原图 4B：Act-2 Bank E</dd></div><div><dt>bank A 的 RD</dt><dd>原图 4B：RD (BNK A)</dd></div><div><dt>数据时钟 W CK</dt><dd>原图 4A：W CK (t)</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -176,6 +179,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="SYNC 延迟模式前后的命令与数据时点"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">观测点</th><th scope="col">图 3E 的计划（无延迟）</th><th scope="col">图 3F（内部延迟一周期）</th></tr></thead><tbody><tr id="fig-3-table-row-1"><th scope="row">CMD 接收 SYNC</th><td>18，与 ACT2 E 冲突</td><td>17，独占命令槽</td></tr><tr id="fig-3-table-row-2"><th scope="row">CMD 发送 ACT2 E</th><td>18，与 SYNC 冲突</td><td>18</td></tr><tr id="fig-3-table-row-3"><th scope="row">DRAM 内部等效 SYNC</th><td>18（若 SYNC 能发出）</td><td>18</td></tr><tr id="fig-3-table-row-4"><th scope="row">W CK 启动</th><td>19（若 SYNC 能发出）</td><td>19</td></tr><tr id="fig-3-table-row-5"><th scope="row">首条 RD A</th><td>19</td><td>19</td></tr><tr id="fig-3-table-row-6"><th scope="row">A 的首个 DATA beat</th><td>36</td><td>36</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-basis" data-reading-target="fig-3-basis">共同的时钟口径</a><p>周期用原图 3E、3F 的 C CK 编号。无延迟列有 CMD 冲突，所列 W CK 时点为该计划的目标。</p></li></ul>
   <p class="figure-evidence">原图 3E、3F；说明书归档段 0049、0051、0052、0053、0054、0057；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00010" aria-label="原文权利要求 10">10</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>命令时钟 C CK</dt><dd>142</dd></div><div><dt>命令总线 CMD</dt><dd>144</dd></div><div><dt>bank E 的第二次 ACT</dt><dd>原图 4B：Act-2 Bank E</dd></div><div><dt>SYNC 命令</dt><dd>原图 4B：Sync/BL</dd></div><div><dt>数据时钟 W CK</dt><dd>原图 4A：W CK (t)</dd></div><div><dt>数据总线 DATA</dt><dd>146</dd></div></dl></details>
 </figure></section><section id="delay" class="article-section reading-chapter" aria-labelledby="delay-title"><h2 id="delay-title">延迟可以落在命令译码级，也可以落在 SYNC 执行级</h2><p>图 4 上方沿着延迟配置来源读。DRAM 可以事先收到启用 sync delay mode 的命令，也可以从本次 SYNC 操作数得到需要等待的周期数。未给出有效延迟时，器件按普通路径启动 W CK。</p><p>公开第 7 项把等待放在译码级，等满设定周期后再将 SYNC 送入执行电路。公开第 8 项允许译码级先转发命令，由执行级决定何时启动。说明书还举了多位计数器的实现，这一结构在第 5 项中有限定。图中的两条路径用来对照不同实现。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -216,6 +220,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20240202146a1-fig-4-state" data-reading-target="us20240202146a1-fig-4-state">读取有效延迟指示</a><p>一条配置信息启用模式，或本次 SYNC 操作数给出等待。</p></li><li><a href="#us20240202146a1-fig-4-dhold" data-reading-target="us20240202146a1-fig-4-dhold">等待放在译码级</a><p>等待结束后才将已译码的 SYNC 送往执行级。</p></li><li><a href="#us20240202146a1-fig-4-execsend" data-reading-target="us20240202146a1-fig-4-execsend">等待放在执行级</a><p>执行级收到 SYNC 和延迟值后，可装载多位计数器。</p></li><li><a href="#us20240202146a1-fig-4-normal" data-reading-target="us20240202146a1-fig-4-normal">普通路径</a><p>没有有效延迟指示时，沿用基础启动时序。</p></li></ul>
   <p class="figure-evidence">原图 3F；说明书归档段 0053、0054、0055、0056；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00008" aria-label="原文权利要求 8">8</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>DRAM 器件</dt><dd>150</dd></div><div><dt>命令总线 CMD</dt><dd>144</dd></div><div><dt>SYNC 命令</dt><dd>原图 4B：Sync/BL</dd></div><div><dt>数据总线 DATA</dt><dd>146</dd></div><div><dt>数据时钟 W CK</dt><dd>原图 4A：W CK (t)</dd></div></dl></details>
 </figure></section><section id="datalanes" class="article-section reading-chapter" aria-labelledby="datalanes-title"><h2 id="datalanes-title">连续占用来自相邻 bank 的数据 beat 交错</h2><p>看图 5 的 DATA 行。bank A 和 bank B 的 RD 分别排在 19 和 21。在原图 3F 的 RL = 17 个 C CK 周期例子中，A 的两个 beat 分别从 36 和 40 起，占用 36–37 和 40–41，B 从 38 和 42 起，填上 A 两次传输之间的两个周期。接续的 bank C、D 对占用 44–51。</p><p>用原图 3F 的八个 bank 做离散周期校核。依次计算两次 ACT、RD 和两个 beat 的占用，延迟模式使 CMD 周期 18 的占用数由 2 降到 1。DATA 从周期 36 到 67 共 32 个周期，每周期恰有一个 beat 在传输，延迟模式前后的计划数据位置相同。模式只解决挡住这份数据排程的 SYNC 冲突。</p><p>原图 5 系列的写入示例采用 2/6 间隔，tRCDw 和 WL 与此读例不同。原图 6 系列改为 6/2 间隔，说明书报告写数据在首尾处各有两个空闲周期。工程判断应先固定读写方向、timing 参数、bank 访问序列，再看命令冲突、数据利用率和 W CK 活跃时间。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -300,6 +305,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20240202146a1-fig-5-ab" data-reading-target="us20240202146a1-fig-5-ab">bank A、B 的交错</a><p>A₀、B₀、A₁、B₁ 依次占用；每个 beat 持续 2 个 C CK 周期。</p></li><li><a href="#us20240202146a1-fig-5-cd" data-reading-target="us20240202146a1-fig-5-cd">下一个 bank 对</a><p>RD B 到 RD C 相隔 6 周期，C₀ 正好在 B₁ 后续上。</p></li><li><a href="#us20240202146a1-fig-5-dq" data-reading-target="us20240202146a1-fig-5-dq">DATA 观察点</a><p>图画 bank A–D，原图 3F 的 bank E–H 以同样节奏接续至周期 67。</p></li></ul>
   <p class="figure-evidence">原图 3F、4D、4E、7；说明书归档段 0044、0045、0051、0057、0059、0060、0075；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240202146A1/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>命令时钟 C CK</dt><dd>142</dd></div><div><dt>数据总线 DATA</dt><dd>146</dd></div></dl></details>
 </figure></section><section id="scope" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">三个公开独立权项分别从器件、方法和控制器写起</h2><p>公开第 1 项要求器件按是否收到延迟指示改变 W CK 的启动等待。公开第 9 项从 DRAM 收到 ACT 和 SYNC 后的操作来描述方法。公开第 15 项从控制器的 ACT、SYNC、RD 发送顺序写起。2/6 间隔和图中的 C CK 周期是实施例的具体选择。</p><p>在读写切换处，能否保持第一条读命令的时点取决于下一组 ACT 能否提前。说明书 ¶0058 的例子把两次 ACT 从周期 83、85 前移到 81、83，RD 保持在 100。该示例给出排程可行时的结果。手机 SoC 上的利用率和能耗还会随请求混合、读写切换和可并行 bank 数量变化。</p></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -366,7 +372,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#controller">控制器编排命令，DRAM 流水线执行 SYNC</a></li><li><a href="#slots">把周期 18 留给 ACT2，数据时钟仍在周期 19 启动</a></li><li><a href="#delay">延迟可以落在命令译码级，也可以落在 SYNC 执行级</a></li><li><a href="#datalanes">连续占用来自相邻 bank 的数据 beat 交错</a></li><li><a href="#scope">三个公开独立权项分别从器件、方法和控制器写起</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#controller">控制器编排命令，DRAM 流水线执行 SYNC</a></li><li><a href="#slots">把周期 18 留给 ACT2，数据时钟仍在周期 19 启动</a></li><li><a href="#delay">延迟可以落在命令译码级，也可以落在 SYNC 执行级</a></li><li><a href="#datalanes">连续占用来自相邻 bank 的数据 beat 交错</a></li><li><a href="#scope">三个公开独立权项分别从器件、方法和控制器写起</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

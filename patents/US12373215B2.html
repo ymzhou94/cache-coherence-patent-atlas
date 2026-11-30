@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12373215B2 取指组复用组内目标，预测器保留给第二次转移 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#training">组内目标确认后，同一 NFP 条目替换目标字段</a></li><li><a href="#return">保留 call 后的返回段，无需从返回地址重新读 I-cache</a></li><li><a href="#short-forward">前跳保留首段与目标段，跳过两者之间的字节</a></li><li><a href="#short-backward">后跳复制循环体，需计入退出时的恢复代价</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#training">组内目标确认后，同一 NFP 条目替换目标字段</a></li><li><a href="#return">保留 call 后的返回段，无需从返回地址重新读 I-cache</a></li><li><a href="#short-forward">前跳保留首段与目标段，跳过两者之间的字节</a></li><li><a href="#short-backward">后跳复制循环体，需计入退出时的恢复代价</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">取指器确认首个预测 taken 转移的目标在同一组内后，在 NFP 条目加标记，并把其目标字段换成第二个控制转移的目标。对于短前跳、后跳和 call 后的返回段，取指器用不同的缓冲处理复用已取回指令。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>同一取指组已包含第一个跳转目标时，前端可把该组的 NFP 条目改成组内第二次转移的目标。<p class="xnu-citation"><a href="#us12373215b2-fig-1-train">图 1 · 按同一个起始地址更新 NFP 条目</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0062</p></dd></div><div><dt>XNU</dt><dd>XNU 将当前线程的 CPU 用量按各 perflevel 转成 CPI 记录。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/kern/sys_recount.c#L145"><code>_usage_to_cpi</code> · L145</a></p></dd></div><div><dt>关联</dt><dd>将第一个目标布局在组内和组外，可在同一 perflevel 对比周期成本。取指组边界及 NFP 是否覆盖为第二目标仍需前端证据，尤其要排除布局影响 I-cache 缺失。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="training" class="article-section reading-chapter" aria-labelledby="training-title"><h2 id="training-title">组内目标确认后，同一 NFP 条目替换目标字段</h2><p>原图 1–5 改变 CPU 取指器、指令缓存、取指缓冲与预测表之间的路径。原图 10 和正文明确包含手机 SoC 与电池供电设备的 CPU 实施例。</p><p>原图 5 展开两个时点。同一个 fetch address 第一次命中时，NFP 给出第一目标。取指器对照已返回的指令组，发现目标也在组内，再标记这一条件并用组内第二个控制转移的目标更新同一项。随后命中标记时，可以用已取得的组处理第一个转移，把这一项的下一目标输出给后续取指。独权 1、8、14 都包含第二目标替换条件。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -80,6 +81,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12373215b2-fig-1-cache" data-reading-target="us12373215b2-fig-1-cache">一次 I-cache 响应包含第一个分支及其目标指令</a><p>处于同一 fetch group 是判定依据。一个组可以跨缓存行，因此组内条件与同一 cache line 不等价。</p></li><li><a href="#us12373215b2-fig-1-fetch" data-reading-target="us12373215b2-fig-1-fetch">取指电路把组内转移变成缓冲写入次序</a><p>在读出的指令字节中确定目标位置。原图 2–4 按 call/return 或前跳后跳给出不同写入方式。</p></li><li><a href="#us12373215b2-fig-1-train" data-reading-target="us12373215b2-fig-1-train">按同一个起始地址更新 NFP 条目</a><p>冷态条目保存目标一；确认后写入组内标记，并将快目标更新为随后控制转移的目标二。</p></li><li><a href="#us12373215b2-fig-1-after" data-reading-target="us12373215b2-fig-1-after">重新取到此组时用标记跳过目标一的重新请求</a><p>NFP 的目标字段仍可给出组内第二个控制转移的目标，首分支仍随路径处理。</p></li></ul>
   <p class="figure-evidence">原图 1、5；说明书归档段 0018、0019、0020、0021、0057、0058、0059、0060、0061、0062、0063、0064；权利要求 1、6、7、8、14、15</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>_usage_to_cpi</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>I-cache 与取指电路</dt><dd>原图 1：110、101</dd></div><div><dt>NFP</dt><dd>原图 5：505</dd></div><div><dt>初始与替代目标</dt><dd>原图 5：576、583</dd></div><div><dt>条目标记</dt><dd>原图 5：585</dd></div></dl></details>
 </figure></section><section id="return" class="article-section reading-chapter" aria-labelledby="return-title"><h2 id="return-title">保留 call 后的返回段，无需从返回地址重新读 I-cache</h2><p>原图 2 把 call 前缀放进指令缓冲，把 call 后已取得的返程指令留在 RFS。RAS 独立保存 return address（说明书示例还存 RFS indicator）。前端仍按 call target 取子程序；短子程序遇到 return 时可将 RFS 中的数据接到缓冲。分支只命中地址栈而无数据时，仍使用正常取指。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -117,6 +119,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12373215b2-fig-2-split" data-reading-target="us12373215b2-fig-2-split">组头到 call 按当前路径入缓冲</a><p>call 的下一条指令是 return address 的目标。call 本身的目标仍用于打开子程序取指。</p></li><li><a href="#us12373215b2-fig-2-savepc" data-reading-target="us12373215b2-fig-2-savepc">RAS 保存返回地址与可选数据存在位</a><p>这里的 RAS 项表示地址和 RFS indicator，不保存取指数据。</p></li><li><a href="#us12373215b2-fig-2-saveinst" data-reading-target="us12373215b2-fig-2-saveinst">RFS 另存 call 后的指令字节</a><p>这段暂缓使用的指令在当前组取回时保留，代价是额外存储空间和一致的栈管理。</p></li><li><a href="#us12373215b2-fig-2-resume" data-reading-target="us12373215b2-fig-2-resume">遇到匹配 return，从 RFS 取回指令</a><p>有 RFS 数据时省去为 return address 请求 I-cache。训练和栈可用性限制该收益。</p></li></ul>
   <p class="figure-evidence">原图 2、7；说明书归档段 0024、0033、0034、0035、0036、0037、0038、0039、0040、0083、0084、0085、0086、0087、0088、0089；权利要求 2、9、10、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>普通指令缓冲</dt><dd>原图 2：220</dd></div><div><dt>返回地址栈与数据存在位</dt><dd>原图 2：235、277</dd></div><div><dt>返回取指栈</dt><dd>原图 2：230</dd></div><div><dt>call/return 步骤</dt><dd>原图 7：710–760</dd></div></dl></details>
 </figure></section><section id="short-forward" class="article-section reading-chapter" aria-labelledby="short-forward-title"><h2 id="short-forward-title">前跳保留首段与目标段，跳过两者之间的字节</h2><p>当目标位于前跳地址之后且在当前组内，前端将组头至前跳和目标起点之后的两段连续入缓冲。节省的是对已在响应中的目标段再次发起读请求及占用缓冲的无效槽位。若后段还有下一控制转移，相关目标可占用新 NFP 字段。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -149,6 +152,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12373215b2-fig-3-raw" data-reading-target="us12373215b2-fig-3-raw">原始组顺序仍是连续地址</a><p>在本例从组头到短前跳以后，还有原先顺序排列的被跨过指令和目标段。</p></li><li><a href="#us12373215b2-fig-3-skip" data-reading-target="us12373215b2-fig-3-skip">取指电路识别需跳过的地址区间</a><p>目标必须在取指组内。省去从前跳后一条直到目标前一条写入缓冲。</p></li><li><a href="#us12373215b2-fig-3-buffer" data-reading-target="us12373215b2-fig-3-buffer">指令缓冲拼接路径上两段</a><p>第二段从目标起，可能被下一个控制转移截断。缓冲里首个前跳与其目标紧邻，可减少被占的槽位。</p></li><li><a href="#us12373215b2-fig-3-next" data-reading-target="us12373215b2-fig-3-next">第二个转移仍可使用 NFP</a><p>第一个目标段已就地获得，第二个转移的目标可以作为下一次取指的地址。</p></li></ul>
   <p class="figure-evidence">原图 4、5、9；说明书归档段 0023、0049、0050、0051、0052、0053、0054、0062、0063、0064、0098、0099、0100、0101；权利要求 5、7、13、16、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>短前跳、目标及被跨过区间</dt><dd>原图 4：470、475、477</dd></div><div><dt>连续写入两段</dt><dd>原图 4：465a、465b</dd></div><div><dt>后续预测目标</dt><dd>原图 5：583</dd></div></dl></details>
 </figure></section><section id="short-backward" class="article-section reading-chapter" aria-labelledby="short-backward-title"><h2 id="short-backward-title">后跳复制循环体，需计入退出时的恢复代价</h2><p>当回跳目标在当前组较早位置，缓冲首段含组前缀及第一次循环，第二段只含完整循环体，继续执行时无需再取其字节。某些实现等待连续 taken 次数超过阈值后启用，说明书中的理论访问降幅依赖预期循环迭代数以及退出时清除额外副本的代价。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -183,6 +187,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12373215b2-fig-4-src" data-reading-target="us12373215b2-fig-4-src">现取指组内已经有回跳的整个循环体</a><p>循环从组中部的目标开始；第一次路径仍保留目标前的组头指令。</p></li><li><a href="#us12373215b2-fig-4-guard" data-reading-target="us12373215b2-fig-4-guard">策略可要求连续 taken 达到门槛</a><p>连续多次回跳时节省较容易抵消退出恢复。门槛是部分实施例及从属权的条件。</p></li><li><a href="#us12373215b2-fig-4-buf" data-reading-target="us12373215b2-fig-4-buf">缓冲写入两次循环区间</a><p>首段写组头到回跳，第二段只写目标到回跳。前者的组前缀不会在第二段被重复。</p></li><li><a href="#us12373215b2-fig-4-out" data-reading-target="us12373215b2-fig-4-out">预测继续执行第二份，直到遇到需要新取指的边界</a><p>循环退出时多写入的一份可能被清除，成本取决于退出预测及缓冲压力。</p></li></ul>
   <p class="figure-evidence">原图 3、8；说明书归档段 0022、0042、0043、0044、0045、0046、0047、0092、0093、0094、0095；权利要求 3、4、11、12、18、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>回跳目标及指令</dt><dd>原图 3：375、370</dd></div><div><dt>首段与第二次循环体</dt><dd>原图 3：365a、365b</dd></div><div><dt>连续 taken 判定</dt><dd>原图 8：820</dd></div><div><dt>写入两个部分</dt><dd>原图 8：830</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -249,7 +254,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#training">组内目标确认后，同一 NFP 条目替换目标字段</a></li><li><a href="#return">保留 call 后的返回段，无需从返回地址重新读 I-cache</a></li><li><a href="#short-forward">前跳保留首段与目标段，跳过两者之间的字节</a></li><li><a href="#short-backward">后跳复制循环体，需计入退出时的恢复代价</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#training">组内目标确认后，同一 NFP 条目替换目标字段</a></li><li><a href="#return">保留 call 后的返回段，无需从返回地址重新读 I-cache</a></li><li><a href="#short-forward">前跳保留首段与目标段，跳过两者之间的字节</a></li><li><a href="#short-backward">后跳复制循环体，需计入退出时的恢复代价</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

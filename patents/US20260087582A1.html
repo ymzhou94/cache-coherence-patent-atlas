@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20260087582A1 GPU 派工硬件怎样决定局部断电 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#work">派工流水如何得到排队状态和在途状态</a></li><li><a href="#wake">收到一次提交，哪些硬件有必要立刻唤醒</a></li><li><a href="#guard">空队列、运行完成与资源将被使用是三个问题</a></li><li><a href="#partition">细粒度控制从哪个时点缩短供电窗口</a></li><li><a href="#recheck">为何开始关断前要暂停派工再确认空闲</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#work">派工流水如何得到排队状态和在途状态</a></li><li><a href="#wake">收到一次提交，哪些硬件有必要立刻唤醒</a></li><li><a href="#guard">空队列、运行完成与资源将被使用是三个问题</a></li><li><a href="#partition">细粒度控制从哪个时点缩短供电窗口</a></li><li><a href="#recheck">为何开始关断前要暂停派工再确认空闲</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">派工硬件同时查看主队列里即将运行的工作，以及已经派到各 GPU 子单元的工作状态。它能识别某个子单元或专用单元何时不再需要，用这一信息请求接通或切断供电。其他单元可以继续做自己的部分。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>主机的 PIO 写唤醒 GPU 前端，派工控制器随后按可运行工作决定需要接通哪些着色器子单元。<p class="xnu-citation"><a href="#us20260087582a1-fig-2-pio">图 2 · PIO 写，唤醒 GPU 前端</a> · 说明书归档段 0069</p></dd></div><div><dt>XNU</dt><dd>驱动可把已跟踪工作的设备、线程组上下文和 token 提交给 IOPerfControl。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L440"><code>workSubmit</code> · L440</a></p></dd></div><div><dt>关联</dt><dd>软件提交为派工时间线提供起点。前端被 PIO 唤醒和子单元的电源打开是之后的两个硬件事件，需要 GPU 电源状态证据。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="work" class="article-section reading-chapter" aria-labelledby="work-title"><h2 id="work-title">派工流水如何得到排队状态和在途状态</h2><p>说明书把一批由 GPU 执行的工作称为 kick。主机驱动将 kick 描述及配置寄存器数据写入共享内存，然后可以直接通知 GPU 的派工控制器（kickslot manager，KSM）。在内存中的是主队列和配置数据，在子单元中的是分布式硬件槽位及执行队列。两类队列分别说明未来可派工内容与本地正在执行的内容。</p><p>KSM 可预取配置数据，数据管理器为逻辑槽位选择多个 mGPU 内的分布式槽位。工作跟踪表记录任务依赖、已分配槽位、运行和完成状态。图 1 分开显示任务路、状态回报与电源请求。独立权利要求 1 和 10 要求同时依据主队列与已派工作的状态，直接从 CPU 提交则是可配合使用的实施例。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -88,6 +89,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20260087582a1-fig-1-queues" data-reading-target="us20260087582a1-fig-1-queues">共享内存中的主队列</a><p>共享内存主队列给出已排队 kick。关联配置数据可以经寄存器复制引擎预取，不必等到执行阶段再读。</p></li><li><a href="#us20260087582a1-fig-1-ksm" data-reading-target="us20260087582a1-fig-1-ksm">硬件派工控制器 KSM</a><p>KSM 读队首、处理依赖，再将可运行任务映射到逻辑槽位。数据管理器选择分布式槽位。</p></li><li><a href="#us20260087582a1-fig-1-score" data-reading-target="us20260087582a1-fig-1-score">工作跟踪表</a><p>工作跟踪表记录逻辑及分布式槽位状态。工作类型和当前活动状态可以输入供电决策。</p></li><li><a href="#us20260087582a1-fig-1-pwr" data-reading-target="us20260087582a1-fig-1-pwr">电源处理器与门控</a><p>电源处理器接收供电控制请求。说明书也允许 KSM 直接控制门控硬件。</p></li></ul>
   <p class="figure-evidence">原图 2、4、8；说明书归档段 0019、0021、0023、0040、0042、0043、0044、0045、0046、0047、0049、0050、0051、0052、0054、0055、0056、0058、0060、0062、0064、0065、0073、0074、0075、0076、0077、0079、0103、0104、0105、0106、0107、0112；权利要求 1、2、3、4、5、6、7、8、10、11、12、13、14、15、16、17、18、19、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>共享内存中的主队列</dt><dd>244</dd></div><div><dt>硬件派工控制器 KSM</dt><dd>250</dd></div><div><dt>工作流控制</dt><dd>252</dd></div><div><dt>工作跟踪表</dt><dd>254</dd></div><div><dt>KSM 供电控制</dt><dd>256</dd></div><div><dt>寄存器复制引擎与预取缓冲</dt><dd>258</dd></div><div><dt>数据管理器</dt><dd>270</dd></div><div><dt>分布式 GPU 子单元</dt><dd>280A–280N</dd></div><div><dt>电源处理器</dt><dd>230</dd></div></dl></details>
 </figure></section><section id="wake" class="article-section reading-chapter" aria-labelledby="wake-title"><h2 id="wake-title">收到一次提交，哪些硬件有必要立刻唤醒</h2><p>原图 3 的主机经可编程 I/O 写唤醒 GPU 前端。对队尾的普通更新，若不能使有效队列的队首变为可运行，前端无需唤醒着色器。发现准备好的 kick 时，前端给电源处理器发脱离空闲的中断。电源处理器接通所需子单元，随后解除派工暂停。图 2 给出这条唤醒握手的方向。</p><p>工作类型、规模和优先级也可进入供电决策。需要光线求交的 kick 可以唤醒 mGPU 内相应加速器。小任务仅唤醒部分 mGPU，大任务可能需要全部。低优先级工作允许推迟唤醒。专利另有固件接收请求再裁决，以及派工控制电路直接写门控寄存器的变体。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -126,6 +128,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20260087582a1-fig-2-pio" data-reading-target="us20260087582a1-fig-2-pio">PIO 写，唤醒 GPU 前端</a><p>原图 3 的 PIO 写使可单独供电的前端就绪。CPU 驱动还可更新内存里主队列。</p></li><li><a href="#us20260087582a1-fig-2-ready" data-reading-target="us20260087582a1-fig-2-ready">检查队首 kick 是否可运行</a><p>只有有效队列里队首 kick 被解除阻塞才进入图示的唤醒支路。尾部追加本身不保证着色器醒来。</p></li><li><a href="#us20260087582a1-fig-2-wake" data-reading-target="us20260087582a1-fig-2-wake">接通所需子单元的电源</a><p>电源处理器接通需要的 mGPU 或专用单元。</p></li><li><a href="#us20260087582a1-fig-2-unpause" data-reading-target="us20260087582a1-fig-2-unpause">解除派工暂停</a><p>所需资源唤醒后，电源处理器撤销 scheduling pause，KSM 恢复派工。</p></li></ul>
   <p class="figure-evidence">原图 2、3、7；说明书归档段 0019、0021、0040、0046、0052、0053、0054、0068、0069、0070、0071、0072、0095、0096、0097、0098、0099、0102；权利要求 1、4、6、7、8、10、13、14、15、16、17、19</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>workSubmit</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>主机 CPU 驱动</dt><dd>210</dd></div><div><dt>GPU 前端</dt><dd>310</dd></div><div><dt>电源处理器</dt><dd>230</dd></div></dl></details>
 </figure></section><section id="guard" class="article-section reading-chapter" aria-labelledby="guard-title"><h2 id="guard-title">空队列、运行完成与资源将被使用是三个问题</h2><p>主队列暂时没有可派工作，只排除了一个来源。某个 mGPU 可能还在运行、等待分布式槽位，或者在等待停止处理。对有活动分配的目标，说明书的保护条件可以阻止关断。表 3 按选择时必须查清的状态组织，可对照独立权项与说明书示例。</p><p>本申请针对的是 GPU 活动资源的供电状态。断电门控会切断目标电路的供电连接，时钟门控是保留供电、停送时钟。说明书允许改用时钟门控或调整电压频率。图 2 和图 4 只采用明确写出的供电开关实施例。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -142,6 +145,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="当前空闲、未来会用和已分配工作应怎样分别判断"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">状态或事件</th><th scope="col">硬件查看什么</th><th scope="col">可用动作</th></tr></thead><tbody><tr id="fig-3-active"><th scope="row">主队列无立即可运行项，子单元仍有分配</th><td>查看此目标是否被活动槽位占用</td><td>继续给该目标供电</td></tr><tr id="fig-3-idle"><th scope="row">目标已无活动，近期也无相关任务</th><td>确认局部完成及清理，观察关断延迟</td><td>进入局部关断检查</td></tr><tr id="fig-3-forecast"><th scope="row">下一批工作已就绪，并需要目标资源</th><td>队首任务的类型、规模和目标硬件</td><td>预先接通所需单元</td></tr><tr id="fig-3-small"><th scope="row">当前派工不使用某一类专用块</th><td>活动及待派 kick 所需硬件类别</td><td>只关对应专用块</td></tr><tr id="fig-3-priority"><th scope="row">不同队列的优先级不同</th><td>就绪队列的优先级</td><td>较高优先级可提前结束等待</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-active" data-reading-target="fig-3-active">主队列无立即可运行项，子单元仍有分配</a><p>活动状态包括原文列出的等待资源、等待分布式槽位、运行及收到停止请求。有活动分配的目标必须单独检查。</p></li><li><a href="#fig-3-forecast" data-reading-target="fig-3-forecast">下一批工作已就绪，并需要目标资源</a><p>队列存在即将运行的相关工作，说明需要为目标保留或提前接通供电。规模可以决定打开多少实例。</p></li><li><a href="#fig-3-small" data-reading-target="fig-3-small">当前派工不使用某一类专用块</a><p>专用块可独立关断，只要正在执行和即将执行的工作不需要它。mGPU 上其他通路可以运行。</p></li></ul>
   <p class="figure-evidence">原图 4、8；说明书归档段 0058、0059、0060、0064、0065、0075、0076、0077、0079、0081、0082、0083、0084、0085、0086、0103、0104、0105、0106、0107、0108、0109、0110、0111；权利要求 1、2、3、4、5、6、7、10、11、12、13、14、15、17、18、19、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">1 项</span></summary><dl><div><dt>主队列访问、分发、跟踪与供电控制</dt><dd>810–840</dd></div></dl></details>
 </figure></section><section id="partition" class="article-section reading-chapter" aria-labelledby="partition-title"><h2 id="partition-title">细粒度控制从哪个时点缩短供电窗口</h2><p>原图 5 的统一关断是：两个 mGPU 都完成处理和缓存清理后，电源处理器写关断寄存器，整体进入关断。原图 6 让 mGPU 1 完成其工作和缓存清理即开始关断，此时 mGPU 0 仍在计算。到 mGPU 1 真正断电时，示例中 mGPU 0 已进入批次结束处理（EOK）和缓存清理。图 4 分开标出关断启动和完成时点。</p><p>权利要求 3、12 还覆盖第一子单元已断电而第二子单元仍执行同一批工作的一种实现。实际节能量取决于省下的供电驻留时间、关断唤醒开销及后续任务间隔。原图给了阶段相对顺序，没有给寄存器等待周期、能量或芯片实测。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -213,6 +217,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20260087582a1-fig-4-mgpu0" data-reading-target="us20260087582a1-fig-4-mgpu0">mGPU 0 工作</a><p>此轨记录 mGPU 0 的处理和批次结束清理。它比 mGPU 1 晚结束执行。</p></li><li><a href="#us20260087582a1-fig-4-mgpu1" data-reading-target="us20260087582a1-fig-4-mgpu1">mGPU 1 工作</a><p>mGPU 1 的执行先结束，仍需完成本地缓存清理。清理完成后才开始细粒度关断。</p></li><li><a href="#us20260087582a1-fig-4-local" data-reading-target="us20260087582a1-fig-4-local">细粒度 · mGPU 1</a><p>原图 6 把正在关断与关断完成分开。先进入关断过渡，稍后才实际断电。</p></li><li><a href="#us20260087582a1-fig-4-coarse" data-reading-target="us20260087582a1-fig-4-coarse">统一关断 · GPU</a><p>原图 5 的广范围关断在本次 kick 完成、清理结束后触发。两图时序在这里按事件对应，不比较绝对耗时。</p></li></ul>
   <p class="figure-evidence">原图 5、6；说明书归档段 0077、0088、0089、0090、0091、0092、0093、0094、0108；权利要求 1、2、3、10、11、12、17、18</p>
+  
 
 </figure></section><section id="recheck" class="article-section reading-chapter" aria-labelledby="recheck-title"><h2 id="recheck-title">为何开始关断前要暂停派工再确认空闲</h2><p>根据说明书的关断流程，检测到目标空闲时启动延迟关断的计时器。计时结束需要再查目标是否空闲。若仍空闲，先暂停派工，然后再检查一次。暂停后的复核减少了初次观察时空闲、但随后已接到任务的竞态。图 5 画到写关断寄存器、收到响应与恢复派工。</p><p>对存在下一批工作接近的场景，延迟关断能给新工作留下缓冲。配置也可以指示控制器报告空闲中断，并让电源处理器裁决。原文没有给出统一的延迟数值，也没有限定所有电源请求都在主机驱动或 GPU 固件线程中处理。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -251,6 +256,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20260087582a1-fig-5-timer" data-reading-target="us20260087582a1-fig-5-timer">启动延迟关断计时，再核对空闲</a><p>KSM 观察空闲后启动延迟关断计时。计时期间重新观察活跃状态。</p></li><li><a href="#us20260087582a1-fig-5-pause" data-reading-target="us20260087582a1-fig-5-pause">仍空闲，暂停派工</a><p>确认仍空闲后暂停派工，避免新工作在发起关断时进入目标。</p></li><li><a href="#us20260087582a1-fig-5-recheck" data-reading-target="us20260087582a1-fig-5-recheck">仍为空闲，可继续</a><p>若目标仍空闲，才发送关断写。若状态已变化，当前路径不能沿图继续关断。</p></li><li><a href="#us20260087582a1-fig-5-resume" data-reading-target="us20260087582a1-fig-5-resume">恢复派工</a><p>原文允许执行关断寄存器的屏障读取。收到确认响应以后，派工才恢复。</p></li></ul>
   <p class="figure-evidence">原图 4、8；说明书归档段 0073、0074、0076、0077、0079、0080、0084、0085、0086、0087、0103、0104、0105、0106、0107；权利要求 1、2、3、10、11、12、17、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>KSM 派工与供电控制</dt><dd>250/256</dd></div><div><dt>执行关断请求的电源处理器</dt><dd>230</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -308,7 +314,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#work">派工流水如何得到排队状态和在途状态</a></li><li><a href="#wake">收到一次提交，哪些硬件有必要立刻唤醒</a></li><li><a href="#guard">空队列、运行完成与资源将被使用是三个问题</a></li><li><a href="#partition">细粒度控制从哪个时点缩短供电窗口</a></li><li><a href="#recheck">为何开始关断前要暂停派工再确认空闲</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#work">派工流水如何得到排队状态和在途状态</a></li><li><a href="#wake">收到一次提交，哪些硬件有必要立刻唤醒</a></li><li><a href="#guard">空队列、运行完成与资源将被使用是三个问题</a></li><li><a href="#partition">细粒度控制从哪个时点缩短供电窗口</a></li><li><a href="#recheck">为何开始关断前要暂停派工再确认空闲</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

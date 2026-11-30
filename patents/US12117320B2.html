@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12117320B2 主 CPU 保持断电时，常开域如何把样本写入外部内存 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#domains">先划出供电边界，再追样本数据</a></li><li><a href="#conditions">水位和识别结果在哪一步被检查</a></li><li><a href="#ready">内存域获得电压以后，还要完成配置</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#domains">先划出供电边界，再追样本数据</a></li><li><a href="#conditions">水位和识别结果在哪一步被检查</a></li><li><a href="#ready">内存域获得电压以后，还要完成配置</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">常开域的采集模块把样本写入片内样本缓冲，由常开处理器在该域内匹配。水位到阈值时可以启动内存控制器和所需互连，把样本转存外部内存。未匹配条件分别限制独立权项中的上电或转存动作。检出模式后再唤醒主 CPU 是另外写明的从属路径。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>未检出目标模式而本地音频缓冲到达阈值时，常开域使内存控制器恢复以转存样本。<p class="xnu-citation"><a href="#us12117320b2-fig-2-guard">图 2 · 达到水位且未检出</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0036</p></dd></div><div><dt>XNU</dt><dd>ARM64 idle 路径在 WFI 条件满足时通知平台主 CPU 进入 idle。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/cpu.c#L554"><code>cpu_idle_notify</code> · L554</a></p></dd></div><div><dt>关联</dt><dd>该通知标记主核停止执行的开始，能让测试比较同一段音频输入是否需要主核重新参与。仅内存唤醒需要 AON 缓冲水位及控制器域的电源时间线验证。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="domains" class="article-section reading-chapter" aria-labelledby="domains-title"><h2 id="domains-title">先划出供电边界，再追样本数据</h2><p>原图 2 中，采集模块、常开处理器和片内样本缓冲都属于常开域。采集模块从外部音频检测器接样，写入预先分配的样本缓冲区。常开处理器读取这些样本以搜索预定模式。主 CPU 和内存控制器在该搜索期间可以都不供电。</p><p>进入仅访存状态后，原图 7 的非阴影部分显示常开域、SoC 互连的所需段、内存控制器与外部内存接口可以工作。主 CPU 仍断电。图 1 将样本写入路径和供电请求分开。本地电源管理器（PMGR）负责发出供电请求，电源管理单元（PMU）或域开关提供所需的电源。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -99,6 +100,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12117320b2-fig-1-capture" data-reading-target="us12117320b2-fig-1-capture">采集模块</a><p>采集模块将音频写入片内样本缓冲，水位针对已分配的样本缓冲。</p></li><li><a href="#us12117320b2-fig-1-match" data-reading-target="us12117320b2-fig-1-match">常开处理器</a><p>常开处理器在常开域内读取缓冲并查找预定模式。</p></li><li><a href="#us12117320b2-fig-1-path" data-reading-target="us12117320b2-fig-1-path">所需互连段</a><p>需要转存时只恢复到内存控制器的所需互连段，以实现图 7 的仅访存路径。</p></li><li><a href="#us12117320b2-fig-1-cpu" data-reading-target="us12117320b2-fig-1-cpu">主 CPU</a><p>主 CPU 在仅访存路径保持断电。命中后的全 SoC 唤醒另外处理。</p></li></ul>
   <p class="figure-evidence">原图 1、2、7；说明书归档段 0006、0007、0012、0013、0014、0015、0017、0018、0022、0034、0035、0036、0037、0043、0045、0046、0076、0077；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">14 项</span></summary><dl><div><dt>常开域</dt><dd>16</dd></div><div><dt>采集模块</dt><dd>44</dd></div><div><dt>片内样本缓冲</dt><dd>42</dd></div><div><dt>样本缓冲区</dt><dd>52</dd></div><div><dt>常开处理器</dt><dd>40</dd></div><div><dt>本地电源管理器</dt><dd>48</dd></div><div><dt>PMU</dt><dd>156</dd></div><div><dt>所需互连段</dt><dd>99</dd></div><div><dt>常开域互连</dt><dd>50</dd></div><div><dt>SoC 互连</dt><dd>27</dd></div><div><dt>内存控制器</dt><dd>22</dd></div><div><dt>外部内存接口</dt><dd>98C</dd></div><div><dt>外部内存</dt><dd>12</dd></div><div><dt>主 CPU</dt><dd>14</dd></div></dl></details>
 </figure></section><section id="conditions" class="article-section reading-chapter" aria-labelledby="conditions-title"><h2 id="conditions-title">水位和识别结果在哪一步被检查</h2><p>图 2 按独权 1 和 10 的顺序绘制：有样本先入缓冲，常开处理器完成搜索，达到水位且未检出模式时打开内存路径，转存期间 CPU 仍断电。阈值触发保存的用处在于腾出片内缓冲并延长待机采集，可记录等待内存恢复期间还积压了多少样本。</p><p>独权 19 将未检出条件放在转存动作，上电条件只写达到水位。表 3 将两个文本边界分别列出。若检出预定模式，从属权 3、12、20 可以让内存控制器和主 CPU 一起上电承接后处理，主 CPU 的启动承担识别后的进一步处理。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -137,6 +139,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12117320b2-fig-2-write" data-reading-target="us12117320b2-fig-2-write">写样本，水位达到</a><p>采集仍在进行时，采样写入片内缓冲并更新占用。</p></li><li><a href="#us12117320b2-fig-2-guard" data-reading-target="us12117320b2-fig-2-guard">达到水位且未检出</a><p>水位满足且未检出模式才执行此路径的内存上电。</p></li><li><a href="#us12117320b2-fig-2-spill" data-reading-target="us12117320b2-fig-2-spill">经所需互连段与内存控制器转存</a><p>电源和配置准备好后转存样本，主 CPU 一直断电。</p></li><li><a href="#us12117320b2-fig-2-done" data-reading-target="us12117320b2-fig-2-done">可返回仅常开状态</a><p>仅访存所需操作结束可回到仅常开状态，外部 DRAM 可恢复自刷新。</p></li></ul>
   <p class="figure-evidence">原图 2、3、4、7；说明书归档段 0035、0036、0037、0051、0052、0053、0054、0055、0056、0057、0065、0066、0077；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00010" aria-label="原文权利要求 10">10</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>cpu_idle_notify</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>常开域</dt><dd>16</dd></div><div><dt>常开处理器</dt><dd>40</dd></div><div><dt>样本缓冲区</dt><dd>52</dd></div><div><dt>主 CPU</dt><dd>14</dd></div><div><dt>所需互连段</dt><dd>99</dd></div><div><dt>内存控制器</dt><dd>22</dd></div><div><dt>外部内存</dt><dd>12</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -153,6 +156,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="同一个未检出条件在三项独权中的位置"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">权项</th><th scope="col">内存控制器和所需路径上电</th><th scope="col">转存时的要求</th><th scope="col">主 CPU</th></tr></thead><tbody><tr id="fig-3-system"><th scope="row">1、10</th><td>达到水位且未检出模式</td><td>基于达到水位转存</td><td>保持断电</td></tr><tr id="fig-3-ic"><th scope="row">19</th><td>达到水位</td><td>水位达标且未检出模式</td><td>保持断电</td></tr><tr id="fig-3-detected"><th scope="row">3、12、20</th><td>检出预定模式后可开启内存控制器</td><td>取决于从属实施路径</td><td>检出后可被唤醒</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-system" data-reading-target="fig-3-system">权利要求 1、10</a><p>独权 1、10 要求达到水位和未检出都参与上电判定。</p></li><li><a href="#fig-3-ic" data-reading-target="fig-3-ic">权利要求 19</a><p>权 19 的未检出条件在转存限定。按列比对可避免将一种写法套用到所有权项。</p></li></ul>
   <p class="figure-evidence">原图 3、4；说明书归档段 0052、0054、0055、0057、0065、0066；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>样本缓冲区</dt><dd>52</dd></div><div><dt>所需互连段</dt><dd>99</dd></div><div><dt>内存控制器</dt><dd>22</dd></div><div><dt>主 CPU</dt><dd>14</dd></div></dl></details>
 </figure></section><section id="ready" class="article-section reading-chapter" aria-labelledby="ready-title"><h2 id="ready-title">内存域获得电压以后，还要完成配置</h2><p>原图 6 的恢复供电阶段先给所需域上电，电压稳定且复位完成后，回写配置阶段使用保存的配置序列对内存控制器或互连段重写寄存器。实施例可轮询一个状态寄存器等待配置生效。就绪检查完成后进入可访存状态。若外部 DRAM 在自刷新中，也要先退出保留状态再发事务。</p><p>图 4 将唤醒请求、轨稳定及复位、配置完成和第一笔写事务放到各自的时序位置。若准备时间接近剩余缓冲空间所允许的采集时间，加大水位余量或调整转存批次可能比单独缩短电压斜率更有效。这是基于图中链路的工程检验，专利没有给出固定唤醒时间或容量。</p><p>图 5 单独画说明书描述的预测唤醒。首批样本可以只触发常开域处理器做预测，第二批样本采集与 SoC 准备并行。以真正检出预定模式为起点，提前量足以覆盖上电和配置时，主 CPU 可以立即承接。误预测要恢复休眠，并付出已经消耗的能量。这是说明书的可选实现，权利要求 3、12、20 则描述实际检出模式后的上电。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -190,6 +194,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12117320b2-fig-4-power" data-reading-target="us12117320b2-fig-4-power">恢复内存路径供电</a><p>恢复供电阶段发给 PMU 或电源开关，由它恢复所需域。</p></li><li><a href="#us12117320b2-fig-4-config" data-reading-target="us12117320b2-fig-4-config">回写寄存器配置</a><p>回写配置阶段在电源稳定并结束复位后传送保存的配置序列，可能经 PIO、MMIO 或专用接口。</p></li><li><a href="#us12117320b2-fig-4-check" data-reading-target="us12117320b2-fig-4-check">检查配置完成</a><p>就绪检查可由本地恢复逻辑轮询就绪位。配置完成才进入可访存状态。</p></li><li><a href="#us12117320b2-fig-4-first-write" data-reading-target="us12117320b2-fig-4-first-write">经所需互连段写入首笔样本</a><p>条件满足后经所需互连段与内存控制器使用外部 DRAM，必要时先退出自刷新。</p></li></ul>
   <p class="figure-evidence">原图 5、6、7；说明书归档段 0018、0019、0040、0041、0043、0044、0045、0054、0068、0069、0070、0071、0072、0073、0074、0075、0076、0077</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">10 项</span></summary><dl><div><dt>本地电源管理器</dt><dd>48</dd></div><div><dt>恢复电路</dt><dd>46</dd></div><div><dt>保存的配置序列</dt><dd>56</dd></div><div><dt>恢复供电阶段</dt><dd>90</dd></div><div><dt>回写配置阶段</dt><dd>92</dd></div><div><dt>就绪检查</dt><dd>94</dd></div><div><dt>可访存状态</dt><dd>96</dd></div><div><dt>所需互连段</dt><dd>99</dd></div><div><dt>内存控制器</dt><dd>22</dd></div><div><dt>外部内存</dt><dd>12</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -232,6 +237,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-5-prediction" data-reading-target="fig-5-prediction">提前唤醒从预测事件开始</a><p>常开处理器先得到未来可能需要主 CPU 的判断，此时尚未检出要求立即处理的模式。原图 9 就在这一点提前启动 SoC。</p></li><li><a href="#fig-5-capture" data-reading-target="fig-5-capture">传感器采样可以和准备过程并行</a><p>传感器采集模块在 CPU 域恢复期间仍可采新样本。不需要用估计启动时长去推断样本何时真正触发处理。</p></li><li><a href="#fig-5-confirm" data-reading-target="fig-5-confirm">把确认时刻作为响应计时起点</a><p>正确预测到来的实际确认点相同。若提前准备尚未结束，确认后只需等待其剩余部分。</p></li><li><a href="#fig-5-plain" data-reading-target="fig-5-plain">没有预测时，从确认后才开始准备</a><p>紧邻确认开始上电和配置，终点是主 CPU 可承接处理。两轨的这个终点用同一含义。</p></li><li><a href="#fig-5-early-ready" data-reading-target="fig-5-early-ready">提前准备完成时可在确认后立即承接</a><p>本图画出准备已结束的正确预测。预测错误可返回休眠，此时发生额外能量消耗。</p></li></ul>
   <p class="figure-evidence">原图 3、4、9；说明书归档段 0082、0083、0084；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12117320B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>常开处理器</dt><dd>40</dd></div><div><dt>传感器采集模块</dt><dd>44</dd></div><div><dt>预计即将需要 SoC 处理</dt><dd>122</dd></div><div><dt>预测后提前唤醒 SoC</dt><dd>124</dd></div><div><dt>正确预测缩短的确认后等待</dt><dd>126</dd></div><div><dt>误判返回低功耗状态</dt><dd>128</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -298,7 +304,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#domains">先划出供电边界，再追样本数据</a></li><li><a href="#conditions">水位和识别结果在哪一步被检查</a></li><li><a href="#ready">内存域获得电压以后，还要完成配置</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#domains">先划出供电边界，再追样本数据</a></li><li><a href="#conditions">水位和识别结果在哪一步被检查</a></li><li><a href="#ready">内存域获得电压以后，还要完成配置</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

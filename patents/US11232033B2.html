@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11232033B2 根据数据流的预计带宽变化重新分配缓存配额 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#layers">驱动计算数据流配额，硬件控制实际缓存分配</a></li><li><a href="#estimate">只有出现运行时变化，才重新估算配额</a></li><li><a href="#replace">达到组配额后，逐出候选先限在同一组</a></li><li><a href="#bound">区分政策预测、候选决策与实际观测</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#layers">驱动计算数据流配额，硬件控制实际缓存分配</a></li><li><a href="#estimate">只有出现运行时变化，才重新估算配额</a></li><li><a href="#replace">达到组配额后，逐出候选先限在同一组</a></li><li><a href="#bound">区分政策预测、候选决策与实际观测</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">软件按数据流的实际用量或状态变化，估算调整配额后对下层内存的带宽需求，再下发新配置。控制器在每次请求时依据 DSID、组占用、请求优先级和替换许可选择是否分配。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>驱动发现数据流活动或者负载特征改变后重算配额，再把新配额交给内存缓存控制器。<p class="xnu-citation"><a href="#us11232033b2-fig-2-second">图 2 · 下发第二套配额</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0054</p></dd></div><div><dt>XNU</dt><dd>PerfControl 的切换输入能带上 CPU 指令数和周期数，依赖 CONFIG_CPU_COUNTERS。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm/machine_routines_common.c#L336"><code>mt_perfcontrol</code> · L336</a></p></dd></div><div><dt>关联</dt><dd>这两个计数可排查活动变化是否来自 CPU 工作量。要验证是哪条数据流触发配额重分配，需同时记录该流的缓存占用、带宽变化和写入控制器的配额。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="layers" class="article-section reading-chapter" aria-labelledby="layers-title"><h2 id="layers-title">驱动计算数据流配额，硬件控制实际缓存分配</h2><p>图 1 对比两条入口。代理驱动向 memory cache 驱动报告用量需求或带宽降低评分。真正的访存请求通过硬件代理发给控制器，请求的 DSID 用于找到数据流和配额组，同时可带影响本次分配的 hint。</p><p>按图 5 的原图 3 实例，视频编码流 A 的 DSID 12 和编码流 B 的 DSID 5 共享配额组 3，相机流的 DSID 9 对应配额组 2。原图 3 的运行总和对组 3 的 2.5 MB 只计一次，加上组 2 的 1 MB 为 3.5 MB。组配额是对总空间用量的控制。第 7 项允许配额合计超过物理缓存容量，由优先级处理同时竞争。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -87,6 +88,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11232033b2-fig-1-driver" data-reading-target="us11232033b2-fig-1-driver">软件策略计算</a><p>由 memory cache 驱动估算调配前后的下层带宽。</p></li><li><a href="#us11232033b2-fig-1-rules" data-reading-target="us11232033b2-fig-1-rules">向控制器提交配额与优先级</a><p>各 DSID 可以映射到同组。</p></li><li><a href="#us11232033b2-fig-1-op" data-reading-target="us11232033b2-fig-1-op">硬件实发请求</a><p>作用在本次请求的分配和替换选择。</p></li><li><a href="#us11232033b2-fig-1-observe" data-reading-target="us11232033b2-fig-1-observe">运行时反馈</a><p>使用量和数据流变化用于计算后续策略。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3、6、9；说明书归档段 0034、0035、0036、0037、0038、0039、0041、0042、0053；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>系统 memory cache</dt><dd>120</dd></div><div><dt>memory cache 控制器</dt><dd>130／210</dd></div><div><dt>memory cache 阵列</dt><dd>132／214</dd></div><div><dt>下层内存</dt><dd>170</dd></div><div><dt>memory cache 驱动</dt><dd>206</dd></div><div><dt>各硬件代理的驱动</dt><dd>208A–208N</dd></div><div><dt>硬件代理</dt><dd>212A–212N</dd></div><div><dt>软件配额表</dt><dd>300</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -126,6 +128,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11232033b2-fig-5-enca" data-reading-target="us11232033b2-fig-5-enca">编码流 A 的 DSID</a><p>与另一编码流可有不同的请求标识。</p></li><li><a href="#us11232033b2-fig-5-q3" data-reading-target="us11232033b2-fig-5-q3">共享组配额</a><p>编码流 A、B 的 DSID 同属组 3，组配额覆盖两者。</p></li><li><a href="#us11232033b2-fig-5-q2" data-reading-target="us11232033b2-fig-5-q2">独立相机流</a><p>相机 DSID 9 映射到组 2。</p></li><li><a href="#us11232033b2-fig-5-cache" data-reading-target="us11232033b2-fig-5-cache">所有组分享实际容量</a><p>超分配的是配额合计，物理容量仍由硬件约束。</p></li></ul>
   <p class="figure-evidence">原图 2、3、6；说明书归档段 0035、0036、0040、0042、0043、0047、0058；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>软件配额表</dt><dd>300</dd></div><div><dt>数据流</dt><dd>310</dd></div><div><dt>数据集标识 DSID</dt><dd>320</dd></div><div><dt>配额组</dt><dd>330</dd></div><div><dt>建议配额</dt><dd>340</dd></div><div><dt>带宽降低评分</dt><dd>350</dd></div><div><dt>memory cache 阵列</dt><dd>132／214</dd></div></dl></details>
 </figure></section><section id="estimate" class="article-section reading-chapter" aria-labelledby="estimate-title"><h2 id="estimate-title">只有出现运行时变化，才重新估算配额</h2><p>图 2 从第一套配额已经应用开始。驱动发现数据流启停、使用量或状态变化后，估算如果调整目前配额，下层带宽将如何变化。说明书的评分可以用每单位缓存容量预计或观测到的带宽节省量。</p><p>表 4 固定预算为 8 单位。A 从 4 增至 5，预计减 6 GB/s；B 从 4 减至 3，预计增 2 GB/s。按同一窗口相加，预计净减 4 GB/s。这里的单位是按表设定的模型值。带宽评分用于比较预期效果，实际平均带宽应单独测量。</p><p>授权第 1、8、15 项共同要求至少一组配额从一个非零量变为另一个非零量。新策略确定后交给控制器执行。说明书还允许迟滞，减少短时间内来回更新。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -163,6 +166,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11232033b2-fig-2-first" data-reading-target="us11232033b2-fig-2-first">设定初始组配额</a><p>在实际使用之前下发。</p></li><li><a href="#us11232033b2-fig-2-change" data-reading-target="us11232033b2-fig-2-change">报告运行时的状态变化</a><p>典型变化为流启停或用量变化。</p></li><li><a href="#us11232033b2-fig-2-estimate" data-reading-target="us11232033b2-fig-2-estimate">估计带宽差</a><p>估算不同分配对下层带宽需求的影响。</p></li><li><a href="#us11232033b2-fig-2-second" data-reading-target="us11232033b2-fig-2-second">下发第二套配额</a><p>至少一组非零值变为另一非零值。</p></li></ul>
   <p class="figure-evidence">原图 4、5、8；说明书归档段 0041、0052、0053、0054、0055、0056、0065、0066；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>mt_perfcontrol</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>memory cache 驱动</dt><dd>206</dd></div><div><dt>各硬件代理的驱动</dt><dd>208A–208N</dd></div><div><dt>memory cache 控制器</dt><dd>130／210</dd></div><div><dt>建议配额</dt><dd>340</dd></div><div><dt>带宽降低评分</dt><dd>350</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -179,6 +183,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="两个数据流调额后的预计下层带宽净变化"><table class="comparison-table" aria-labelledby="fig-4-title"><thead><tr><th scope="col">数据流</th><th scope="col">配额（容量单位）</th><th scope="col">预计下层带宽变化</th></tr></thead><tbody><tr id="fig-4-table-row-1"><th scope="row">A</th><td>4 → 5</td><td>−6 GB/s</td></tr><tr id="fig-4-table-row-2"><th scope="row">B</th><td>4 → 3</td><td>+2 GB/s</td></tr><tr id="fig-4-table-row-3"><th scope="row">总计</th><td>8 → 8</td><td>−4 GB/s</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-4-basis" data-reading-target="fig-4-basis">估计带宽口径</a><p>采用相同请求轨迹、估算窗口和 GB/s 单位。</p></li></ul>
   <p class="figure-evidence">原图 3、6、8；说明书归档段 0042、0044、0045、0057、0058、0065、0066；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>建议配额</dt><dd>340</dd></div><div><dt>带宽降低评分</dt><dd>350</dd></div></dl></details>
 </figure></section><section id="replace" class="article-section reading-chapter" aria-labelledby="replace-title"><h2 id="replace-title">达到组配额后，逐出候选先限在同一组</h2><p>图 3 走到“已达到组配额”时，控制器先看本组最低优先级的候选。请求优先级更高，则替换这些候选中最近最少使用（LRU）的 way。优先级更低则放弃分配。等于候选优先级时，还取决于组是否允许同优先级的组内替换（self-replaceable）。</p><p>组未达到配额时，原图 7 可在所有候选中比较。如果请求与最弱候选同优先级、组内替换又被禁止，还可以寻找同样优先级的组外候选。配额有余量提供更广的候选集合，最终是否分配仍由优先级及替换条件决定。</p><p>固定一个候选组的简化查找。若组 A 已满，请求优先级为 3，而组 A 候选最低为 2，就可在 A 内选 LRU。若 A 未满且同级 A 候选禁止自替换，同级 B 候选能成为被逐出对象。此例只验证原图 7 的条件分支。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -219,6 +224,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11232033b2-fig-3-quota" data-reading-target="us11232033b2-fig-3-quota">先检查组配额是否已达到</a><p>配额用满时只从同组寻找候选。</p></li><li><a href="#us11232033b2-fig-3-ingroup" data-reading-target="us11232033b2-fig-3-ingroup">本组的候选比较</a><p>低于最低优先级会放弃分配，同级需要 self-replaceable。</p></li><li><a href="#us11232033b2-fig-3-anygroup" data-reading-target="us11232033b2-fig-3-anygroup">组尚有余量时可看其他组</a><p>相等且本组不许替换时，可以选同级的组外候选。</p></li><li><a href="#us11232033b2-fig-3-accept" data-reading-target="us11232033b2-fig-3-accept">合格集合内选 LRU</a><p>原图 7 示例也允许实现使用其他替换策略。</p></li></ul>
   <p class="figure-evidence">原图 6、7；说明书归档段 0058、0059、0060、0061、0062、0063、0064；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11232033B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>检查请求所属组是否达到配额</dt><dd>705</dd></div><div><dt>本组最低优先级候选比较</dt><dd>710／715</dd></div><div><dt>组内最低优先级候选中的 LRU way</dt><dd>745</dd></div><div><dt>全体最低优先级候选比较</dt><dd>735／750</dd></div><div><dt>同优先级的组内替换许可</dt><dd>725／760</dd></div><div><dt>同优先级时检查其他组候选</dt><dd>765／770</dd></div><div><dt>放弃本次缓存分配</dt><dd>730／740</dd></div></dl></details>
 </figure></section><section id="bound" class="article-section reading-chapter" aria-labelledby="bound-title"><h2 id="bound-title">区分政策预测、候选决策与实际观测</h2><p>第 2、3 项覆盖对同组最低优先级 way 的比较，第 5、6 项讨论带宽降低评分的优先级和下发。评估实际手机 SoC 时，记录配置提交与生效时刻、各 DSID 的总占用、被替换对象和下层内存读写带宽。同一套策略的效果还取决于同时运行的数据流与各自的复用。</p></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -294,7 +300,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#layers">驱动计算数据流配额，硬件控制实际缓存分配</a></li><li><a href="#estimate">只有出现运行时变化，才重新估算配额</a></li><li><a href="#replace">达到组配额后，逐出候选先限在同一组</a></li><li><a href="#bound">区分政策预测、候选决策与实际观测</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#layers">驱动计算数据流配额，硬件控制实际缓存分配</a></li><li><a href="#estimate">只有出现运行时变化，才重新估算配额</a></li><li><a href="#replace">达到组配额后，逐出候选先限在同一组</a></li><li><a href="#bound">区分政策预测、候选决策与实际观测</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

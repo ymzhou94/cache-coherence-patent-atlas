@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20250093822A1 用双延迟链 TDC 监测 AP 电源轨 droop · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#ap-monitor">把测量链和 AP 负载接到同一条轨</a></li><li><a href="#delay-lines">并行链的两个采样接法对应不同独立权项</a></li><li><a href="#telemetry-action">检测、动作生效和电压恢复以不同事件计时</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#ap-monitor">把测量链和 AP 负载接到同一条轨</a></li><li><a href="#delay-lines">并行链的两个采样接法对应不同独立权项</a></li><li><a href="#telemetry-action">检测、动作生效和电压恢复以不同事件计时</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">两条并行链传播边沿，以差分触发器读出前沿。普通模式同沿采样，Vernier 模式让时钟沿以更快的速度沿级传播，将量化步长缩到两条路径的级延迟差。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>与负载共用供电轨的 TDC 把电压引起的延迟变化转换成可读取的码。<p class="xnu-citation"><a href="#us20250093822a1-fig-1-rail">图 1 · 采样是在 AP 轨上进行</a> · 说明书归档段 0042</p></dd></div><div><dt>XNU</dt><dd>在配置支持时，mt_perfcontrol 向 PerfControl 提供 CPU 指令和周期计数。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm/machine_routines_common.c#L336"><code>mt_perfcontrol</code> · L336</a></p></dd></div><div><dt>关联</dt><dd>相同指令工作量可控制测试条件。要区分轨压变化和 TDC 测量模式切换引起的码字变化，需同时观测本地轨压、采样时钟与两条延迟链的码。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="ap-monitor" class="article-section reading-chapter" aria-labelledby="ap-monitor-title"><h2 id="ap-monitor-title">把测量链和 AP 负载接到同一条轨</h2><p>原图 4 的 TDC 与被调频负载共享电源轨，原图 7 披露 CPU 或 GPU 的 SoC 与手机场景。本文聚焦 AP PDN 的本地 droop 检测与硬件执行路径。</p><p>图 1 中 TDC 的门延迟随受监测 VDD 变化。在给定采样时标内，电压降下时传播距离可能缩短。采样结果送给管理硬件。原图 4 的时钟与供电可随性能状态改变，码字应在对应状态校准解释。</p><p>这里的 TDC 提供时间码，不直接输出电压数值。原文用逻辑 1 与逻辑 0 的边界追踪传播进度。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -90,6 +91,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250093822a1-fig-1-rail" data-reading-target="us20250093822a1-fig-1-rail">采样是在 AP 轨上进行</a><p>TDC 的逻辑级同样由 VDD 供电，局部压降改变其传播延迟。</p></li><li><a href="#us20250093822a1-fig-1-tdc" data-reading-target="us20250093822a1-fig-1-tdc">码字受电压与时序配置共同影响</a><p>先找逻辑 1 连串和逻辑 0 的边界。对读数设门槛应考虑当前频率、电压和 PVT。</p></li><li><a href="#us20250093822a1-fig-1-pmu" data-reading-target="us20250093822a1-fig-1-pmu">原图给出两类恢复路径</a><p>硬件可以限制负载端时钟，也可通知转换器改变输出电流。测检测时延与执行时延时使用不同起点。</p></li></ul>
   <p class="figure-evidence">原图 1、4、6、7；说明书归档段 0003、0004、0005、0006、0016、0021、0022、0023、0040、0041、0042、0043、0044、0051、0052、0053、0054、0055、0057；权利要求 1、9、10、11、16、17</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>mt_perfcontrol</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>电源转换器、VDD、负载</dt><dd>原图 4：409、Vdd、411</dd></div><div><dt>双链 TDC</dt><dd>原图 4：401</dd></div><div><dt>采样数据寄存器</dt><dd>原图 4：403</dd></div><div><dt>电源管理与采样时钟</dt><dd>原图 4：421、423、425</dd></div></dl></details>
 </figure></section><section id="delay-lines" class="article-section reading-chapter" aria-labelledby="delay-lines-title"><h2 id="delay-lines-title">并行链的两个采样接法对应不同独立权项</h2><p>图 2 将权项 1 的同链反相器两端与权项 11 的跨链两端对应到差分采样点。两种拓扑都以并行链传播数据，比起把所有延迟级串在一个路径上，更容易在相同采样窗口覆盖更多位置。</p><p>图 3 的普通模式让各级在同一时刻锁存。Vernier 模式令读取边沿在采样时钟链依次到各级，且时钟比数据传播更快。理想级差 Δt=τ_data−τ_vernier。若分别以 20、16 ps 为模型输入，对应 4 ps 的理想步长。用整数级的模型，起始领先量 20、24、28 ps 分别覆盖 5、6、7 个理想 Vernier 阶。这个计算未包含触发器 setup、噪声或校准误差。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -131,6 +133,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250093822a1-fig-2-same" data-reading-target="us20250093822a1-fig-2-same">权项 1 为同链差分端点</a><p>同一存储电路读一个反相器的输入和输出。本图只画出第一链这类采样点。</p></li><li><a href="#us20250093822a1-fig-2-cross" data-reading-target="us20250093822a1-fig-2-cross">权项 11 为跨链差分端点</a><p>原图 3 交替把第一链、第二链接 true 端，同步从另一链给 complementary 端。</p></li><li><a href="#us20250093822a1-fig-2-odd" data-reading-target="us20250093822a1-fig-2-odd">交错的链级增加可采样位置</a><p>原图 2 的 odd/even 设计用一反相器偏移区分可用采样位置。说明书还允许用耦合反相器对抑制失配。</p></li><li><a href="#us20250093822a1-fig-2-buffer" data-reading-target="us20250093822a1-fig-2-buffer">两种拓扑供比较，按其一实现</a><p>图形中的两路采样输出是对两种连接的并列解读。输出时间码来自所部署拓扑。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3、5；说明书归档段 0016、0017、0019、0021、0022、0025、0026、0027、0028、0029、0031、0035、0036、0038、0039、0046、0047、0048；权利要求 1、2、6、7、8、9、10、11、12、15、16</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>输入边沿对齐</dt><dd>原图 2：211；原图 3：311-D</dd></div><div><dt>odd/even 延迟链</dt><dd>原图 2：203-E、203-O、210-D</dd></div><div><dt>同链采样</dt><dd>原图 2：205-A、205-B</dd></div><div><dt>跨链采样</dt><dd>原图 3：303-T、303-C、305</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -174,6 +177,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250093822a1-fig-3-mclk" data-reading-target="us20250093822a1-fig-3-mclk">普通模式各级共享采样沿</a><p>原图 2 的 Clk_M 同时触发各级触发器。图中手动给一个普通时钟沿作为对照。</p></li><li><a href="#us20250093822a1-fig-3-va" data-reading-target="us20250093822a1-fig-3-va">第一、二级数据先到而采样稍后</a><p>较快的 Vernier 时钟链在后续级不断追近 data 传播前沿。</p></li><li><a href="#us20250093822a1-fig-3-vc" data-reading-target="us20250093822a1-fig-3-vc">第三级采样赶在该级 data 之前</a><p>此时触发器保存 data 未到达的逻辑状态。标记差异可反映初始时差可覆盖的级数。</p></li><li><a href="#us20250093822a1-fig-3-vb" data-reading-target="us20250093822a1-fig-3-vb">用二者级延迟差作为理想量化步长</a><p>假设数据级 20 ps、Vernier 级 16 ps，一阶量化步长是 4 ps。实际需要验证偏移、元件匹配和采样抖动。</p></li></ul>
   <p class="figure-evidence">原图 2、3、5；说明书归档段 0017、0025、0029、0030、0031、0032、0033、0034、0036、0037、0049；权利要求 3、4、5、13、14、16、17、18、19、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>普通时钟</dt><dd>原图 2、3：Clk_M</dd></div><div><dt>Vernier 时钟与两个分支</dt><dd>原图 2：215、215-E、215-O；原图 3：315、330、331</dd></div><div><dt>采样器</dt><dd>原图 2、3：205、305</dd></div></dl></details>
 </figure></section><section id="telemetry-action" class="article-section reading-chapter" aria-labelledby="telemetry-action-title"><h2 id="telemetry-action-title">检测、动作生效和电压恢复以不同事件计时</h2><p>图 4 从采样字进入管理硬件开始。电源管理可让负载时钟降频或门控以降低需求，也可以让外部转换器提高供给。独立权项首先限定采样结构或方法，负载与稳压管理来自说明书实施例。</p><p>验证时在同一位置记录真实 VDD 波形、TDC 数据字和两类动作。若最短 droop 小于采样周期，仍有被漏采的风险；较细时间量化本身不会决定整个检测回路时延。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -213,6 +217,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250093822a1-fig-4-decision" data-reading-target="us20250093822a1-fig-4-decision">码字判断与执行器分开</a><p>驱动系统的依据是码字与工作条件。权项讨论测量电路结构与采样，电源恢复策略来自说明书的应用实例。</p></li><li><a href="#us20250093822a1-fig-4-du" data-reading-target="us20250093822a1-fig-4-du">负载端可降频或暂时门控</a><p>测 F_ctrl 到首个受影响的工作时钟沿，以及作用后负载电流的变化。</p></li><li><a href="#us20250093822a1-fig-4-dh" data-reading-target="us20250093822a1-fig-4-dh">供给端可改开关模式参数</a><p>原文例举 PFM 的开关频率或 PWM 的脉宽。效果要在负载端轨压测。</p></li><li><a href="#us20250093822a1-fig-4-m" data-reading-target="us20250093822a1-fig-4-m">恢复之后仍继续监测</a><p>分别记录从 droop 到第一异常码字、从该码字到控制动作，以及整条 PDN 的轨压恢复。</p></li></ul>
   <p class="figure-evidence">原图 4、6；说明书归档段 0023、0040、0041、0042、0043、0044、0051、0052、0053；权利要求 1、9、10、11、16、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>数据字</dt><dd>原图 4：403</dd></div><div><dt>电源管理电路</dt><dd>原图 4：421</dd></div><div><dt>频率与供电控制</dt><dd>原图 4：F_ctrl、V_ctrl</dd></div><div><dt>循环监测</dt><dd>原图 6：605–630</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -270,7 +275,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#ap-monitor">把测量链和 AP 负载接到同一条轨</a></li><li><a href="#delay-lines">并行链的两个采样接法对应不同独立权项</a></li><li><a href="#telemetry-action">检测、动作生效和电压恢复以不同事件计时</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#ap-monitor">把测量链和 AP 负载接到同一条轨</a></li><li><a href="#delay-lines">并行链的两个采样接法对应不同独立权项</a></li><li><a href="#telemetry-action">检测、动作生效和电压恢复以不同事件计时</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

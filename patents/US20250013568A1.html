@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20250013568A1 可重建的模式值跳过数据阵列写入 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#write-data">写数据怎样进入模式比较器</a></li><li><a href="#write-control">两种比较结果对阵列控制信号有什么影响</a></li><li><a href="#read-data">读命中的是模式地址表，数据可在阵列外产生</a></li><li><a href="#overwrite">覆盖模式地址后，后续读要能取到普通新值</a></li><li><a href="#scope">公开权项还覆盖哪种数据通路</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#write-data">写数据怎样进入模式比较器</a></li><li><a href="#write-control">两种比较结果对阵列控制信号有什么影响</a></li><li><a href="#read-data">读命中的是模式地址表，数据可在阵列外产生</a></li><li><a href="#overwrite">覆盖模式地址后，后续读要能取到普通新值</a></li><li><a href="#scope">公开权项还覆盖哪种数据通路</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">控制器比较写数据。若匹配已知模式，记录地址并旁路该次阵列写。读命中这份地址记录时返回对应模式的值。普通数据覆盖时写阵列并移除旧模式记录。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>数据匹配预置模式时，控制电路记录该地址对应的模式，使实际存储阵列保持预充电而跳过写入。<p class="xnu-citation"><a href="#us20250013568a1-fig-1-match">图 1 · 匹配时添加模式记录</a> · <a href="#claim-21">权利要求 21</a> · 说明书归档段 0040</p></dd></div><div><dt>XNU</dt><dd>取时前，XNU 用 DMB SY 和带依赖的指令序列约束前序访存与时间基准的读取。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/machine_routines.c#L2475"><code>__builtin_arm_dmb</code> · L2475</a></p></dd></div><div><dt>关联</dt><dd>可在地址、宽度和发出次数相同的条件下，用这处取时约束对比重复模式和其他数据。应用看到写入完成后仍要有阵列写使能或功率证据，才能确认命中模式且跳过物理写入。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="write-data" class="article-section reading-chapter" aria-labelledby="write-data-title"><h2 id="write-data-title">写数据怎样进入模式比较器</h2><p>图 1 左侧把一次写分为请求地址、数据和操作类型。数据模式查找表对收到的值做比较。控制器用匹配结果决定是否让数据阵列执行写。在原图 2 的实现中，匹配到背景模式时将地址加入模式地址映射表，阵列可留在预充电状态。</p><p>公开第 21、28 项描述的核心动作就是比较后选择写入或旁路。第 22 项另外加入地址表。原文也披露多个模式及可编程模式表。图中的写入值匹配是数据内容条件，地址有没有旧记录要由另一张表判断。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -85,6 +86,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250013568a1-fig-1-payload" data-reading-target="us20250013568a1-fig-1-payload">写入内容</a><p>模式匹配对收到的值做，地址用于元数据记录。</p></li><li><a href="#us20250013568a1-fig-1-lookup" data-reading-target="us20250013568a1-fig-1-lookup">数据模式查找表</a><p>可保存一个或多个已知模式。在部分实现用 CAM 比较。</p></li><li><a href="#us20250013568a1-fig-1-match" data-reading-target="us20250013568a1-fig-1-match">匹配时添加模式记录</a><p>将请求地址及其模式关联信息留给后续读取判断。</p></li><li><a href="#us20250013568a1-fig-1-write" data-reading-target="us20250013568a1-fig-1-write">未匹配时写阵列</a><p>逻辑允许普通写，并按说明书 ¶0039 清除同一地址原有的模式记录。</p></li></ul>
   <p class="figure-evidence">原图 2、5、7；说明书归档段 0036、0037、0038、0039、0040、0056、0057、0058、0071；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00021" aria-label="原文权利要求 21">21</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00022" aria-label="原文权利要求 22">22</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00028" aria-label="原文权利要求 28">28</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00029" aria-label="原文权利要求 29">29</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00035" aria-label="原文权利要求 35">35</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>__builtin_arm_dmb</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">11 项</span></summary><dl><div><dt>缓存控制电路</dt><dd>102</dd></div><div><dt>请求接口</dt><dd>202</dd></div><div><dt>数据模式查找表</dt><dd>204</dd></div><div><dt>存取控制逻辑</dt><dd>201</dd></div><div><dt>模式地址映射表</dt><dd>203</dd></div><div><dt>缓存数据阵列</dt><dd>101</dd></div><div><dt>请求地址</dt><dd>205</dd></div><div><dt>写入数据</dt><dd>206</dd></div><div><dt>读／写模式信号</dt><dd>207</dd></div><div><dt>数据模式匹配信号</dt><dd>211</dd></div><div><dt>数据阵列控制信号</dt><dd>213</dd></div></dl></details>
 </figure></section><section id="write-control" class="article-section reading-chapter" aria-labelledby="write-control-title"><h2 id="write-control-title">两种比较结果对阵列控制信号有什么影响</h2><p>图 2 的两条轨道分别对应同一次逻辑写的两种可能结果。匹配模式时，地址记录更新而数据阵列的写入许可维持关闭。值没有匹配时，控制器允许一次正常阵列写。横轴是因果阶段，图中高低只表示抽象的许可状态。</p><p>原图 7 把这条路径放进非易失存储控制器，以减少实际写入。缓存电路的原图 2 也描述了保持预充电的一例。对能效而言，减掉的是数据阵列的实际访问。比较器、地址表查询和元数据更新仍会消耗能量。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -126,6 +128,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250013568a1-fig-2-hit" data-reading-target="us20250013568a1-fig-2-hit">匹配模式的写</a><p>地址记录生效，阵列没有执行关联写操作。</p></li><li><a href="#us20250013568a1-fig-2-pattern" data-reading-target="us20250013568a1-fig-2-pattern">保持预充电</a><p>图 7 的控制器可让非易失阵列保持预充电。</p></li><li><a href="#us20250013568a1-fig-2-miss" data-reading-target="us20250013568a1-fig-2-miss">非模式值的写</a><p>选择正常流程，允许在阵列中完成关联写操作。</p></li><li><a href="#us20250013568a1-fig-2-normal" data-reading-target="us20250013568a1-fig-2-normal">实际阵列写</a><p>只强调有无写入许可，原文未给出信号电平、周期或延迟。</p></li></ul>
   <p class="figure-evidence">原图 2、7；说明书归档段 0039、0040、0071；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00021" aria-label="原文权利要求 21">21</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00028" aria-label="原文权利要求 28">28</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00035" aria-label="原文权利要求 35">35</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>数据阵列控制信号</dt><dd>213</dd></div><div><dt>非易失阵列控制信号</dt><dd>705</dd></div><div><dt>数据模式匹配信号</dt><dd>211</dd></div><div><dt>模式地址表</dt><dd>703</dd></div><div><dt>非易失存储阵列</dt><dd>701</dd></div></dl></details>
 </figure></section><section id="read-data" class="article-section reading-chapter" aria-labelledby="read-data-title"><h2 id="read-data-title">读命中的是模式地址表，数据可在阵列外产生</h2><p>沿图 3 的上半部，只在地址查表命中时使用对应模式。第 23、30 项写到返回与模式关联的值。第 24、25、31、32 项允许预定值或模式的散列结果。说明书 FIG. 4 对部分实施例描述处理器按约定解释这些替代值，普通透明读时应返回正确的逻辑值。</p><p>下半部是查表未命中。控制逻辑启用数据阵列，读取对应地址并返回阵列值。这里的命中表示模式地址表命中。它与普通缓存 tag 是否命中描述的是不同状态。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -164,6 +167,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250013568a1-fig-3-lookup" data-reading-target="us20250013568a1-fig-3-lookup">查地址表</a><p>查的是地址存在性及其模式关联。</p></li><li><a href="#us20250013568a1-fig-3-hit" data-reading-target="us20250013568a1-fig-3-hit">地址表命中</a><p>控制器返回与模式关联的值，数据阵列保持不读。</p></li><li><a href="#us20250013568a1-fig-3-activate" data-reading-target="us20250013568a1-fig-3-activate">地址表未命中</a><p>控制器启用存储阵列，按正常地址读。</p></li><li><a href="#us20250013568a1-fig-3-ret" data-reading-target="us20250013568a1-fig-3-ret">返回阵列数据</a><p>这条路径的逻辑读值由实际存储位置提供。</p></li></ul>
   <p class="figure-evidence">原图 4、7、10、12；说明书归档段 0052、0053、0072、0082、0083、0084、0085、0094；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00022" aria-label="原文权利要求 22">22</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00023" aria-label="原文权利要求 23">23</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00024" aria-label="原文权利要求 24">24</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00025" aria-label="原文权利要求 25">25</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00026" aria-label="原文权利要求 26">26</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00030" aria-label="原文权利要求 30">30</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00031" aria-label="原文权利要求 31">31</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00032" aria-label="原文权利要求 32">32</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00033" aria-label="原文权利要求 33">33</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>模式地址映射表</dt><dd>203</dd></div><div><dt>模式地址表</dt><dd>703</dd></div><div><dt>非易失存储控制器</dt><dd>702</dd></div><div><dt>非易失存储阵列</dt><dd>701</dd></div><div><dt>读请求</dt><dd>707</dd></div><div><dt>读取返回数据</dt><dd>711</dd></div><div><dt>数据阵列不读并返回背景信息</dt><dd>1004</dd></div></dl></details>
 </figure></section><section id="overwrite" class="article-section reading-chapter" aria-labelledby="overwrite-title"><h2 id="overwrite-title">覆盖模式地址后，后续读要能取到普通新值</h2><p>图 4 先把地址 X 写成已知模式。地址表持有模式语义，阵列旧值可以暂留。下一次向 X 写入普通值时，控制器在数据阵列存入普通值并移除 X 的模式项。随后读 X 才能通过普通路径看到新值。</p><p>用一个地址、模式值 0、阵列原值 42 和后续覆盖值 13 对事件模型做验证。第一次写后阵列仍是 42，逻辑读返回 0。覆盖完成后地址表查不到 X，读返回 13。这个模型核对读观察结果，实际电路须规定并发读写何时看见新表项和新数据。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -204,6 +208,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250013568a1-fig-4-set" data-reading-target="us20250013568a1-fig-4-set">记录模式地址</a><p>第一次写只设置地址表，数据阵列的原值可以暂存。</p></li><li><a href="#us20250013568a1-fig-4-data" data-reading-target="us20250013568a1-fig-4-data">写普通数据</a><p>第二次写在模式比较后走常规写阵列。</p></li><li><a href="#us20250013568a1-fig-4-remove" data-reading-target="us20250013568a1-fig-4-remove">移除模式记录</a><p>说明书 ¶0039 明示地址被非模式值覆盖时退出地址表。</p></li><li><a href="#us20250013568a1-fig-4-later" data-reading-target="us20250013568a1-fig-4-later">读返回普通新值</a><p>后续读查表不命中，从写好的阵列位置取得新数据。</p></li></ul>
   <p class="figure-evidence">原图 2、7；说明书归档段 0039、0040、0071、0072；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00022" aria-label="原文权利要求 22">22</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00023" aria-label="原文权利要求 23">23</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00026" aria-label="原文权利要求 26">26</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00029" aria-label="原文权利要求 29">29</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00030" aria-label="原文权利要求 30">30</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250013568A1/en#CLM-00033" aria-label="原文权利要求 33">33</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>模式地址映射表</dt><dd>203</dd></div><div><dt>模式地址表</dt><dd>703</dd></div><div><dt>地址命中信号</dt><dd>210</dd></div><div><dt>数据模式匹配信号</dt><dd>211</dd></div><div><dt>数据阵列控制信号</dt><dd>213</dd></div><div><dt>非易失阵列控制信号</dt><dd>705</dd></div></dl></details>
 </figure></section><section id="scope" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">公开权项还覆盖哪种数据通路</h2><p>第 35 项写到图形数据像素的模式比较，第 36 项限定与图形背景模式关联，第 37–39 项覆盖像素位置跟踪和读取返回默认值。原图 5 的地址空间扩展示例进一步复用未写模式值的物理位置，原图 6 另把模式状态与 TLB 翻译结果关联。这些属于相邻实施方式。</p><p>衡量收益时分别比较实际省去的阵列读写次数、模式表总访问次数和每单位工作量的能耗。模式命中率低或地址记录频繁失效时，比较与元数据开销会占更大比例。公开稿未给特定量产缓存的实测数据。</p></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -270,7 +275,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#write-data">写数据怎样进入模式比较器</a></li><li><a href="#write-control">两种比较结果对阵列控制信号有什么影响</a></li><li><a href="#read-data">读命中的是模式地址表，数据可在阵列外产生</a></li><li><a href="#overwrite">覆盖模式地址后，后续读要能取到普通新值</a></li><li><a href="#scope">公开权项还覆盖哪种数据通路</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#write-data">写数据怎样进入模式比较器</a></li><li><a href="#write-control">两种比较结果对阵列控制信号有什么影响</a></li><li><a href="#read-data">读命中的是模式地址表，数据可在阵列外产生</a></li><li><a href="#overwrite">覆盖模式地址后，后续读要能取到普通新值</a></li><li><a href="#scope">公开权项还覆盖哪种数据通路</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

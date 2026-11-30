@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12229557B2 预测原子操作是否写入，减少错误转发与流水线回滚 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#source">同址命中之后还需知道条件 store 是否会提交</a></li><li><a href="#predict">按实际完成和是否发生转发调整预测</a></li><li><a href="#pressure">权限申请、数据转发和上游节流应分别计量</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#source">同址命中之后还需知道条件 store 是否会提交</a></li><li><a href="#predict">按实际完成和是否发生转发调整预测</a></li><li><a href="#pressure">权限申请、数据转发和上游节流应分别计量</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">原子预测器提前判断条件写是否会执行。预测写入时可投机转发或争取 exclusive。预测不写时可延迟 load、取缓存旧值、请求 shared 或让上游节流。实际提交仍由原子操作规定。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>存储队列依据条件写的成功预测判定能否把写入数据提前转发给同址的年轻 load。<p class="xnu-citation"><a href="#us12229557b2-fig-1-sq">图 1 · 年轻 load 同地址命中时，预测与可用性共同决定数据来源</a> · <a href="#claim-2">权利要求 2</a> · 说明书归档段 0048</p></dd></div><div><dt>XNU</dt><dd>os_atomic_cmpxchg 调用强比较交换，返回实际交换成功或失败。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/libkern/os/atomic_private.h#L637"><code>atomic_compare_exchange_strong_explicit</code> · L637</a></p></dd></div><div><dt>关联</dt><dd>可以按 CAS 真实结果分组并固定争用与访问顺序。验证某次预测错误后的流水线恢复，需要同时记录预测结果、转发时点和年轻 load 的回放，CAS 返回没有这些信息。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="source" class="article-section reading-chapter" aria-labelledby="source-title"><h2 id="source-title">同址命中之后还需知道条件 store 是否会提交</h2><p>0022–0024 将预测器放在 CPU LSU，0091 明确手机 SoC 可实现该 CPU，0092–0093 给出手机及低功耗 DDR 实施例。独立权项覆盖 CPU 流水线电路的预测及功耗控制。</p><p>CAS 读取旧值并比较，只有比较满足条件才写回。若年轻 load 与条件 store 同址，store queue 即使有新数据也未必可安全交付。图 1 连接预测与状态发送点。store queue 可把预测和待写数据一起存放。</p><p>图 2 表示错误转发的代价。预测会写且转发新值后，真实比较失败，使用了错误数据的 load 及后续执行需要恢复。预测失败时可等相应 store 离队，然后重放 load 并从 data cache 读。说明书还允许部分设计更早投机读 data cache。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -86,6 +87,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12229557b2-fig-1-exe" data-reading-target="us12229557b2-fig-1-exe">执行部件依据实际 load 数据判定是否执行条件 store</a><p>原子操作的失败在这里定义为不执行 store。比较、测试或算术条件决定架构结果。</p></li><li><a href="#us12229557b2-fig-1-predict" data-reading-target="us12229557b2-fig-1-predict">预测电路提前产生 pass／fail 信息</a><p>它可依据此前运行结果，并把本次预测写入 store queue 的相应表项。</p></li><li><a href="#us12229557b2-fig-1-sq" data-reading-target="us12229557b2-fig-1-sq">年轻 load 同地址命中时，预测与可用性共同决定数据来源</a><p>预测成功使待写数据可投机转发。失败分支可以等待，稍后从 data cache 取得已验证的数据。</p></li></ul>
   <p class="figure-evidence">原图 1、2、9；说明书归档段 0002、0003、0004、0005、0006、0007、0022、0023、0024、0033、0034、0038、0040、0041、0044、0047、0048、0049、0052、0099、0100；权利要求 1、2、3、4、8、9、17</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>atomic_compare_exchange_strong_explicit</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>预测器与执行电路</dt><dd>原图 1 · 36、34</dd></div><div><dt>load queue 和 store queue</dt><dd>原图 1 · 30、32</dd></div><div><dt>data cache</dt><dd>原图 1 · 16</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -122,6 +124,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12229557b2-fig-2-data" data-reading-target="us12229557b2-fig-2-data">投机转发早于条件 store 的真实结果</a><p>对年轻 load，store queue 命中且数据可用时，成功预测允许把新值交给消费者。</p></li><li><a href="#us12229557b2-fig-2-match" data-reading-target="us12229557b2-fig-2-match">比较仍按实际内存值执行</a><p>CAS 比较失败意味着此原子操作不更新目标。先前投机使用新值的路径必须撤销。</p></li><li><a href="#us12229557b2-fig-2-replay" data-reading-target="us12229557b2-fig-2-replay">若预测失败，可等待有关 store 离队再由缓存返回正确值</a><p>说明书还允许在某些实现中预测失败时先让 load 读 DCache。恢复粒度取决于实现。</p></li></ul>
   <p class="figure-evidence">原图 1、2；说明书归档段 0004、0005、0006、0024、0038、0039、0048、0049、0060、0061、0062、0063、0066、0067、0068、0069；权利要求 2、3、4、6、7、12、13</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>转发与重放分支</dt><dd>原图 2 · 50–60</dd></div><div><dt>实际结果与转发记录</dt><dd>原图 2 · 62–68</dd></div><div><dt>前端恢复</dt><dd>原图 1 · LSU Flush</dd></div></dl></details>
 </figure></section><section id="predict" class="article-section reading-chapter" aria-labelledby="predict-title"><h2 id="predict-title">按实际完成和是否发生转发调整预测</h2><p>图 3 比较全局计数与索引表。全局历史会把不同原子操作合并。按 PC 等信息索引可分开不同调用点的偏向。碰撞、初始化和执行阶段切换都可能降低精度。</p><p>实施例着重惩罚导致错误转发的失败，未转发的数据可按同权重、较低权重或不更新处理。权利要求 6、10、19 用 written 描述附加条件，说明书的更新图用 forwarded。对照原文保留两种表述，区分条件写提交与投机转发。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -156,6 +159,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12229557b2-fig-3-key" data-reading-target="us12229557b2-fig-3-key">选择按全局状态或按索引读取预测</a><p>后者可从 PC、操作数、操作类型等建立索引。允许直接别名，也可用 tag 区分。</p></li><li><a href="#us12229557b2-fig-3-counts" data-reading-target="us12229557b2-fig-3-counts">用旧状态给 AFwdCtl，真实完成再更新</a><p>成功可提高计数；一些实现只在失败且曾转发新值时降低计数，以优先识别会造成实际恢复的失败。</p></li><li><a href="#us12229557b2-fig-3-complete" data-reading-target="us12229557b2-fig-3-complete">把完成信息关联到当初选用的表项</a><p>store queue 可保存预测及相应索引。表项计数饱和、阈值和初始值均属设计参数。</p></li></ul>
   <p class="figure-evidence">原图 3、4、5、6；说明书归档段 0044、0045、0046、0067、0068、0069、0070、0071、0072、0073、0074、0075、0076、0077、0078、0079、0080、0081、0082、0083、0084、0085、0086、0088、0089、0090；权利要求 5、6、7、10、14、15、19、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>全局计数器</dt><dd>原图 3 · 70、72</dd></div><div><dt>计数器更新</dt><dd>原图 4 · 90–96</dd></div><div><dt>按索引的预测表</dt><dd>原图 5 · 100、102</dd></div><div><dt>查表与更新</dt><dd>原图 6 · 110–122</dd></div></dl></details>
 </figure></section><section id="pressure" class="article-section reading-chapter" aria-labelledby="pressure-title"><h2 id="pressure-title">权限申请、数据转发和上游节流应分别计量</h2><p>图 4 从 CPU 内部预测接到一致性。提前取得 exclusive 可减少实际写入的升级等待；正确预测失败时保留 shared，可以少发一次不必要的升级。独权 1、9、17 的共同限制是用失败预测降低流水线功耗，两个缓存状态及数据转发是在部分从权中加入的。</p><p>在 OS 同步原语和用户态运行库中，可用相同地址的负载构造成功或失败偏向阶段，量出流水线恢复、已取消的转发、年轻 load 重放，以及一致性权限请求。控制变量应包含竞争核心数及队列深度。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -196,6 +200,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12229557b2-fig-4-upgrade" data-reading-target="us12229557b2-fig-4-upgrade">预测有 store 时提前申请 exclusive</a><p>可从缺失请求 exclusive，或将当前 shared 升级。若真的要写，届时往往无需再发权限升级。</p></li><li><a href="#us12229557b2-fig-4-shared" data-reading-target="us12229557b2-fig-4-shared">预测不写时，缺失可取 shared、命中可保留 shared</a><p>减少不必要的独占请求，有潜力减轻其他核心争用。若后来需要写，仍须得到写入所需权限。</p></li><li><a href="#us12229557b2-fig-4-throttle" data-reading-target="us12229557b2-fig-4-throttle">独权关心预测失败时减少流水线功耗</a><p>说明书举上游节流，并允许把同一预测给下游分支预测。原子语义仍依据执行与一致性保证。</p></li></ul>
   <p class="figure-evidence">原图 1、9；说明书归档段 0004、0006、0050、0051、0052、0099、0100；权利要求 1、8、9、11、17、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>共享／独占权限选择</dt><dd>原图 9 · 134、138</dd></div><div><dt>上游流水线节流</dt><dd>原图 9 · 136</dd></div><div><dt>LSU 及 DCache</dt><dd>原图 1 · 42、16</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -253,7 +258,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#source">同址命中之后还需知道条件 store 是否会提交</a></li><li><a href="#predict">按实际完成和是否发生转发调整预测</a></li><li><a href="#pressure">权限申请、数据转发和上游节流应分别计量</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#source">同址命中之后还需知道条件 store 是否会提交</a></li><li><a href="#predict">按实际完成和是否发生转发调整预测</a></li><li><a href="#pressure">权限申请、数据转发和上游节流应分别计量</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

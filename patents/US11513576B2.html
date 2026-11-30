@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11513576B2 共用短时间窗功率误差 ΔP_spike，快慢客户端为何要走两套闭环 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#loops">同一个尖峰误差，可以进入两套控制器</a></li><li><a href="#allocation">从反馈输出到真正的功率限制</a></li><li><a href="#capability">同样减 2 W，什么时点才算生效</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#loops">同一个尖峰误差，可以进入两套控制器</a></li><li><a href="#allocation">从反馈输出到真正的功率限制</a></li><li><a href="#capability">同样减 2 W，什么时点才算生效</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">系统按客户端执行速度分两类，把同一尖峰误差送进不同增益和时间常数的反馈通路。快组优先抑制尖峰，慢组处理较缓的变化，然后各自收到可执行的预算。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>快速反馈环先收紧能及时改变功率的客户端预算。<p class="xnu-citation"><a href="#us11513576b2-fig-1-fast">图 1 · 快环 → 快客户端</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0055</p></dd></div><div><dt>XNU</dt><dd>IOPerfControlClient::workBegin 按 token 把设备、工作状态和开始参数交给控制端。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L504"><code>workBegin</code> · L504</a></p></dd></div><div><dt>关联</dt><dd>用开始事件对齐实际功率阶跃，再比较发出预算到电气负载开始下降的时间。设备工作时间可以解释功耗变化的来源，无法给出预算通知或实际响应时长。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="loops" class="article-section reading-chapter" aria-labelledby="loops-title"><h2 id="loops-title">同一个尖峰误差，可以进入两套控制器</h2><p>硬件管理模块周期测量电压和电流，并在不同窗口上估计基线、脉冲和尖峰功率。说明书举例用 10 s、1 s 和 100 ms。电池电源区将观测值与目标上限估算器给出的功率上限比较，形成 ΔPpulse 和 ΔPspike。</p><p>图 1 从比较结果出发。ΔPspike 分给 SlowPspike 与 FastPspike 控制器。慢路还接收 ΔPpulse 对应的控制结果，两个尖峰控制器可以独立整定。第一组较快的客户端有较快的功率响应，第二组较慢。并行处理和按客户端响应速度匹配反馈回路是第 1、12、16 项的共有结构。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -85,6 +86,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11513576b2-fig-1-filters" data-reading-target="us11513576b2-fig-1-filters">多时间尺度滤波</a><p>低通滤波分别观察基线、脉冲和尖峰。这三个时间尺度的测量是输入信号，不是三套固定客户预算。</p></li><li><a href="#us11513576b2-fig-1-limits" data-reading-target="us11513576b2-fig-1-limits">目标上限估算器</a><p>目标上限估算器使用电池状态及不同时间尺度功率测量，给出脉冲、尖峰的目标上限。</p></li><li><a href="#us11513576b2-fig-1-errors" data-reading-target="us11513576b2-fig-1-errors">实测与限制比较</a><p>相同的 ΔPspike 同时送 SlowPspike 与 FastPspike，不必给两套控制器设置相同增益。</p></li><li><a href="#us11513576b2-fig-1-slow" data-reading-target="us11513576b2-fig-1-slow">慢环 → 慢客户端</a><p>慢路还可处理脉冲误差。经决策表和更新接口，给较慢客户端发送各自预算。</p></li><li><a href="#us11513576b2-fig-1-fast" data-reading-target="us11513576b2-fig-1-fast">快环 → 快客户端</a><p>快路使较快客户端响应短时尖峰。实施例的设置可同时受普通 Spike Targets 限制。</p></li></ul>
   <p class="figure-evidence">原图 1、2A、2B；说明书归档段 0045、0046、0047、0048、0050、0051、0052、0053、0054、0055、0056、0061、0062、0063；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>workBegin</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>硬件管理模块</dt><dd>120</dd></div><div><dt>电池电源区</dt><dd>130</dd></div><div><dt>目标上限估算器</dt><dd>getPmax</dd></div></dl></details>
 </figure></section><section id="allocation" class="article-section reading-chapter" aria-labelledby="allocation-title"><h2 id="allocation-title">从反馈输出到真正的功率限制</h2><p>控制器给出系统减载等级后，策略表再查出各客户端的相对功率预算。原图 3 的等级 0.3 对应客户端 1 约为最大预算的 95%，客户端 6 约为 50%。表 3 同时列出按阈值跨档的客户端。客户端预算更新模块可以把相对比例换成以 W 表示的绝对上限。</p><p>图 5 展开图 2 略过的分发连接。对每个客户端，脉冲预算取电池侧策略和热策略的较小值，快慢组都接收。尖峰预算在慢组直接走慢路，快组则比较快慢两路策略。两个取小位置都在量化和迟滞之前。客户端可能同时收到瞬时、尖峰窗口和脉冲窗口三个上限。第 10、19 项的发送门槛在预算更新前判断，实际功率响应发生在客户端收到更新之后。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -120,6 +122,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11513576b2-fig-2-sample" data-reading-target="us11513576b2-fig-2-sample">交付滤波功率</a><p>测量并滤波是观察端。滤波信号保留各自时间尺度。</p></li><li><a href="#us11513576b2-fig-2-fast" data-reading-target="us11513576b2-fig-2-fast">两环分别计算</a><p>快慢环可用相同尖峰误差，但控制器参数和循环周期可不同。</p></li><li><a href="#us11513576b2-fig-2-map" data-reading-target="us11513576b2-fig-2-map">分配各客户端限制</a><p>决策表根据客户端特征把系统级减载目标换成每个客户端的功率上限。</p></li><li><a href="#us11513576b2-fig-2-send" data-reading-target="us11513576b2-fig-2-send">送出对应时间窗预算</a><p>发出的预算与最终减载之间仍有客户端侧执行时间。可选变化阈值作用在发送前。</p></li></ul>
   <p class="figure-evidence">原图 2A、2B、4；说明书归档段 0047、0048、0052、0053、0055、0056、0061、0062、0067、0068、0069、0072、0076、0077、0078；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
+  
 
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -136,6 +139,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="相同系统减载等级下，不同客户端获得不同上限"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">客户端策略</th><th scope="col">映射例子</th><th scope="col">约束理由</th></tr></thead><tbody><tr id="fig-3-visible"><th scope="row">连续调节</th><td>等级 0.3 → 约 95% 或 50%</td><td>保留可见业务体验，按策略曲线分担</td></tr><tr id="fig-3-modes"><th scope="row">离散功耗状态</th><td>100%／60%／0%</td><td>额度跨阈值切换离散档</td></tr><tr id="fig-3-critical"><th scope="row">关键客户端</th><td>保持 100%</td><td>在示例的减载等级内保留功能</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-visible" data-reading-target="fig-3-visible">连续调节</a><p>系统减载等级 0.3 时，示例的客户端 1 约 95%，客户端 6 约 50%。两者以各自满功率为分母。</p></li><li><a href="#fig-3-modes" data-reading-target="fig-3-modes">离散功耗状态</a><p>离散档位可按阈值切为 on、reduced、off。量化和迟滞属于更新处理。</p></li><li><a href="#fig-3-critical" data-reading-target="fig-3-critical">关键客户端</a><p>关键客户端可在图示策略里维持满额，系统的减载要求仍需由其他客户端消化。</p></li></ul>
   <p class="figure-evidence">原图 3；说明书归档段 0056、0057、0058、0059、0060、0061、0062、0070；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00007" aria-label="原文权利要求 7">7</a></p>
+  
 
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -192,6 +196,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-5-pulse-min" data-reading-target="fig-5-pulse-min">合并脉冲窗口预算</a><p>对同一客户端取 Pulse Targets 和热策略给出的较小预算。快、慢组都接收这一路约束。</p></li><li><a href="#fig-5-slow-map" data-reading-target="fig-5-slow-map">慢路尖峰策略同时供给两组</a><p>慢路尖峰预算先分流。慢组使用该路，经自己的量化和迟滞分发。另一支在量化和迟滞前进入快组的取小逻辑。</p></li><li><a href="#fig-5-spike-min" data-reading-target="fig-5-spike-min">合并快组尖峰预算</a><p>快组在自己的快速尖峰预算和慢路尖峰预算之间逐客户端取小。因此快速反应仍能受慢路较严的约束。</p></li><li><a href="#fig-5-fast-gate" data-reading-target="fig-5-fast-gate">量化和迟滞</a><p>说明书允许变化跨过幅度或档位阈值才通知客户端。这一步发生在策略取小之后，客户端执行还需要额外时间。</p></li></ul>
   <p class="figure-evidence">原图 2B；说明书归档段 0056、0061、0062、0063；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>电池与温度状态</dt><dd>110</dd></div><div><dt>电池电源区</dt><dd>130</dd></div><div><dt>CPMS 客户端</dt><dd>140</dd></div><div><dt>脉冲窗口功率预算策略</dt><dd>Pulse Targets</dd></div><div><dt>慢路尖峰窗口功率预算策略</dt><dd>Spike Targets</dd></div><div><dt>快路尖峰窗口功率预算策略</dt><dd>Fast Spike Targets</dd></div></dl></details>
 </figure></section><section id="capability" class="article-section reading-chapter" aria-labelledby="capability-title"><h2 id="capability-title">同样减 2 W，什么时点才算生效</h2><p>模型把两类客户端的预算发出都放在第 0 拍。快组第 1 拍实际减少 2 W，慢组第 4 拍减少 2 W。这两个终点表示相同幅度的实际减载，示例排除了采样和排队时间。因此，第 0 拍接收一项相同幅度的预算，并不意味着此后每拍都有相同电流。</p><p>在工程验证中，至少记录原始功率尖峰、滤波输出、各组预算更新时间和实际耗电变化。若尖峰落在慢组执行前，慢路调整幅度再大也赶不上该次短暂事件。周期、窗口和响应拍数在这里都是示意，实物配置必须测量。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -237,6 +242,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11513576b2-fig-4-fast" data-reading-target="us11513576b2-fig-4-fast">快客户端</a><p>第 1 拍实际减载，发出到生效只有 1 个模型拍。</p></li><li><a href="#us11513576b2-fig-4-slow" data-reading-target="us11513576b2-fig-4-slow">慢客户端</a><p>第 4 拍实际减载。前 4 个模型拍内不能把这 2 W 当成已退回的余量。</p></li></ul>
   <p class="figure-evidence">原图 2B、4；说明书归档段 0043、0050、0054、0055、0069、0071、0072、0074、0076、0077、0078；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11513576B2/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
+  
 
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -321,7 +327,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#loops">同一个尖峰误差，可以进入两套控制器</a></li><li><a href="#allocation">从反馈输出到真正的功率限制</a></li><li><a href="#capability">同样减 2 W，什么时点才算生效</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#loops">同一个尖峰误差，可以进入两套控制器</a></li><li><a href="#allocation">从反馈输出到真正的功率限制</a></li><li><a href="#capability">同样减 2 W，什么时点才算生效</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

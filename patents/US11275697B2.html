@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11275697B2 TLB 已在电源状态转换中清除时，去掉被覆盖的失效请求 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#target">合并端持有请求，目标 MMU 持有翻译</a></li><li><a href="#boundary">同一批四条请求跨过恢复活动边界</a></li><li><a href="#filter">先确认清除，再比较请求接收与恢复时间</a></li><li><a href="#observable">保留的 TLBI 怎样影响下一次地址翻译</a></li><li><a href="#scope">独立权项限定合并和按非活动转换去掉请求</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#target">合并端持有请求，目标 MMU 持有翻译</a></li><li><a href="#boundary">同一批四条请求跨过恢复活动边界</a></li><li><a href="#filter">先确认清除，再比较请求接收与恢复时间</a></li><li><a href="#observable">保留的 TLBI 怎样影响下一次地址翻译</a></li><li><a href="#scope">独立权项限定合并和按非活动转换去掉请求</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">说明书用目标 TLB 的清除事件和各请求的接收时间标记来判断。已由清除覆盖的请求可去掉。与恢复活动边界同时或其后收到的请求保留；新活动期已经能够安装新的翻译。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>TLBI 合并逻辑保留在目标处理器恢复活动时或之后到达的请求，按恢复边界筛掉旧请求。<p class="xnu-citation"><a href="#us11275697b2-fig-2-edge">图 2 · 恢复边界上的请求</a> · <a href="#claim-4">权利要求 4</a> · 说明书归档段 0032</p></dd></div><div><dt>XNU</dt><dd>已有平台回调且启用 WFI 时，XNU 以当前 CPU 编号通知该核准备进入 idle。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/cpu.c#L554"><code>cpu_idle_notify</code> · L554</a></p></dd></div><div><dt>关联</dt><dd>内核侧 idle 通知可以说明为何测量时要划分电源状态，但它对应 CPU。图中 GPU 的恢复活动时刻和合并批次保留的请求，须从 GPU 电源与 TLBI 路径确认。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="target" class="article-section reading-chapter" aria-labelledby="target-title"><h2 id="target-title">合并端持有请求，目标 MMU 持有翻译</h2><p>图 1 从 CPU 侧的一次页表维护读起。应用、操作系统或驱动触发维护，合并端收集到达同一个目标 TLB 的请求，记录地址范围和接收标记。说明书 ¶0028 也允许 MMU 自身合并。若继续执行失效，合并端会把 TLBI 送到 GPU TLBI 控制器。</p><p>GPU MMU 从 TLB 缓存的翻译或 GPU 页表取得映射。CPU 与 GPU 在原图 1 的实施例可属于独立电源域，GPU 进入非活动时 CPU 侧仍可能接收并整理维护请求。这里判断的是同一目标 TLB 的失效义务，分组须保留目标身份。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -85,6 +86,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11275697b2-fig-1-merge" data-reading-target="us11275697b2-fig-1-merge">TLBI 合并端</a><p>保留目标、范围和接收标记。可以由驱动、操作系统或 MMU 承担。</p></li><li><a href="#us11275697b2-fig-1-states" data-reading-target="us11275697b2-fig-1-states">目标状态记录</a><p>比较的是这个目标 TLB 所关联处理器的状态和转换。</p></li><li><a href="#us11275697b2-fig-1-send" data-reading-target="us11275697b2-fig-1-send">送出筛选后保留的请求</a><p>收到请求与发出 TLBI 分属两个时点。</p></li><li><a href="#us11275697b2-fig-1-table" data-reading-target="us11275697b2-fig-1-table">GPU 页表访问</a><p>MMU 在 TLB 中找不到翻译时访问页表。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3；说明书归档段 0016、0020、0021、0022、0025、0026、0028、0033；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00006" aria-label="原文权利要求 6">6</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">10 项</span></summary><dl><div><dt>CPU</dt><dd>102</dd></div><div><dt>GPU complex</dt><dd>136</dd></div><div><dt>GPU 总线</dt><dd>140</dd></div><div><dt>GPU MMU</dt><dd>142</dd></div><div><dt>GPU TLB</dt><dd>144</dd></div><div><dt>GPU TLBI 控制器</dt><dd>148</dd></div><div><dt>GPU 页表</dt><dd>146</dd></div><div><dt>GPU 内存</dt><dd>138</dd></div><div><dt>目标处理器</dt><dd>202</dd></div><div><dt>电源状态转换记录</dt><dd>224</dd></div></dl></details>
 </figure></section><section id="boundary" class="article-section reading-chapter" aria-labelledby="boundary-title"><h2 id="boundary-title">同一批四条请求跨过恢复活动边界</h2><p>图 2 还原原图 2 在恢复活动后筛选的第二个批次。旧活动期收到一条，在非活动期收到两条，恢复活动当时收到一条。目标在进入非活动时已清除 TLB。合并端直到恢复活动后才扫描该批次，此时仅查看目标现在是否活动会丢失前面清除事件的信息。</p><p>沿恢复活动的竖线向下读，边界请求落在新活动期。从旧活动期到恢复前的三条请求已被清除覆盖，可从批次中移除。边界请求仍可立即发送或留待与晚到请求合并。接收标记可以是真实时间戳，也可以是在状态转换时更新的活动期代号，比较关系须保留。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -130,6 +132,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11275697b2-fig-2-clear" data-reading-target="us11275697b2-fig-2-clear">进入非活动并清除</a><p>本实施例中，在进入非活动时清除目标 TLB。</p></li><li><a href="#us11275697b2-fig-2-old" data-reading-target="us11275697b2-fig-2-old">旧活动期收到的请求</a><p>在后续清除覆盖的范围内。</p></li><li><a href="#us11275697b2-fig-2-sleep-a" data-reading-target="us11275697b2-fig-2-sleep-a">非活动期收到的请求</a><p>旧翻译不再保留；该批还有下一条非活动期请求。</p></li><li><a href="#us11275697b2-fig-2-edge" data-reading-target="us11275697b2-fig-2-edge">恢复边界上的请求</a><p>等于恢复点，按新活动期处理。</p></li><li><a href="#us11275697b2-fig-2-sift" data-reading-target="us11275697b2-fig-2-sift">筛选同一批次</a><p>三条早于恢复点的由清除覆盖，保留边界上收到的请求。</p></li></ul>
   <p class="figure-evidence">原图 2；说明书归档段 0027、0030、0031、0032；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00007" aria-label="原文权利要求 7">7</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>cpu_idle_notify</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">12 项</span></summary><dl><div><dt>目标处理器</dt><dd>202</dd></div><div><dt>活动期</dt><dd>204</dd></div><div><dt>非活动期</dt><dd>206</dd></div><div><dt>TLBI 请求接收轨道</dt><dd>208</dd></div><div><dt>本批旧活动期请求</dt><dd>212</dd></div><div><dt>非活动期前一条请求</dt><dd>214</dd></div><div><dt>非活动期后一条请求</dt><dd>216</dd></div><div><dt>恢复边界上的请求</dt><dd>218</dd></div><div><dt>进入非活动的状态转换</dt><dd>226</dd></div><div><dt>恢复活动的状态转换</dt><dd>228</dd></div><div><dt>恢复活动后筛选本批的时点</dt><dd>232</dd></div><div><dt>再次进入非活动的状态转换</dt><dd>230</dd></div></dl></details>
 </figure></section><section id="filter" class="article-section reading-chapter" aria-labelledby="filter-title"><h2 id="filter-title">先确认清除，再比较请求接收与恢复时间</h2><p>图 3 第一处判断是工程实现须确认目标 TLB 的清除状态。对可能保留 TLB 的低功耗状态，保持失效义务。对同一目标确认曾清除后，下一处比较使用严格早于恢复点。这个条件让在恢复当时收到的请求继续执行。</p><p>用四条带有接收标记的请求验证判定。按时间标记 0、2、3、4 到达，恢复点设为 4。在确认清除的图 2 示例中，仅保留标记 4 对应请求。若状态报告未确认清除，四条请求均保留。这些是事件标记，未计入周期或运行时间。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -175,6 +178,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11275697b2-fig-3-check" data-reading-target="us11275697b2-fig-3-check">核对清除状态</a><p>未确认清除时保留失效义务。</p></li><li><a href="#us11275697b2-fig-3-compare" data-reading-target="us11275697b2-fig-3-compare">比较接收及恢复标记</a><p>请求严格早于恢复点时，才走清除覆盖支路。</p></li><li><a href="#us11275697b2-fig-3-after" data-reading-target="us11275697b2-fig-3-after">边界及新活动期</a><p>等于恢复点的请求继续保留。</p></li><li><a href="#us11275697b2-fig-3-drop" data-reading-target="us11275697b2-fig-3-drop">从批次去掉旧请求</a><p>还能继续判断同一批中其他范围的请求。</p></li></ul>
   <p class="figure-evidence">原图 2、3；说明书归档段 0027、0029、0030、0031、0032、0033；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00007" aria-label="原文权利要求 7">7</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>进入非活动的状态转换</dt><dd>226</dd></div><div><dt>恢复活动的状态转换</dt><dd>228</dd></div><div><dt>将多条请求并入一个批次</dt><dd>306</dd></div><div><dt>去掉由电源状态转换覆盖的请求</dt><dd>310</dd></div></dl></details>
 </figure></section><section id="observable" class="article-section reading-chapter" aria-labelledby="observable-title"><h2 id="observable-title">保留的 TLBI 怎样影响下一次地址翻译</h2><p>图 4 把常规维护路径拆成可分别观测的事件。CPU 更新目标页表后提交失效请求，合并端把保留的请求送给 GPU MMU。接下来核对 GPU TLB 中的相关旧映射已失效，以及目标在重新查页表时使用已经可见的新映射。</p><p>说明书的直接收益是减少发送到目标的 TLBI，尤其是跨 CPU/GPU 总线串行传输时。需要分别计数进入合并端的请求、真正发出的 TLBI、目标处理开销。清除事件和页表更新必须按实现的可见性规则核实，图 4 的完成观察点也不指定总线应答消息。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -212,6 +216,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11275697b2-fig-4-change" data-reading-target="us11275697b2-fig-4-change">更新目标页表</a><p>相应映射需要对目标 MMU 可见。</p></li><li><a href="#us11275697b2-fig-4-retain" data-reading-target="us11275697b2-fig-4-retain">发送保留的 TLBI</a><p>如本批落在恢复活动边界上的失效请求。</p></li><li><a href="#us11275697b2-fig-4-invalidate" data-reading-target="us11275697b2-fig-4-invalidate">目标失效观察点</a><p>用于验证旧翻译已经不能命中。实现自行规定确认方式。</p></li><li><a href="#us11275697b2-fig-4-newmap" data-reading-target="us11275697b2-fig-4-newmap">随后翻译使用新映射</a><p>比较目标重新查页表后得到的条目。</p></li></ul>
   <p class="figure-evidence">原图 1、2；说明书归档段 0017、0018、0019、0025、0026、0032；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11275697B2/en#CLM-00007" aria-label="原文权利要求 7">7</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>GPU TLB</dt><dd>144</dd></div><div><dt>GPU TLBI 控制器</dt><dd>148</dd></div><div><dt>GPU 页表</dt><dd>146</dd></div><div><dt>恢复边界上的请求</dt><dd>218</dd></div></dl></details>
 </figure></section><section id="scope" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">独立权项限定合并和按非活动转换去掉请求</h2><p>授权第 1、8、15 项分别涵盖方法、程序存储装置和电子设备。第 2、3 项引入时间戳及状态转换时间线，第 4 项增加判定第三条请求在活动期到达后发出 TLBI。第 7 项才明确把进入非活动和清除 TLB 绑定，另外第 14 项对程序存储装置给出对应限制。</p><p>原图 2 展示的保留条件依赖目标的清除记录和具体恢复边界。活动标记应按目标 TLB 保存。并发或跨多个电源转换时，必须能确认所用状态记录对应这次待筛选的请求。</p></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -278,7 +283,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#target">合并端持有请求，目标 MMU 持有翻译</a></li><li><a href="#boundary">同一批四条请求跨过恢复活动边界</a></li><li><a href="#filter">先确认清除，再比较请求接收与恢复时间</a></li><li><a href="#observable">保留的 TLBI 怎样影响下一次地址翻译</a></li><li><a href="#scope">独立权项限定合并和按非活动转换去掉请求</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#target">合并端持有请求，目标 MMU 持有翻译</a></li><li><a href="#boundary">同一批四条请求跨过恢复活动边界</a></li><li><a href="#filter">先确认清除，再比较请求接收与恢复时间</a></li><li><a href="#observable">保留的 TLBI 怎样影响下一次地址翻译</a></li><li><a href="#scope">独立权项限定合并和按非活动转换去掉请求</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

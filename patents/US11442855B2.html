@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11442855B2 用已驻留的数据模式选择要逐出的缓存行 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#replace">替换策略比较已驻留的旧行</a></li><li><a href="#storage">在写入时记录模式，省掉逐出阶段的完整行比较</a></li><li><a href="#fill">释放位置后，再将新行写到相同位置</a></li><li><a href="#read">TLB 匹配和背景状态指示共同触发背景访问</a></li><li><a href="#benefit">观测逐出代价时同时统计 miss 和 writeback</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#replace">替换策略比较已驻留的旧行</a></li><li><a href="#storage">在写入时记录模式，省掉逐出阶段的完整行比较</a></li><li><a href="#fill">释放位置后，再将新行写到相同位置</a></li><li><a href="#read">TLB 匹配和背景状态指示共同触发背景访问</a></li><li><a href="#benefit">观测逐出代价时同时统计 miss 和 writeback</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">缓存控制器在没有可用位置时，检查已驻留行的模式信息并选择逐出对象。可用对应行的状态位做比较；确定逐出后，按实现处理 writeback，再将新行存入腾出的位置。背景读由另外的 TLB 状态与控制信号决定。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>存储阵列满时，控制电路根据驻留缓存行中记录的数据模式选择逐出候选。<p class="xnu-citation"><a href="#us11442855b2-fig-1-status">图 1 · 查询旧行模式状态</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0078</p></dd></div><div><dt>XNU</dt><dd>XNU 的物理页清零以该页的起始 PA 和 PAGE_SIZE 调用 bzero_phys。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L8448"><code>bzero_phys</code> · L8448</a></p></dd></div><div><dt>关联</dt><dd>清零操作可构造固定模式，配合相同物理地址和访问次序的非重复数据，检验内容是否影响逐出。还需取得实际逐出行或模式记录，清零函数只控制写入数据。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="replace" class="article-section reading-chapter" aria-labelledby="replace-title"><h2 id="replace-title">替换策略比较已驻留的旧行</h2><p>图 1 左上角的新行触发分配。控制器先判有无空位。满载时，选择逻辑查询已驻留的候选行。原图 9 可选择含背景模式的旧行，也可按数据模式估计候选 writeback 的能耗。</p><p>旧行属于背景模式只说明它的内容符合已知模式。决定保存内容仍需考虑脏状态或是否存在可用的重建路径。授权第 1、7 项写到以在阵列中的旧行模式作选择，第 5、10 项增加判断是否会对后备存储发生 writeback。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -87,6 +88,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11442855b2-fig-1-space" data-reading-target="us11442855b2-fig-1-space">阵列已满</a><p>无空余位置时，转入逐出选择。</p></li><li><a href="#us11442855b2-fig-1-status" data-reading-target="us11442855b2-fig-1-status">查询旧行模式状态</a><p>检查已驻留内容的分类。</p></li><li><a href="#us11442855b2-fig-1-wb-estimate" data-reading-target="us11442855b2-fig-1-wb-estimate">writeback 条件独立确认</a><p>可选策略还考虑是否写回以及写回能耗。</p></li><li><a href="#us11442855b2-fig-1-apply" data-reading-target="us11442855b2-fig-1-apply">指定哪个位置腾出</a><p>新行随后利用选中的旧行槽位。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3、9；说明书归档段 0040、0041、0044、0045、0050、0077、0078、0079、0080；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00010" aria-label="原文权利要求 10">10</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>bzero_phys</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>缓存数据阵列</dt><dd>101</dd></div><div><dt>缓存控制电路</dt><dd>102</dd></div><div><dt>已驻留的缓存行</dt><dd>103</dd></div><div><dt>新缓存行存入请求</dt><dd>105</dd></div><div><dt>待存入的新缓存行</dt><dd>107</dd></div><div><dt>被逐出的缓存行</dt><dd>106</dd></div><div><dt>模式和逐出控制逻辑</dt><dd>201</dd></div><div><dt>后备内存层</dt><dd>401</dd></div></dl></details>
 </figure></section><section id="storage" class="article-section reading-chapter" aria-labelledby="storage-title"><h2 id="storage-title">在写入时记录模式，省掉逐出阶段的完整行比较</h2><p>图 5 按原图 3 检查同一行内两类单元。数据单元存放旧值，旁边的状态位表明该行是否含背景模式；多模式实现可编码具体模式。说明书允许在写入该行时建立关联状态。</p><p>后续选择器可读状态位得到候选类型，无须读取每条完整数据才判模式。同族 US20250013568A1 也讨论模式，但其核心写操作可直接旁路阵列。这里用图 5 解释已驻留数据的逐出选择。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -123,6 +125,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11442855b2-fig-5-compare" data-reading-target="us11442855b2-fig-5-compare">比较写入数据</a><p>判断将存入的行是否匹配已知模式。</p></li><li><a href="#us11442855b2-fig-5-row" data-reading-target="us11442855b2-fig-5-row">数据单元保留内容</a><p>图 3 的驻留模式示例仍包含缓存行数据。</p></li><li><a href="#us11442855b2-fig-5-flag" data-reading-target="us11442855b2-fig-5-flag">行旁状态位</a><p>可表示是否匹配或具体模式码。</p></li><li><a href="#us11442855b2-fig-5-metadata" data-reading-target="us11442855b2-fig-5-metadata">逐出时读少量元数据</a><p>避免重新扫描整条缓存行来识别模式。</p></li></ul>
   <p class="figure-evidence">原图 2、3、9；说明书归档段 0040、0042、0043、0044、0045、0078；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00009" aria-label="原文权利要求 9">9</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>缓存控制电路</dt><dd>102</dd></div><div><dt>缓存阵列的 bank</dt><dd>301A–301C</dd></div><div><dt>数据单元</dt><dd>302A–302C</dd></div><div><dt>缓存阵列行</dt><dd>303／304</dd></div><div><dt>bank A 的行模式状态位</dt><dd>305</dd></div><div><dt>bank C 的行模式状态位</dt><dd>306</dd></div><div><dt>数据模式查找表</dt><dd>204</dd></div></dl></details>
 </figure></section><section id="fill" class="article-section reading-chapter" aria-labelledby="fill-title"><h2 id="fill-title">释放位置后，再将新行写到相同位置</h2><p>图 2 沿一次缺失回填读。后备内存层交付新行后，控制器在空间已满时找出待逐出行，释放位置并写入新行。授权第 6 项进一步明确把对应地址标为可写。</p><p>表 4 的两路比较固定输入和可替换条件。way 0 的背景模式被这套策略先逐出，way 1 保留。用相同候选和请求重放时，只切换两路的模式标志即可交换被逐出的路；只切换脏位会影响 writeback 而不改变此例的背景优先条件。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -159,6 +162,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11442855b2-fig-2-refill" data-reading-target="us11442855b2-fig-2-refill">缓存缺失后收到回填</a><p>源自后备内存层。</p></li><li><a href="#us11442855b2-fig-2-full" data-reading-target="us11442855b2-fig-2-full">确定满载并查看驻留行</a><p>选择使用旧行模式。</p></li><li><a href="#us11442855b2-fig-2-evict" data-reading-target="us11442855b2-fig-2-evict">逐出旧行</a><p>释放对应位置。</p></li><li><a href="#us11442855b2-fig-2-store" data-reading-target="us11442855b2-fig-2-store">在同一位置填入新行</a><p>可能另需维护模式地址映射。</p></li></ul>
   <p class="figure-evidence">原图 4、9；说明书归档段 0050、0077、0078、0079、0080；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00011" aria-label="原文权利要求 11">11</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>后备内存层</dt><dd>401</dd></div><div><dt>回填的新缓存行</dt><dd>408</dd></div><div><dt>缓存控制电路</dt><dd>102</dd></div><div><dt>被逐出的缓存行</dt><dd>106</dd></div><div><dt>待存入的新缓存行</dt><dd>107</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -175,6 +179,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="同一次回填比较两个可逐出的候选"><table class="comparison-table" aria-labelledby="fig-4-title"><thead><tr><th scope="col">候选缓存行</th><th scope="col">已驻留内容</th><th scope="col">本次选择</th><th scope="col">writeback 条件</th></tr></thead><tbody><tr id="fig-4-table-row-1"><th scope="row">way 0</th><td>带背景模式</td><td>该策略先逐出，位置存入新行</td><td>另查旧值保存要求</td></tr><tr id="fig-4-table-row-2"><th scope="row">way 1</th><td>一般图块</td><td>本次保持</td><td>未发生这个候选的逐出</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-4-basis" data-reading-target="fig-4-basis">实验只固定模式优先策略</a><p>writeback 是否需要用额外的旧行状态判定。</p></li></ul>
   <p class="figure-evidence">原图 9；说明书归档段 0078、0079、0080；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00010" aria-label="原文权利要求 10">10</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>已驻留的缓存行</dt><dd>103</dd></div><div><dt>被逐出的缓存行</dt><dd>106</dd></div></dl></details>
 </figure></section><section id="read" class="article-section reading-chapter" aria-labelledby="read-title"><h2 id="read-title">TLB 匹配和背景状态指示共同触发背景访问</h2><p>图 3 从虚拟地址开始。TLB 查到映射后检查对应物理地址的状态位。若该位组指示存储的是背景数据，TLB 可以发送背景控制信号。缓存可停读数据阵列并返回背景数据信号，或者按配置返回 dummy data。</p><p>第 14 项以 TLB 背景访问为独立权项，第 16–19 项分别写控制信号和不同返回形式。第 19 项用两位或更多位编码预定模式。第 11 项才将修改模式地址映射表与逐出动作结合。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -211,6 +216,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11442855b2-fig-3-tlb" data-reading-target="us11442855b2-fig-3-tlb">先匹配 VA 对应的 PA</a><p>在找到映射后读取相关状态位。</p></li><li><a href="#us11442855b2-fig-3-matched" data-reading-target="us11442855b2-fig-3-matched">状态随物理地址一起取得</a><p>从属项允许状态位编码在地址中。</p></li><li><a href="#us11442855b2-fig-3-bg" data-reading-target="us11442855b2-fig-3-bg">背景路径</a><p>可发送控制信号，缓存可返回背景数据信号或 dummy data。</p></li><li><a href="#us11442855b2-fig-3-normal" data-reading-target="us11442855b2-fig-3-normal">普通缓存读</a><p>背景状态不成立时按正常地址访问。</p></li></ul>
   <p class="figure-evidence">原图 6、10、11、12；说明书归档段 0060、0062、0063、0083、0084、0086、0087、0088、0089、0091、0092、0093、0094；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11442855B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>TLB</dt><dd>602</dd></div><div><dt>请求虚拟地址</dt><dd>606</dd></div><div><dt>TLB 背景状态位</dt><dd>610A／610B</dd></div><div><dt>背景控制信号</dt><dd>611</dd></div><div><dt>背景数据信号</dt><dd>409</dd></div></dl></details>
 </figure></section><section id="benefit" class="article-section reading-chapter" aria-labelledby="benefit-title"><h2 id="benefit-title">观测逐出代价时同时统计 miss 和 writeback</h2><p>说明书允许依据功耗或性能目标切换替换算法。实验应分别记录候选读取的能耗、带 writeback 的逐出比例、再次访问造成的缓存 miss 和内存流量。偏好逐出背景行可能改变驻留集合。可低耗写回的行是否会很快被再次使用，影响总体性能。</p><p>本文的两路例子仅检查状态与数据路径。源文未报告任何手机 SoC 上的绝对周期或能耗。</p></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -268,7 +274,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#replace">替换策略比较已驻留的旧行</a></li><li><a href="#storage">在写入时记录模式，省掉逐出阶段的完整行比较</a></li><li><a href="#fill">释放位置后，再将新行写到相同位置</a></li><li><a href="#read">TLB 匹配和背景状态指示共同触发背景访问</a></li><li><a href="#benefit">观测逐出代价时同时统计 miss 和 writeback</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#replace">替换策略比较已驻留的旧行</a></li><li><a href="#storage">在写入时记录模式，省掉逐出阶段的完整行比较</a></li><li><a href="#fill">释放位置后，再将新行写到相同位置</a></li><li><a href="#read">TLB 匹配和背景状态指示共同触发背景访问</a></li><li><a href="#benefit">观测逐出代价时同时统计 miss 和 writeback</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

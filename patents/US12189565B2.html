@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12189565B2 在 AP 互连桥接器内生成事务并验证仲裁 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#injection">注入位置决定验证到哪个端口</a></li><li><a href="#queueing">本地和全局通道按不同语义排队</a></li><li><a href="#scope">片内路径与跨 die 路径有不同权项边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#injection">注入位置决定验证到哪个端口</a></li><li><a href="#queueing">本地和全局通道按不同语义排队</a></li><li><a href="#scope">片内路径与跨 die 路径有不同权项边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">可编程事务发生器放在 I/O cluster 的桥接接口附近。它送出的事务进入本地收包、格式转换和全局虚拟通道，输出侧能比较 bulk 与实时事务在同一物理端口的服务顺序。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>桥接器把本地协议的测试事务转成全局互连协议，沿正常的转发接口送出。<p class="xnu-citation"><a href="#us12189565b2-fig-1-xlate">图 1 · 控制电路转换格式并确定目的端</a> · <a href="#claim-5">权利要求 5</a> · 说明书归档段 0032</p></dd></div><div><dt>XNU</dt><dd>IOService::mapDeviceMemoryWithIndex 按驱动请求的设备资源索引建立映射。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOService.cpp#L8506"><code>mapDeviceMemoryWithIndex</code> · L8506</a></p></dd></div><div><dt>关联</dt><dd>固定 MMIO 路径可让不同负载的主机侧测量沿同一设备入口进行。要验证专利的桥内注入仍需观察测试发生器的入口、VC 和获授权的出口，普通 MMIO 访问会经过自己的入口队列。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="injection" class="article-section reading-chapter" aria-labelledby="injection-title"><h2 id="injection-title">注入位置决定验证到哪个端口</h2><p>原图 5、8 和归档 0059–0068、0092–0108 写明 CPU cluster、内存控制器、AP 内显示 I/O 及片上网络。归档 0133–0136 给出手机及 LPDDR 配置。测试机制可在单 die AP 桥接路径内使用，跨 die 是部分权项的额外条件。</p><p>AP 的 I/O 功能电路经本地 fabric 连接全局互连。原图 8 的事务发生器可以把模拟事务送进本地输入端口，再由控制电路处理格式转换、选择目的端和发送。CPU cluster 内的评价代码可写发生器的配置寄存器。</p><p>图 1 将真实 I/O 请求和测试请求画在同一个收包路径。说明书还允许直接进入指定虚拟通道队列。若要检验本地端口接入和协议转换两段，观测点应覆盖入口注入与全局出口，而直接入队只能覆盖后续路径。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -81,6 +82,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12189565b2-fig-1-local-port" data-reading-target="us12189565b2-fig-1-local-port">本地入口可同时观察真实请求与测试请求</a><p>原图 8 的本地输入端口是更完整的注入位置。说明书另允许直接进对应虚拟通道队列，此时会跳过入口。</p></li><li><a href="#us12189565b2-fig-1-xlate" data-reading-target="us12189565b2-fig-1-xlate">控制电路转换格式并确定目的端</a><p>桥接器需处理本地和全局侧不同的头字段、地址与协议。</p></li><li><a href="#us12189565b2-fig-1-global" data-reading-target="us12189565b2-fig-1-global">全局出口选择独立网络</a><p>对 AP 可按目标和事务类别进入具体网络。本图聚焦可观察的 I/O 互连路径。</p></li></ul>
   <p class="figure-evidence">原图 1、5、8；说明书归档段 0021、0022、0025、0029、0030、0032、0061、0062、0092、0093、0094、0095、0108；权利要求 5、14、16、18</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>mapDeviceMemoryWithIndex</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>硬件事务发生器</dt><dd>原图 8 · 105</dd></div><div><dt>本地 fabric 输入端口</dt><dd>原图 8 · 842</dd></div><div><dt>桥接控制电路</dt><dd>原图 8 · 850</dd></div><div><dt>全局网络输出端口</dt><dd>原图 8 · 839</dd></div></dl></details>
 </figure></section><section id="queueing" class="article-section reading-chapter" aria-labelledby="queueing-title"><h2 id="queueing-title">本地和全局通道按不同语义排队</h2><p>本地队列区分 posted 与 non-posted，后者须跟踪目的端的响应。全局网络队列按 bulk、低延迟、实时和非 DRAM 等类型分配，仍可共用同一物理端口。图 2 对照转换前后的字段与队列状态。</p><p>图 3 将一个多包 bulk 事务与后到的实时事务放在同一出口。当前 bulk 包完成后，仲裁可选择实时包，再恢复剩余的 bulk 包。相同 QoS 的测试事务和正常事务竞争时，说明书给出的示例优先正常事务。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -116,6 +118,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12189565b2-fig-2-localq" data-reading-target="us12189565b2-fig-2-localq">本地仲裁保留是否等待响应</a><p>non-posted 须跟踪响应。按说明书定义段，posted 在本地发完所有包时标记为处理完成。</p></li><li><a href="#us12189565b2-fig-2-routing" data-reading-target="us12189565b2-fig-2-routing">控制器从包头和目标信息选择队列</a><p>包格式例中本地地址 4 字节、全局地址 8 字节，两侧负载上限不同。原图字段尺寸属于示例。</p></li><li><a href="#us12189565b2-fig-2-globalq" data-reading-target="us12189565b2-fig-2-globalq">全局仲裁器按 QoS 和支持的通道发包</a><p>bulk 与 LLT 可用于多个独立网络，原图 7 的 RT 与非 DRAM 消息主要在 I/O 网络。</p></li></ul>
   <p class="figure-evidence">原图 6、7、8；说明书归档段 0075、0076、0084、0085、0086、0092、0093、0095、0096、0098、0099、0100、0126；权利要求 13、18、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>本地包示例</dt><dd>原图 6 · 685</dd></div><div><dt>全局包示例</dt><dd>原图 6 · 680</dd></div><div><dt>本地队列</dt><dd>原图 8 · 880–888</dd></div><div><dt>全局队列</dt><dd>原图 8 · 860–866</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -151,6 +154,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12189565b2-fig-3-rt-in" data-reading-target="us12189565b2-fig-3-rt-in">RT 有独立的等待位置</a><p>实时测试事务进 RT 队列时，已经开始发送的 bulk 包可以继续。</p></li><li><a href="#us12189565b2-fig-3-boundary" data-reading-target="us12189565b2-fig-3-boundary">包边界是示例中的重选点</a><p>原图 10 的说明在当前 bulk 包处理完后选择 RT 包。未声明需要等待整笔 bulk 事务完成。</p></li><li><a href="#us12189565b2-fig-3-resume" data-reading-target="us12189565b2-fig-3-resume">剩余 bulk 包仍留在队列</a><p>允许 RT 先发。说明书也允许根据 bulk 已暂停的时长，在 RT 余包期间重新服务 bulk。</p></li></ul>
   <p class="figure-evidence">原图 8、10；说明书归档段 0095、0096、0097、0106、0125、0128、0129、0130、0131；权利要求 9、12、13、19、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>bulk 与 RT 虚拟通道</dt><dd>原图 8 · 860、864</dd></div><div><dt>网络仲裁器</dt><dd>原图 8 · 835</dd></div><div><dt>生成并排入不同类型的事务</dt><dd>原图 10 · 1010–1060</dd></div></dl></details>
 </figure></section><section id="scope" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">片内路径与跨 die 路径有不同权项边界</h2><p>权利要求 16 的接口连接同一集成电路的本地功能电路子集与全局互连。权利要求 1 和 10 加入同封装两个集成电路及对端接口。图 4 将单 die 的 AP 路由和跨 die 延伸分别放在源桥接器之后。</p><p>发生器用于验证。它允许独立设置生成速率、触发点和事务类型。测量插入的实时事务从进入全局虚拟通道到首包发出与完成所用时间，并同时记录被暂停的 bulk 包数，可检查仲裁边界是否符合预期。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -186,6 +190,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12189565b2-fig-4-bridge-a" data-reading-target="us12189565b2-fig-4-bridge-a">源侧桥接器生成并发出模拟事务</a><p>源电路以虚拟身份提供事务格式。测试输入由发生器注入，目的地址与协议决定路径。</p></li><li><a href="#us12189565b2-fig-4-same" data-reading-target="us12189565b2-fig-4-same">单 die 目的端可在源 I/O cluster 之外</a><p>权项 16 要求不同功能电路属于源子集之外。该架构可在手机 AP 的单 die 内分析。</p></li><li><a href="#us12189565b2-fig-4-remote" data-reading-target="us12189565b2-fig-4-remote">同封装跨 die 变体连接两侧 fabric</a><p>原图 5 允许将独立网络延伸到 die 边缘。权项 1、10 规定两个集成电路同封装及源／目的接口。</p></li></ul>
   <p class="figure-evidence">原图 1、5、11；说明书归档段 0018、0021、0031、0032、0059、0061、0062、0070、0071、0133、0134、0136；权利要求 1、2、3、10、11、16、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>源／目的 I/O 桥接器</dt><dd>原图 1 · 101a、101b</dd></div><div><dt>全局独立网络</dt><dd>原图 5 · 538、540、542</dd></div><div><dt>SoC 与外存的设备布置</dt><dd>原图 11 · 1106、1102</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -243,7 +248,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#injection">注入位置决定验证到哪个端口</a></li><li><a href="#queueing">本地和全局通道按不同语义排队</a></li><li><a href="#scope">片内路径与跨 die 路径有不同权项边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#injection">注入位置决定验证到哪个端口</a></li><li><a href="#queueing">本地和全局通道按不同语义排队</a></li><li><a href="#scope">片内路径与跨 die 路径有不同权项边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11914521B1 用分时计数和访存权重更新缓存配额 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#inputs">配额电路同时接收请求计数和系统内存访问权重</a></li><li><a href="#windows">分时轮转让同一只计数器观察不同 DSID</a></li><li><a href="#handoff">从定时器到期到控制器应用新配额</a></li><li><a href="#identity">配额组可以跨代理，也可以聚合单个代理的多个 DSID</a></li><li><a href="#scope">判断收益要同时记录配额、miss 和 DRAM 流量</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#inputs">配额电路同时接收请求计数和系统内存访问权重</a></li><li><a href="#windows">分时轮转让同一只计数器观察不同 DSID</a></li><li><a href="#handoff">从定时器到期到控制器应用新配额</a></li><li><a href="#identity">配额组可以跨代理，也可以聚合单个代理的多个 DSID</a></li><li><a href="#scope">判断收益要同时记录配额、miss 和 DRAM 流量</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">请求携带 DSID。缓存控制器每个时间窗只观察一组 DSID，保存结果后把计数器切给下一组。配额电路根据样本、权重等输入决定是否更改分配，配额组可以包含一个或多个代理的请求。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>系统缓存让多个 DSID 组轮流使用同一组计数器，每组只在自己的时隙计数。<p class="xnu-citation"><a href="#us11914521b1-fig-2-lane-b">图 2 · 同一计数器改变绑定</a> · <a href="#claim-2">权利要求 2</a> · 说明书归档段 0052</p></dd></div><div><dt>XNU</dt><dd>IOPerfControl 通过同一 token 报告设备工作开始，并带上对应线程组的上下文。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L504"><code>workBegin</code> · L504</a></p></dd></div><div><dt>关联</dt><dd>按 token 对齐设备活动和 DSID 计数窗，可以检查一批请求是否跨了两个时隙。XNU 的线程组和 token 没有给出硬件 DSID 或计数器当前归属。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="inputs" class="article-section reading-chapter" aria-labelledby="inputs-title"><h2 id="inputs-title">配额电路同时接收请求计数和系统内存访问权重</h2><p>图 1 从带 DSID 的请求入口分出两条通路。缓存控制电路服务正常请求，计数器只累加本采样窗选中标识的请求。控制电路维护缓存行的读写和替换，配额电路保存新的空间配置供它读取。</p><p>授权第 1、10 项还要求按各代理的系统内存访问确定权重。说明书 ¶0041–0045 举例以旧配额比例和 DRAM 字节份额作加权平均，再乘缓存容量。缓存访问次数与 DRAM 字节份额观测的是两个事件集合。高访问次数若主要命中少数行，新增配额带来的收益可能有限。</p><p>按说明书公式取缓存 16 MiB，旧配额占 25%，该代理 DRAM 字节份额占 75%。旧比例加权系数为 0.75 时，新配额为 6 MiB；系数降为 0.25 时，新配额为 10 MiB。这个例子仅验证公式对新样本的响应幅度。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -90,6 +91,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11914521b1-fig-1-selected" data-reading-target="us11914521b1-fig-1-selected">按本窗口 DSID 累加</a><p>传入的是缓存访问请求，观测范围受计数器当前绑定限制。</p></li><li><a href="#us11914521b1-fig-1-weight" data-reading-target="us11914521b1-fig-1-weight">系统内存访问量</a><p>权重实例用 DRAM 字节占比与旧比例合成。</p></li><li><a href="#us11914521b1-fig-1-alloc" data-reading-target="us11914521b1-fig-1-alloc">缓存配额分配电路</a><p>阈值、优先级、统计和权重共同参与判定。</p></li><li><a href="#us11914521b1-fig-1-apply" data-reading-target="us11914521b1-fig-1-apply">将配额落实到缓存分配</a><p>控制电路读取配额寄存器，可据此选择 set 或 way。</p></li></ul>
   <p class="figure-evidence">原图 1、2A、3；说明书归档段 0028、0034、0035、0036、0039、0041、0042、0046、0047；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>请求计数器</dt><dd>203</dd></div><div><dt>缓存配额分配电路</dt><dd>204</dd></div><div><dt>计数阈值比较器</dt><dd>205（原图 2A 比较器所在框）</dd></div><div><dt>缓存配额寄存器</dt><dd>206</dd></div><div><dt>缓存控制电路</dt><dd>207</dd></div><div><dt>定时器</dt><dd>208</dd></div><div><dt>缓存阵列</dt><dd>220</dd></div></dl></details>
 </figure></section><section id="windows" class="article-section reading-chapter" aria-labelledby="windows-title"><h2 id="windows-title">分时轮转让同一只计数器观察不同 DSID</h2><p>图 2 的计数器 B 在窗口 A 对 DSID 1 计数，在窗口 B 改为 DSID 4。每次切换前先保存样本，再关闭旧绑定或重置对应计数。说明书 ¶0052–0056 允许按窗调整长度，也可以一轮采完再评估。图示三只计数器和六个 DSID 用于展开原图 2B 的分时关系。</p><p>表 4 固定 DSID 4 总共提交四次请求，只移动这些请求相对窗口边界的位置。全部落在窗口 A 时，DSID 4 原始计数读取为 0。两次落在窗口 B 时读到 2，四次都落在 B 时读到 4。硬件实现还须分清未计、计到零和计数器饱和，说明书 ¶0053–0054 给出对应情形。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -153,6 +155,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11914521b1-fig-2-lane-b" data-reading-target="us11914521b1-fig-2-lane-b">同一计数器改变绑定</a><p>A 窗计 DSID 1，B 窗才计 DSID 4。</p></li><li><a href="#us11914521b1-fig-2-result" data-reading-target="us11914521b1-fig-2-result">读数随所选 DSID 保存</a><p>切换后可以清零，给下一个子集使用。</p></li><li><a href="#us11914521b1-fig-2-axis" data-reading-target="us11914521b1-fig-2-axis">窗口轮转</a><p>时间阶段未设物理周期值。</p></li></ul>
   <p class="figure-evidence">原图 2B；说明书归档段 0051、0052、0053、0055、0056；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>workBegin</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>请求计数器</dt><dd>203</dd></div><div><dt>定时器</dt><dd>208</dd></div><div><dt>定时器到期信号</dt><dd>原图 2A：Interval Expired</dd></div><div><dt>计数器清零信号</dt><dd>原图 2A：Counter Reset</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -169,6 +172,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="相同四次请求因采样相位得到三个计数值"><table class="comparison-table" aria-labelledby="fig-4-title"><thead><tr><th scope="col">DSID 4 的四次访问</th><th scope="col">进入 A 和 B 的请求</th><th scope="col">计数器记录的值</th></tr></thead><tbody><tr id="fig-4-table-row-1"><th scope="row">全部在 A</th><td>A 4，B 0</td><td>0</td></tr><tr id="fig-4-table-row-2"><th scope="row">平均分跨过边界</th><td>A 2，B 2</td><td>2</td></tr><tr id="fig-4-table-row-3"><th scope="row">全部在 B</th><td>A 0，B 4</td><td>4</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-4-basis" data-reading-target="fig-4-basis">采样口径</a><p>窗口 A、B 时长相同，四个请求以三组不同的时序摆放。</p></li></ul>
   <p class="figure-evidence">原图 2B、3；说明书归档段 0051、0052、0053、0054；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">1 项</span></summary><dl><div><dt>请求计数器</dt><dd>203</dd></div></dl></details>
 </figure></section><section id="handoff" class="article-section reading-chapter" aria-labelledby="handoff-title"><h2 id="handoff-title">从定时器到期到控制器应用新配额</h2><p>图 3 把保存统计与修改配额拆开。定时器到期，分配电路读取这一窗的累积值，用阈值等条件判断变化是否需要处理。需要时写入配额寄存器，之后由缓存控制电路执行分配；继续采样时可以清零计数器并重启定时器。</p><p>原图 3 的闭环将配额变化反馈到之后的访问表现，原图 7 将保留原配额和更新配额作为不同分支。说明书也允许上下文切换等事件触发重算。第 19 项明确限定定时器到期引发计数器重置；时间窗结束本身未要求任何样本都触发配额变化。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -206,6 +210,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11914521b1-fig-3-end" data-reading-target="us11914521b1-fig-3-end">定时器到期</a><p>缓存控制器获得读数时间点，可以按每窗或每轮评估。</p></li><li><a href="#us11914521b1-fig-3-snapshot" data-reading-target="us11914521b1-fig-3-snapshot">先获取累积值</a><p>还可输入命中、缺失、阈值或不同缓存行的访问量。</p></li><li><a href="#us11914521b1-fig-3-publish" data-reading-target="us11914521b1-fig-3-publish">配额改变才更新</a><p>配置保存后，缓存控制电路执行对应的空间分配。</p></li><li><a href="#us11914521b1-fig-3-reset" data-reading-target="us11914521b1-fig-3-reset">准备下一轮</a><p>清零是说明书中的一例，第 19 项明确要求定时器触发的清零。</p></li></ul>
   <p class="figure-evidence">原图 2A、3、6、7；说明书归档段 0048、0050、0053、0055、0059、0060、0073、0074、0078、0079；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>请求计数器</dt><dd>203</dd></div><div><dt>缓存配额分配电路</dt><dd>204</dd></div><div><dt>缓存配额寄存器</dt><dd>206</dd></div><div><dt>缓存控制电路</dt><dd>207</dd></div><div><dt>定时器</dt><dd>208</dd></div><div><dt>定时器到期信号</dt><dd>原图 2A：Interval Expired</dd></div><div><dt>计数器清零信号</dt><dd>原图 2A：Counter Reset</dd></div><div><dt>请求统计量</dt><dd>315</dd></div><div><dt>计算得到的缓存配额</dt><dd>325</dd></div></dl></details>
 </figure></section><section id="identity" class="article-section reading-chapter" aria-labelledby="identity-title"><h2 id="identity-title">配额组可以跨代理，也可以聚合单个代理的多个 DSID</h2><p>图 5 上半部保留原图 4 的两个代理示例。代理 3 的请求带 DSID 4，代理 4 的请求带 DSID 13，两个标识共享配额组 4。下半部中代理 5 有 DSID 7、8、9，三个都映射到配额组 8。监控样本属于 DSID 或组，执行时使用相应缓存空间配置。</p><p>第 8 项的持久性属性可限制同一配额组内一个 DSID 的缓存行是否可被另一 DSID 的行替换。第 9 项的限制属性是允许映射到配额组的 DSID 最大个数。图中组值和 DSID 值是原文示例，它们不代表缓存阵列中的物理路。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -249,6 +254,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11914521b1-fig-5-g4" data-reading-target="us11914521b1-fig-5-g4">两个代理共享一个组的配额</a><p>代理 3、4 的不同 DSID 映射到配额组 4。</p></li><li><a href="#us11914521b1-fig-5-d789" data-reading-target="us11914521b1-fig-5-d789">一个代理有多个请求标识</a><p>代理 5 的三个 DSID 可以区分任务，同时使用一个组的缓存配额。</p></li><li><a href="#us11914521b1-fig-5-g8" data-reading-target="us11914521b1-fig-5-g8">配额应用在组的共享空间</a><p>持久性属性可以限制组内不同 DSID 的行替换。</p></li></ul>
   <p class="figure-evidence">原图 4、5；说明书归档段 0062、0063、0064、0065、0066、0067、0068、0069、0075；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11914521B1/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>共享配额组 4</dt><dd>原图 4：Quota Group 4</dd></div><div><dt>多 DSID 配额组 8</dt><dd>原图 4：Quota Group 8</dd></div></dl></details>
 </figure></section><section id="scope" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">判断收益要同时记录配额、miss 和 DRAM 流量</h2><p>授权第 1、10 项明确按系统内存访问确定权重，第 17 项的独立系统表述以分时计数和根据跟踪结果决定是否更新配额为主。说明书还允许计数每个代理涉及的不同缓存行、命中和缺失，或允许逻辑配额和超过物理缓存容量。</p><p>对手机 SoC 工作负载，分别记录 DSID 被观察的时长、该窗口内请求数、配额生效时点、缓存 miss 和 DRAM 读写字节。采样与摄像帧或渲染任务的周期若长期对齐，零样本可能一直错过突发，配额调整效果应按相同请求轨迹下的基线核对。</p></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -306,7 +312,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#inputs">配额电路同时接收请求计数和系统内存访问权重</a></li><li><a href="#windows">分时轮转让同一只计数器观察不同 DSID</a></li><li><a href="#handoff">从定时器到期到控制器应用新配额</a></li><li><a href="#identity">配额组可以跨代理，也可以聚合单个代理的多个 DSID</a></li><li><a href="#scope">判断收益要同时记录配额、miss 和 DRAM 流量</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#inputs">配额电路同时接收请求计数和系统内存访问权重</a></li><li><a href="#windows">分时轮转让同一只计数器观察不同 DSID</a></li><li><a href="#handoff">从定时器到期到控制器应用新配额</a></li><li><a href="#identity">配额组可以跨代理，也可以聚合单个代理的多个 DSID</a></li><li><a href="#scope">判断收益要同时记录配额、miss 和 DRAM 流量</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

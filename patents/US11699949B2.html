@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11699949B2 共享供电轨下给不同 CPU 负载匹配 SCVR 转换比 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#shared-source">两路局部电压独立，上游 Vin 只有一个</a></li><li><a href="#power-routing">移动方案允许主轨与辅助轨分别接管</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#shared-source">两路局部电压独立，上游 Vin 只有一个</a></li><li><a href="#power-routing">移动方案允许主轨与辅助轨分别接管</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">根据负载的性能状态、能耗权重和分档电压确定目标 Vload。最耗能域优先选择共享 Vin 和本地 SCVR 转换比，其余域在这个 Vin 下选择各自转换比。部分实施例再扫组合，检查整体效率。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>控制器同时读取性能状态、加权能耗和芯片分档电压，为共轨输入与每路 SCVR 选组合。<p class="xnu-citation"><a href="#us11699949b2-fig-1-policy">图 1 · 性能状态与芯片分档共同决定需求电压</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0077</p></dd></div><div><dt>XNU</dt><dd>recount_add_energy 接收已提供的能量估计，并在支持的构建中按线程等对象归属。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/kern/recount.c#L937"><code>recount_add_energy</code> · L937</a></p></dd></div><div><dt>关联</dt><dd>可把不同 CPU cluster 的执行和能量归属用于解释同一试验中负载构成的变化。专利用于选轨的域级权重、供电输入及转换比仍需从控制器读取。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="shared-source" class="article-section reading-chapter" aria-labelledby="shared-source-title"><h2 id="shared-source-title">两路局部电压独立，上游 Vin 只有一个</h2><p>权项 10、11 将负载具体限定到不同 SoC 核与 PCPU/ECPU。原说明书还明确说明面向手机的低厚度封装方案以及 AP 性能状态。</p><p>两组 AP 负载可分别设置本地 SCVR 模式。上游仍只有一个 Vin。同一个输入可以经不同转换比给 PCPU 和 ECPU 不同轨压。权项 11 直接给出两类 CPU 负载，未限定具体产品核数。</p><p>分档后的目标电压可能偏离名义设计点。控制器先满足电压，再按负载能耗权重排序。第二负载必须在共用电压下找到可用比例，降低的某一路转换损耗要和其他路的代价一起计算。</p><p>权项 7 和 14 给出 sweep 验证。只有支持范围内的 Vin 与转换比组合进入比较。原文用效率曲线展示工作点，未给出所有负载都达到各自峰值的保证。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -87,6 +88,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11699949b2-fig-1-rail" data-reading-target="us11699949b2-fig-1-rail">共享输入值是约束</a><p>权项 1 要求两路 SCVR 接同一个选定 Vin。第二路仍能改变转换比以满足各自的 Vload。</p></li><li><a href="#us11699949b2-fig-1-policy" data-reading-target="us11699949b2-fig-1-policy">性能状态与芯片分档共同决定需求电压</a><p>同一名义 P-state 的器件在分档后可能需要不同的最低电压。控制器还要读能耗权重来决定优先顺序。</p></li><li><a href="#us11699949b2-fig-1-to-b" data-reading-target="us11699949b2-fig-1-to-b">不同模式可供不同轨压</a><p>权项 11 明确可以用 PCPU 和 ECPU；说明书亦举 CPU/GPU 或同片不同核心。转换器与负载间保持独立输出。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3、16、20A；说明书归档段 0003、0004、0040、0041、0042、0043、0067、0069、0074、0075、0077；权利要求 1、2、3、4、5、6、8、9、10、11、12、15、16</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>recount_add_energy</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>主控制电路</dt><dd>原图 1：150</dd></div><div><dt>一级电压调节器</dt><dd>原图 1：110</dd></div><div><dt>共享 Vin</dt><dd>原图 1、16：107</dd></div><div><dt>SCVR 开关和 IPD</dt><dd>原图 1–3：120、130</dd></div><div><dt>PCPU、ECPU</dt><dd>原图 16：304P、304E</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -123,6 +125,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11699949b2-fig-2-reads" data-reading-target="us11699949b2-fig-2-reads">每个负载先满足 Vload</a><p>读取本档 P-state/能耗和制造分档结果，避免把名义电压当作所有芯片的最低可用电压。</p></li><li><a href="#us11699949b2-fig-2-other" data-reading-target="us11699949b2-fig-2-other">其余负载受共享 Vin 约束</a><p>优先域提出候选 Vin 后，其他域要在共用 Vin 下寻找可用模式。输入比较高并不保证所有输出都到较高效率区。</p></li><li><a href="#us11699949b2-fig-2-sweep" data-reading-target="us11699949b2-fig-2-sweep">扫描可推翻初选</a><p>图 21 的 sweep 检查整组加权效率。权项 7 和 14 额外限定这一步，权项 1/12 界定初选的先后。</p></li></ul>
   <p class="figure-evidence">原图 17、20A、20B、20C、21、22A、22B、23A、23B；说明书归档段 0069、0072、0074、0075、0076、0077、0078、0079；权利要求 1、2、7、10、11、12、13、14、15、16</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>运行时读表</dt><dd>原图 21：2130</dd></div><div><dt>优先级</dt><dd>原图 21：2140</dd></div><div><dt>共享 Vin 与模式先后</dt><dd>原图 21：2150、2160</dd></div><div><dt>扫描加权效率</dt><dd>原图 21：2170、2180</dd></div></dl></details>
 </figure></section><section id="power-routing" class="article-section reading-chapter" aria-labelledby="power-routing-title"><h2 id="power-routing-title">移动方案允许主轨与辅助轨分别接管</h2><p>高性能模式用主轨持续供电，轻载可改走辅助 buck 再到 SCVR。图 3 给出原图 10 所示的移动供电结构。图中的辅助支路也可以预充并在负载瞬变时补电荷。</p><p>图 4 将原图 12B 的两条负载端波形错开绘制，便于看出最低电压相对于各自稳态值的位置。检测点在 AP 负载轨，辅助支路补电之后仍需等待主调节回路接替。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -161,6 +164,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11699949b2-fig-3-direct-load" data-reading-target="us11699949b2-fig-3-direct-load">高性能时持续电流来自主轨</a><p>原图 10–12 的主板稳压器直接供主轨。说明书另外有高功耗配置用高功率 SCVR 变换主轨，不宜混画。</p></li><li><a href="#us11699949b2-fig-3-sc" data-reading-target="us11699949b2-fig-3-sc">轻载需要有别于主轨的组合</a><p>原图 10 的辅助 buck 与 SCVR 串接。若无其他使用者，主稳压器可高阻或关断。</p></li><li><a href="#us11699949b2-fig-3-charge" data-reading-target="us11699949b2-fig-3-charge">辅助轨可预置给瞬态用</a><p>在高性能状态，将辅助轨置为约 n·Vhp，SCVR 设 n:1。检测到 Vload 下沉时，由辅助侧近端电容经过 SCVR 向负载输出送电荷。</p></li></ul>
   <p class="figure-evidence">原图 10、11A、11B、12A、13、14、15、16；说明书归档段 0036、0037、0053、0054、0055、0056、0057、0058、0059、0060、0061、0063、0064、0065、0066、0067；权利要求 1、3、4、10、11</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>主路 buck</dt><dd>原图 10、12A：110、110VR</dd></div><div><dt>辅助 buck</dt><dd>原图 10、12A：112、112VR</dd></div><div><dt>SCVR</dt><dd>原图 10、12A：120</dd></div><div><dt>辅助侧近端去耦</dt><dd>原图 12A：401</dd></div><div><dt>负载与测点</dt><dd>原图 12A：140、116</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -197,6 +201,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11699949b2-fig-4-boost" data-reading-target="us11699949b2-fig-4-boost">补电荷发生在主环路补上之前</a><p>采用主电源供高性能状态，辅助侧 SCVR 只补短时缺口。观察点为负载输出轨。</p></li><li><a href="#us11699949b2-fig-4-min-no" data-reading-target="us11699949b2-fig-4-min-no">无辅助时下冲更深</a><p>负载升流快于板级稳压器和电源分配网络建立电流的速度。提高名义轨压可增加裕量，但消耗功率。</p></li><li><a href="#us11699949b2-fig-4-v-yes" data-reading-target="us11699949b2-fig-4-v-yes">补电能减轻最低电压约束</a><p>设计须检查实际检测阈值、启动延迟、预充能量，以及补电结束到主环路接管之间是否再次下沉。</p></li></ul>
   <p class="figure-evidence">原图 12A、12B；说明书归档段 0037、0054、0056、0057、0058、0059；权利要求 1、3、4</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>负载轨压</dt><dd>原图 12A、12B：116、Vload</dd></div><div><dt>本地去耦</dt><dd>原图 12A：401</dd></div><div><dt>补电荷电路</dt><dd>原图 12A：120、DROOP ASSIST</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -247,7 +252,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#shared-source">两路局部电压独立，上游 Vin 只有一个</a></li><li><a href="#power-routing">移动方案允许主轨与辅助轨分别接管</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#shared-source">两路局部电压独立，上游 Vin 只有一个</a></li><li><a href="#power-routing">移动方案允许主轨与辅助轨分别接管</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

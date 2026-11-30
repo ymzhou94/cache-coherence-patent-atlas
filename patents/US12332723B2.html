@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12332723B2 内存暂停前，用读写缓冲余量做跨裸片确认 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,14 +39,15 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#requirements">先分清容忍时长与事件门槛</a></li><li><a href="#readiness">准备动作结束才返回确认</a></li><li><a href="#boundary">多等一拍，为什么能消除读欠供</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#requirements">先分清容忍时长与事件门槛</a></li><li><a href="#readiness">准备动作结束才返回确认</a></li><li><a href="#boundary">多等一拍，为什么能消除读欠供</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
-<a class="lab-link" href="../lab.html#memory-pause">在原型中复算 →</a>
+
     </div>
     <p class="reading-answer">主电源管理器先下发本次事件所需的读、写容忍时长。从端通过代理上报确认两个方向都能满足，主端才解除阻塞。暂停前，读侧可预填数据，写侧可先排出积压。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>主 PMGR 收到从 die 就绪确认后，解除影响共享内存可用性的事件阻塞。<p class="xnu-citation"><a href="#us12332723b2-fig-2-release">图 2 · 解除事件阻塞</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0039</p></dd></div><div><dt>XNU</dt><dd>IOService::acknowledgePowerChange 以确认方服务对象生成电源变更确认请求。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOServicePM.cpp#L1567"><code>kIOPMRequestTypeAckPowerChange</code> · L1567</a></p></dd></div><div><dt>关联</dt><dd>驱动的确认可用于标记软件服务已准备好的时点。验证 DRAM 停顿前究竟在等读预填还是写排空，需要 PMGR 的逐代理容忍时长和从 die 的确认。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="requirements" class="article-section reading-chapter" aria-labelledby="requirements-title"><h2 id="requirements-title">先分清容忍时长与事件门槛</h2><p>内存变频等事件可能让一段时间内的共享内存不可用。读代理仍会消耗已缓冲的数据，写代理仍可能产生待写数据。两种资源耗尽的时刻分别约束暂停长度，代理只要有一个方向不足，就应保留事件阻塞。</p><p>图 1 把三组时长分开。各代理先申报当前容忍时长。从电源管理器分别对读、写取最小后，把裸片级容忍时长送给主端。事件要求时长由主端针对本次事件计算。最小读值和最小写值可以来自不同代理。段 0038 允许主端先比较系统最小值再下发，也允许直接广播本次门槛。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -87,6 +88,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12332723b2-fig-1-req" data-reading-target="us12332723b2-fig-1-req">事件要求时长</a><p>事件要求时长由主端按暂停需要计算，作为每个相关代理要达到的门槛。</p></li><li><a href="#us12332723b2-fig-1-summary" data-reading-target="us12332723b2-fig-1-summary">裸片级容忍时长</a><p>裸片级容忍时长先在各裸片按读、写分别求最小值，再由从电源管理器送主电源管理器。</p></li><li><a href="#us12332723b2-fig-1-report" data-reading-target="us12332723b2-fig-1-report">代理容忍时长</a><p>代理分别上报当前估计的读、写容忍时长。读侧由已有数据估算，写侧由可用空位估算。</p></li><li><a href="#us12332723b2-fig-1-ack" data-reading-target="us12332723b2-fig-1-ack">从端就绪确认</a><p>独权要求主端收到至少必要的远端确认后才能解除阻塞，段 0039 将确认和周期性容忍值上报区别开来。</p></li></ul>
   <p class="figure-evidence">原图 5；说明书归档段 0007、0018、0019、0035、0036、0037、0038、0039；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00007" aria-label="原文权利要求 7">7</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>内存暂停事件</dt><dd>525</dd></div><div><dt>主电源管理器</dt><dd>240</dd></div><div><dt>从电源管理器</dt><dd>245</dd></div><div><dt>代理容忍时长</dt><dd>510</dd></div><div><dt>裸片级容忍时长</dt><dd>520</dd></div><div><dt>事件要求时长</dt><dd>530</dd></div></dl></details>
 </figure></section><section id="readiness" class="article-section reading-chapter" aria-labelledby="readiness-title"><h2 id="readiness-title">准备动作结束才返回确认</h2><p>主端发出门槛后仍维持阻塞。图 5 分别画出读侧怎样趁内存可用预填数据，写侧怎样把积压送出以释放条目。进入暂停后，代理仍可从本地读缓冲取数据，也可把新写入留在本地。两个方向分别计到可用数据或空位耗尽。</p><p>准备动作改变代理估计的读、写容忍时长。从电源管理器读取更新后的报告，确定所需方向均能承受后回送就绪确认。该确认用于放行内存事件。电源状态机的中间同步点、最终转换完成各有独立的确认。</p><p>第 1、11 项都约束主端在收到至少必要的远端确认前阻塞事件。第 2 项补上从端下发、收集和确认的职责，第 3、4 项分别补上预填与排空，第 6、7 项限定裸片和系统最小值的汇总与触发。图 3 的容量换算采用固定生产与消费速率，是便于理解的模型。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -128,6 +130,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12332723b2-fig-5-read-buffer" data-reading-target="us12332723b2-fig-5-read-buffer">读方向看已有数据</a><p>暂停期间无外部供数，本地读代理继续从缓冲取数据。读容忍时长从暂停开始计至现有数据耗尽。</p></li><li><a href="#us12332723b2-fig-5-write-buffer" data-reading-target="us12332723b2-fig-5-write-buffer">写方向看空闲条目</a><p>暂停期间写缓冲不能向内存排出，但仍接收代理产生的数据。写容忍时长从暂停开始计至空闲条目用尽。</p></li><li><a href="#us12332723b2-fig-5-memory-path" data-reading-target="us12332723b2-fig-5-memory-path">准备动作只在内存服务仍可用时执行</a><p>主端暂时阻止事件，代理在这段时间增加读缓冲数据或释放写缓冲条目。可承受时长重新上报后，从端决定何时确认。</p></li></ul>
   <p class="figure-evidence">原图 5；说明书归档段 0035、0036、0037、0038、0039、0043；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>示例代理电路（CPU、GPU、外围电路）</dt><dd>222／224／226</dd></div><div><dt>代理的读写容忍时长上报</dt><dd>510</dd></div><div><dt>影响内存可用性的事件</dt><dd>525</dd></div><div><dt>本次事件要求的读写容忍时长</dt><dd>530</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -168,6 +171,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12332723b2-fig-2-block" data-reading-target="us12332723b2-fig-2-block">检测事件，保持阻塞</a><p>待执行事件先保持阻塞。在可选先比较分支，两列门槛和当前裸片最小容忍时长都已在手。</p></li><li><a href="#us12332723b2-fig-2-read" data-reading-target="us12332723b2-fig-2-read">预填后更新容忍时长</a><p>读侧报告更新的时长前，可以趁服务仍可用补入可读数据。</p></li><li><a href="#us12332723b2-fig-2-write" data-reading-target="us12332723b2-fig-2-write">排空后更新容忍时长</a><p>写侧报告更新的时长前，可以趁服务仍可用排出积压写。</p></li><li><a href="#us12332723b2-fig-2-release" data-reading-target="us12332723b2-fig-2-release">解除事件阻塞</a><p>收到符合要求的从端确认之后，主端解除这个事件的阻塞。</p></li></ul>
   <p class="figure-evidence">原图 5；说明书归档段 0035、0036、0038、0039；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>kIOPMRequestTypeAckPowerChange</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>主电源管理器</dt><dd>240</dd></div><div><dt>从电源管理器</dt><dd>245</dd></div><div><dt>代理容忍时长</dt><dd>510</dd></div><div><dt>事件要求时长</dt><dd>530</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -184,6 +188,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="暂停前检查的数据与空间"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">对象</th><th scope="col">暂停中减少的量</th><th scope="col">暂停前可做什么</th><th scope="col">固定速率模型</th></tr></thead><tbody><tr id="fig-3-read"><th scope="row">读代理</th><td>可读数据量</td><td>预填缓冲</td><td>可读项数 ÷ 每拍消费项数</td></tr><tr id="fig-3-write"><th scope="row">写代理</th><td>可写空位</td><td>先排出积压</td><td>空位项数 ÷ 每拍产生的写入项数</td></tr><tr id="fig-3-sync"><th scope="row">从电源管理器</th><td>读写余量分别比较</td><td>确认各相关代理可承受</td><td>任一要求未达，不返回就绪确认</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-read" data-reading-target="fig-3-read">读代理</a><p>暂停前可以预填，从已有可供数据换算时长。</p></li><li><a href="#fig-3-write" data-reading-target="fig-3-write">写代理</a><p>暂停前可以排写，从剩余空位换算时长。</p></li><li><a href="#fig-3-sync" data-reading-target="fig-3-sync">从电源管理器</a><p>确认针对两个方向所需时长，读侧够用不会替代写侧。</p></li></ul>
   <p class="figure-evidence">原图 5；说明书归档段 0036、0037、0038、0039；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00007" aria-label="原文权利要求 7">7</a></p>
+  
 
 </figure></section><section id="boundary" class="article-section reading-chapter" aria-labelledby="boundary-title"><h2 id="boundary-title">多等一拍，为什么能消除读欠供</h2><p>模型把同一个四拍暂停放到两个位置。立即暂停时，初始 6 项够消费三拍，第四拍欠供 2 项。等待确认时，内存在 t0–t1 仍提供服务，读侧净补至 8 项，然后从 t1 起暂停四拍。在 t5 恢复前读缓冲恰好降到 0，过程没有欠供。写入速率为每拍 1 项，初始 6 个空位满足四拍所需的 4 项，决定是否延迟的是读侧。</p><p>推迟启动并未改变暂停服务的四拍长度。若某侧的总缓冲容量低于事件需要，预填或排空也达不到门槛，这个模型中的事件会一直保持阻塞。原文没有给出产品缓冲大小、流量速率或超时策略。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -259,6 +264,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12332723b2-fig-4-baseline-service" data-reading-target="us12332723b2-fig-4-baseline-service">立即暂停／内存服务</a><p>基线暂停从 t0 开始，t4 恢复服务。</p></li><li><a href="#us12332723b2-fig-4-baseline-buffer" data-reading-target="us12332723b2-fig-4-baseline-buffer">立即暂停／读缓冲</a><p>边界 t0 至 t3 的读缓冲为 6、4、2、0，t3–t4 的需求尚有 2 项，成为欠供。</p></li><li><a href="#us12332723b2-fig-4-confirmed-service" data-reading-target="us12332723b2-fig-4-confirmed-service">等确认／内存服务</a><p>等确认方案让 t0–t1 保持内存服务，t1 才开始同样的四拍暂停。</p></li><li><a href="#us12332723b2-fig-4-confirmed-buffer" data-reading-target="us12332723b2-fig-4-confirmed-buffer">等确认／读缓冲</a><p>预填结果在 t1 边界为 8，消费到 t5 恰为 0。写速率每拍 1 项，6 项空位足以承受这段暂停。</p></li></ul>
   <p class="figure-evidence">原图 5；说明书归档段 0036、0037、0038、0039；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12332723B2/en#CLM-00004" aria-label="原文权利要求 4">4</a></p>
+  
 
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -361,7 +367,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#requirements">先分清容忍时长与事件门槛</a></li><li><a href="#readiness">准备动作结束才返回确认</a></li><li><a href="#boundary">多等一拍，为什么能消除读欠供</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#requirements">先分清容忍时长与事件门槛</a></li><li><a href="#readiness">准备动作结束才返回确认</a></li><li><a href="#boundary">多等一拍，为什么能消除读欠供</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>
@@ -374,7 +380,7 @@
       <div class="meta-stack"><dt>分类号</dt><dd>G06F1/28、G06F1/3296、G06F1/3206 <details class="inline-more"><summary>其余 3 项</summary><span>G06F1/3225、G06F1/3275、Y02D10/00</span></details></dd></div>
       <div class="meta-stack"><dt>发明人</dt><dd>Inder M. Sodhi、Achmed R. Zahir、Lior Zimet、Liran FISHEL <details class="inline-more"><summary>其余 2 位</summary><span>Omri Flint、Ami Schwartzman</span></details></dd></div>
     </dl>
-    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US12332723B2/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US12332723B2#knowledge">关系图谱定位</a><a class="sidebar-btn sidebar-btn-accent" href="../lab.html#memory-pause">原型实验室复算</a></div>
+    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US12332723B2/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US12332723B2#knowledge">关系图谱定位</a></div>
   </section>
 
 </aside>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11900146B2 实时与非实时请求分表，公共仲裁用独立 credit 池约束 QoS · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#tables">各表选择候选后，才进入公共仲裁</a></li><li><a href="#credits">共享池耗尽只会阻止对应三张表的授予</a></li><li><a href="#data">事务表保存描述，读写 payload 走不同数据缓冲</a></li><li><a href="#deadline">实时请求还有充足时间时，非实时候选也可先行</a></li><li><a href="#scope">分池在独立权项内，乱序与 QoS 的表达各有边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#tables">各表选择候选后，才进入公共仲裁</a></li><li><a href="#credits">共享池耗尽只会阻止对应三张表的授予</a></li><li><a href="#data">事务表保存描述，读写 payload 走不同数据缓冲</a></li><li><a href="#deadline">实时请求还有充足时间时，非实时候选也可先行</a></li><li><a href="#scope">分池在独立权项内，乱序与 QoS 的表达各有边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">控制器给实时事务使用独立事务表和独立 credit 池。非实时、CPU 和 GPU 事务表共享另一池。各表先输出候选，公共仲裁器按 credit 和实时 QoS 选出要进入同一内存流水线的请求。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>实时事务表用独立 credit 池，普通、CPU 和 GPU 请求共享另一池。共享池耗尽时仲裁可以继续处理仍有实时 credit 的请求。<p class="xnu-citation"><a href="#fig-2-basis">表 2 · credit 计量条件</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0034</p></dd></div><div><dt>XNU</dt><dd>XNU 通过 PerfControl 的 work interval 回调提交线程 QoS、紧迫度和 deadline。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm/machine_routines_common.c#L773"><code>sched_perfcontrol_work_interval_notify</code> · L773</a></p></dd></div><div><dt>关联</dt><dd>可用回调定位带 deadline 的工作片段，再对比是否有普通流量竞争。软件 QoS 未必映射到内存控制器的实时类别，两个 credit 池的余额和发放仍需在控制器侧核实。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="tables" class="article-section reading-chapter" aria-labelledby="tables-title"><h2 id="tables-title">各表选择候选后，才进入公共仲裁</h2><p>按图 1 从左向右看。实时与非实时事务表在原图 2 接收外设对应类型的请求。CPU、GPU 有各自的附加事务表。各表的选择电路决定把哪笔待处理事务送到公共仲裁器。实时表可让较新的请求先成为候选，这一步发生在跨表仲裁之前。</p><p>有多个候选时，公共仲裁器从中决定本轮进入内存流水线的一笔。四张表可以让排队和候选生成相互独立，执行阶段仍会争用同一个流水线。实时 QoS 因而还有在途服务时间、内存数据返回等条件。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -97,6 +98,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11900146b2-fig-1-sr" data-reading-target="us11900146b2-fig-1-sr">实时表选择电路</a><p>表内可以改变递交次序，不必始终输出最老请求。</p></li><li><a href="#us11900146b2-fig-1-cc" data-reading-target="us11900146b2-fig-1-cc">CPU 表输出候选</a><p>在原图 2 的实例负责 CPU complex 的请求，credit 与非实时、GPU 共用。</p></li><li><a href="#us11900146b2-fig-1-arb" data-reading-target="us11900146b2-fig-1-arb">公共仲裁器</a><p>检查 credit 和实时 QoS，选择跨表候选。</p></li><li><a href="#us11900146b2-fig-1-pipe" data-reading-target="us11900146b2-fig-1-pipe">公共流水线</a><p>接纳获准请求，具体执行仍共享。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3；说明书归档段 0019、0020、0021、0022、0023、0024、0027、0029、0030、0031、0032；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">12 项</span></summary><dl><div><dt>外设代理</dt><dd>205</dd></div><div><dt>CPU complex</dt><dd>206</dd></div><div><dt>GPU complex</dt><dd>207</dd></div><div><dt>实时事务表</dt><dd>211</dd></div><div><dt>非实时事务表</dt><dd>212</dd></div><div><dt>CPU 事务表</dt><dd>213</dd></div><div><dt>GPU 事务表</dt><dd>214</dd></div><div><dt>公共仲裁器</dt><dd>215</dd></div><div><dt>实时表选择电路</dt><dd>221</dd></div><div><dt>非实时表选择电路</dt><dd>222</dd></div><div><dt>CPU 表选择电路</dt><dd>223</dd></div><div><dt>GPU 表选择电路</dt><dd>224</dd></div></dl></details>
 </figure></section><section id="credits" class="article-section reading-chapter" aria-labelledby="credits-title"><h2 id="credits-title">共享池耗尽只会阻止对应三张表的授予</h2><p>表 2 的第一行假定一笔事务消耗 1 credit。非实时、CPU、GPU 使用的共享池为 0 时，实时候选仍可能用自己的 1 credit 获准。第二行将余额反过来，实时表候选就要等待其独立池返还 credit。池不借用，公共流水线仍可能忙。</p><p>图 4 沿一次获准事务读 credit 的生命周期。仲裁器确认所属池余额，满足其他条件后授予并扣减，事务进入内存流水线。在说明书 ¶0034 的实现中，事务完成后把 credit 返还原池。部分实现可按事务大小决定所需 credit。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -113,6 +115,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="两个 credit 池余额怎样限定候选资格"><table class="comparison-table" aria-labelledby="fig-2-title"><thead><tr><th scope="col">实时／共享池余量</th><th scope="col">实时表请求</th><th scope="col">其他三表请求</th></tr></thead><tbody><tr id="fig-2-table-row-1"><th scope="row">1／0</th><td>具备 credit 条件</td><td>等待共享池 credit</td></tr><tr id="fig-2-table-row-2"><th scope="row">0／1</th><td>等待实时池 credit</td><td>具备 credit 条件</td></tr><tr id="fig-2-table-row-3"><th scope="row">1／1</th><td>依据实时 QoS 参加仲裁</td><td>在不违反实时 QoS 时可获准</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-2-basis" data-reading-target="fig-2-basis">credit 计量条件</a><p>示例每笔事务需一个 credit。具备 credit 条件后还要满足仲裁和其他资源约束。</p></li></ul>
   <p class="figure-evidence">原图 2；说明书归档段 0034、0058；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>sched_perfcontrol_work_interval_notify</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>公共仲裁器</dt><dd>215</dd></div><div><dt>实时表专用 credit 池</dt><dd>原图 2：Credits not Shared with Other Tables</dd></div><div><dt>其余三表共享 credit 池</dt><dd>原图 2：Shared Credits</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -151,6 +154,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11900146b2-fig-4-check" data-reading-target="us11900146b2-fig-4-check">查询所属池</a><p>实时表池独立，其余三表共享；需求可能按事务大小决定。</p></li><li><a href="#us11900146b2-fig-4-empty" data-reading-target="us11900146b2-fig-4-empty">不能满足 credit 时抑制授予</a><p>当前池耗尽时只影响与该池关联的请求。</p></li><li><a href="#us11900146b2-fig-4-take" data-reading-target="us11900146b2-fig-4-take">获准扣减</a><p>按对应池当前可用 credit 记入消耗。</p></li><li><a href="#us11900146b2-fig-4-return" data-reading-target="us11900146b2-fig-4-return">完成后返还原池</a><p>其他在途请求仍会占用它们已经消耗的 credit。</p></li></ul>
   <p class="figure-evidence">原图 2、4；说明书归档段 0032、0033、0034、0055、0058；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>公共仲裁器</dt><dd>215</dd></div><div><dt>实时表专用 credit 池</dt><dd>原图 2：Credits not Shared with Other Tables</dd></div><div><dt>其余三表共享 credit 池</dt><dd>原图 2：Shared Credits</dd></div></dl></details>
 </figure></section><section id="data" class="article-section reading-chapter" aria-labelledby="data-title"><h2 id="data-title">事务表保存描述，读写 payload 走不同数据缓冲</h2><p>图 3 上方走事务描述。写入数据先进入写数据缓冲，等对应写事务获准后送往内存。读请求执行后，返回的实际数据先进入读返回数据缓冲，再递送给请求方。</p><p>读返回数据缓冲可以按实现的排序约束提前递送已就绪的实时数据。授权第 7、8、14、18 项分别增加读写缓冲方面的限定。清点流水线占用时应同时观察事务表、内存服务中事务、写数据缓冲和读返回数据缓冲。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -194,6 +198,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11900146b2-fig-3-metadata" data-reading-target="us11900146b2-fig-3-metadata">事务描述</a><p>请求描述独立参与表内选择和公共仲裁。</p></li><li><a href="#us11900146b2-fig-3-write-out" data-reading-target="us11900146b2-fig-3-write-out">写获准才送出数据</a><p>对应数据从写数据缓冲读取，送往内存。</p></li><li><a href="#us11900146b2-fig-3-read-in" data-reading-target="us11900146b2-fig-3-read-in">读数据缓冲</a><p>内存读回的数据可临时存在读返回数据缓冲。</p></li><li><a href="#us11900146b2-fig-3-read-out" data-reading-target="us11900146b2-fig-3-read-out">返回正确请求方</a><p>部分实现可使已就绪的实时读数据先返回，遵守对应排序规则。</p></li></ul>
   <p class="figure-evidence">原图 2；说明书归档段 0024、0035、0036、0060；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>内存控制器</dt><dd>210</dd></div><div><dt>公共仲裁器</dt><dd>215</dd></div><div><dt>写数据缓冲</dt><dd>227</dd></div><div><dt>读返回数据缓冲</dt><dd>228</dd></div><div><dt>内存</dt><dd>230</dd></div></dl></details>
 </figure></section><section id="deadline" class="article-section reading-chapter" aria-labelledby="deadline-title"><h2 id="deadline-title">实时请求还有充足时间时，非实时候选也可先行</h2><p>图 5 用说明书 ¶0033 的 QoS 条件构造对照。假定两笔请求都已就绪，流水线串行，实时服务用 2 周期，非实时服务用 3 周期。先服务非实时请求会让实时到第 5 周期才完成；若截止点为第 4 周期，这个顺序不可用。先服务实时则第 2 周期完成。</p><p>用两种候选顺序重算到达和完成事件：截止点为 4 时只有实时先行能够满足实时约束，放宽到 5 时两种顺序都可用。抽象模型用于核对为何实时优先级取决于剩余服务时间。实际内存可并行执行，需用实现中的延迟上界或进度指标判断。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -248,6 +253,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11900146b2-fig-5-rt-first" data-reading-target="us11900146b2-fig-5-rt-first">实时先行</a><p>本模型在周期 2 完成实时服务，早于截止点 4。</p></li><li><a href="#us11900146b2-fig-5-nrt-first" data-reading-target="us11900146b2-fig-5-nrt-first">非实时先行</a><p>推迟到周期 5 才完成实时请求。</p></li><li><a href="#us11900146b2-fig-5-limit" data-reading-target="us11900146b2-fig-5-limit">截止点</a><p>模型独立设定。放宽到周期 5 时两种顺序均满足条件。</p></li></ul>
   <p class="figure-evidence">原图 1、2、4；说明书归档段 0023、0032、0033、0059；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11900146B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>公共仲裁器</dt><dd>215</dd></div><div><dt>实时事务表</dt><dd>211</dd></div><div><dt>非实时事务表</dt><dd>212</dd></div></dl></details>
 </figure></section><section id="scope" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">分池在独立权项内，乱序与 QoS 的表达各有边界</h2><p>授权第 1、9、15 项都限定共享池与实时表的独立池。第 2、3 项增加独立选择电路和允许实时表乱序选出部分请求。第 15 项包含分别设置的两类选择电路，第 16、17 项再限定实时 QoS 及优先关系。</p><p>在手机 SoC 的显示、图形和 CPU 混合负载下，用同一请求轨迹比较分池和共享池时，应分别记录候选等待、获准到完成、读数据返回三个间隔，再统计实时截止违约和非实时请求的进展。这样才能定位瓶颈是在 credit 准入、公共内存流水线，还是读返回缓冲。</p></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -314,7 +320,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#tables">各表选择候选后，才进入公共仲裁</a></li><li><a href="#credits">共享池耗尽只会阻止对应三张表的授予</a></li><li><a href="#data">事务表保存描述，读写 payload 走不同数据缓冲</a></li><li><a href="#deadline">实时请求还有充足时间时，非实时候选也可先行</a></li><li><a href="#scope">分池在独立权项内，乱序与 QoS 的表达各有边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#tables">各表选择候选后，才进入公共仲裁</a></li><li><a href="#credits">共享池耗尽只会阻止对应三张表的授予</a></li><li><a href="#data">事务表保存描述，读写 payload 走不同数据缓冲</a></li><li><a href="#deadline">实时请求还有充足时间时，非实时候选也可先行</a></li><li><a href="#scope">分池在独立权项内，乱序与 QoS 的表达各有边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

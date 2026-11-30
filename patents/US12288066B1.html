@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12288066B1 跨寄存器文件的转换和复制可以留在 LSU 执行 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#datapath">LSU 已有跨寄存器文件的读写连线</a></li><li><a href="#critical-path">移走 dummy load 后目标域无需等候中间值</a></li><li><a href="#fusion">融合既可直接译出，也可在 MDR 等待资源判断</a></li><li><a href="#execution">整数转浮点与标量广播使用不同数据运算</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#datapath">LSU 已有跨寄存器文件的读写连线</a></li><li><a href="#critical-path">移走 dummy load 后目标域无需等候中间值</a></li><li><a href="#fusion">融合既可直接译出，也可在 MDR 等待资源判断</a></li><li><a href="#execution">整数转浮点与标量广播使用不同数据运算</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">LSU 在原有访存执行电路旁增加寄存器传输执行电路。它沿可访问整数寄存器的入口读取源操作数，在同一路径转换或复制，再写入另一类寄存器文件。融合执行省去目标域对搬运中间结果的依赖。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>派发单元将跨寄存器文件的搬运和后续运算合成一项，交给 LSU 的寄存器传输通路直接生成结果。<p class="xnu-citation"><a href="#us12288066b1-fig-2-fused">图 2 · 融合后只派发一项到寄存器传输通路</a> · <a href="#claim-12">权利要求 12</a> · 说明书归档段 0046</p></dd></div><div><dt>XNU</dt><dd>Recount 在 CPI 输出中同时给出指令数和周期数。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/kern/sys_recount.c#L45"><code>recount_usage_cycles</code> · L45</a></p></dd></div><div><dt>关联</dt><dd>可保持输入输出一致，比较搬运后接独立运算与同一指令表达的跨域运算。周期差只能检验总体依赖成本，仍需确认该项走寄存器传输通路并省去中间结果的物理寄存器。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="datapath" class="article-section reading-chapter" aria-labelledby="datapath-title"><h2 id="datapath-title">LSU 已有跨寄存器文件的读写连线</h2><p>原图 2 将跨寄存器文件运算放入乱序 CPU 流水线和 LSU。原图 8 的 CPU complex 运行 OS 与应用，说明书称其处理器为 application processors。原图 10 给出电池供电手机用途。</p><p>原图 1、2 中整数电路和浮点／向量电路各有寄存器文件。LSU 能读整数寄存器并把结果送入浮点／向量侧，因此最小的结构变化是在 LSU 内部增加一条通路，复用跨域连线。发射端口区分真实访存和跨域寄存器运算。真实 load/store 继续进入包括 AGU、TLB 和 load/store queue 的访存电路。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -84,6 +85,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12288066b1-fig-1-rs" data-reading-target="us12288066b1-fig-1-rs">LSU 保留站识别执行选择</a><p>在示例中，操作带有执行通路的标识。整数源就绪后可通过同一发射入口读数。</p></li><li><a href="#us12288066b1-fig-1-mem" data-reading-target="us12288066b1-fig-1-mem">访存电路接地址、跟踪队列和 D-cache</a><p>普通 load/store 保持生成或翻译地址、load/store queue 跟踪和缓存访问。</p></li><li><a href="#us12288066b1-fig-1-xfr" data-reading-target="us12288066b1-fig-1-xfr">另一条执行通路处理寄存器数据</a><p>跨文件数据无需借用该实施例的访存流水级。并行是结构上的；共享同一入口仍可能竞争。</p></li><li><a href="#us12288066b1-fig-1-fp" data-reading-target="us12288066b1-fig-1-fp">结果送入目标寄存器文件</a><p>目标域执行单元随后直接读结果，无需先读取一个未运算的搬运结果。</p></li></ul>
   <p class="figure-evidence">原图 1、2、4A；说明书归档段 0017、0020、0023、0024、0025、0026、0032、0034、0035、0049；权利要求 1、4、9、10、11、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>发射端口</dt><dd>原图 1：150；原图 2：保留站 232</dd></div><div><dt>寄存器传输执行电路</dt><dd>原图 1：140</dd></div><div><dt>访存路径</dt><dd>原图 4A：403、404、406、408、145</dd></div><div><dt>两类寄存器文件</dt><dd>原图 2：245、260</dd></div></dl></details>
 </figure></section><section id="critical-path" class="article-section reading-chapter" aria-labelledby="critical-path-title"><h2 id="critical-path-title">移走 dummy load 后目标域无需等候中间值</h2><p>原图 3A 先把整数读出，以 dummy load 借访存流水线送往浮点侧，再由浮点执行单元执行转换。空跑的流水级延迟即便没有真正的地址翻译和缓存请求仍能存在。原图 3B 中 LSU 传输执行电路直接取整数并转换，最终值送回目标文件。实施例中可能同时少用一项 op、一项派发和发射带宽、一个 ROB 条目及一个中间物理寄存器。</p><p>说明书给出 dummy load 在示例访存管线传递至少三拍的情况。收益应计量从源就绪到依赖消费者可取得最终结果的变化，具体周期需要同样的分派及旁路条件。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -120,6 +122,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12288066b1-fig-2-old-dispatch" data-reading-target="us12288066b1-fig-2-old-dispatch">基线把搬运和求值作为两项操作派发</a><p>dummy load 读取源值并经访存流水线转交给目标域；求值项可先放入目标域队列。</p></li><li><a href="#us12288066b1-fig-2-old-dep" data-reading-target="us12288066b1-fig-2-old-dep">目标域运算等搬运结果</a><p>从源寄存器读到原值无法直接解除目标域等待，原值还要经过跨域流水线。</p></li><li><a href="#us12288066b1-fig-2-fused" data-reading-target="us12288066b1-fig-2-fused">融合后只派发一项到寄存器传输通路</a><p>MDR 可以在译码标记之后检查通路可用性，或由译码器直接产生融合操作。</p></li><li><a href="#us12288066b1-fig-2-dest" data-reading-target="us12288066b1-fig-2-dest">结果不再依赖搬运形成的中间寄存器</a><p>两种路径均生成目标域中的最终结果。融合可省去目标域内暂存未转换值的物理寄存器。</p></li></ul>
   <p class="figure-evidence">原图 3A、3B；说明书归档段 0021、0022、0038、0040、0041、0042、0043、0044、0045、0046、0047；权利要求 1、8、12、13、14、17</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>recount_usage_cycles</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>估计基线路径中两项操作</dt><dd>原图 3A：320、322</dd></div><div><dt>单条融合操作与最终写回</dt><dd>原图 3B：326、324</dd></div><div><dt>发射端口区分路径</dt><dd>原图 3A、3B：150</dd></div></dl></details>
 </figure></section><section id="fusion" class="article-section reading-chapter" aria-labelledby="fusion-title"><h2 id="fusion-title">融合既可直接译出，也可在 MDR 等待资源判断</h2><p>原图 3B 的取指译码先检测源和目标的寄存器类别，并检查所需操作是否受支持。一种实现先译成可独立执行的两项操作，同时附可融合标识；MDR 再看可用通路后合为一项。说明书也允许取指译码阶段直接产生单项操作。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -155,6 +158,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12288066b1-fig-3-detect" data-reading-target="us12288066b1-fig-3-detect">检测跨寄存器文件的附运算</a><p>例如从整数通用寄存器读数，转换结果写浮点寄存器。仅搬运没有附运算时不满足独权 14 的指令条件。</p></li><li><a href="#us12288066b1-fig-3-candidates" data-reading-target="us12288066b1-fig-3-candidates">候选状态传到 MDR</a><p>候选标志可以附在暂时分解的一个或两个操作上，或通过单独载荷标记同一译码 lane。</p></li><li><a href="#us12288066b1-fig-3-choose" data-reading-target="us12288066b1-fig-3-choose">考虑候选操作与可用执行路径</a><p>实施例在 MDR 查看寄存器传输通路等资源。不支持或未被选择的跨域指令可以按两项操作分别派发。</p></li><li><a href="#us12288066b1-fig-3-emit" data-reading-target="us12288066b1-fig-3-emit">融合项携带发射路径标识</a><p>LSU 选择寄存器传输执行电路，保留站等待源就绪后发射。</p></li></ul>
   <p class="figure-evidence">原图 2、3A、3B；说明书归档段 0027、0028、0029、0030、0031、0041、0043、0044、0045、0047；权利要求 1、8、12、13、14</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>跨域检测器</dt><dd>原图 2：202；原图 3B：304</dd></div><div><dt>融合电路</dt><dd>原图 2：204；原图 3B：305</dd></div><div><dt>MDR</dt><dd>原图 3A、3B：306</dd></div><div><dt>单项融合操作</dt><dd>原图 3B：326</dd></div></dl></details>
 </figure></section><section id="execution" class="article-section reading-chapter" aria-labelledby="execution-title"><h2 id="execution-title">整数转浮点与标量广播使用不同数据运算</h2><p>原图 4A 的整数转浮点生成目标浮点表示。原图 4B 的复制把一个标量值写到向量中的一个或多个元素。可复制浮点／向量单元已有的对应功能电路到 LSU；具体处理器是否保留两处电路、时钟及电源门控如何实现由设计决定。</p><p>CPU 内的执行资源从浮点／向量的一般执行管线转移到 LSU 的保留站、寄存器传输电路及结果网络。混合负载若在同一保留站积压，跨域指令与真正访存操作仍可能发生排队竞争。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -189,6 +193,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12288066b1-fig-4-in" data-reading-target="us12288066b1-fig-4-in">源路径仍读取一个整数或标量</a><p>这两个实施例都可沿 LSU 现有的整数源读通路取得源操作数。</p></li><li><a href="#us12288066b1-fig-4-conv" data-reading-target="us12288066b1-fig-4-conv">转换电路生成目标浮点格式</a><p>浮点值经过结果总线写入目标寄存器。说明书提供复制已有转换硬件的实施例。</p></li><li><a href="#us12288066b1-fig-4-dup" data-reading-target="us12288066b1-fig-4-dup">复制电路把一个标量写到一个或多个向量元素</a><p>向量可使用整数元素。这里的复制发生在数据通路，术语与复制一套转换电路的物理实现不同。</p></li><li><a href="#us12288066b1-fig-4-outputs" data-reading-target="us12288066b1-fig-4-outputs">结果格式决定目标寄存器文件一侧的输入</a><p>图示目标可合用浮点／向量文件。执行之后形成的数据通过已有结果输出连接送达。</p></li></ul>
   <p class="figure-evidence">原图 4A、4B、6、7；说明书归档段 0021、0035、0048、0050、0051、0052、0058、0060、0062、0064；权利要求 2、3、5、6、7、15、16、19、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>转换型传输执行电路</dt><dd>原图 4A：405、410</dd></div><div><dt>复制型传输执行电路</dt><dd>原图 4B：407、414</dd></div><div><dt>整数转浮点方法</dt><dd>原图 6：610、640</dd></div><div><dt>标量复制方法</dt><dd>原图 7：710、740</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -246,7 +251,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#datapath">LSU 已有跨寄存器文件的读写连线</a></li><li><a href="#critical-path">移走 dummy load 后目标域无需等候中间值</a></li><li><a href="#fusion">融合既可直接译出，也可在 MDR 等待资源判断</a></li><li><a href="#execution">整数转浮点与标量广播使用不同数据运算</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#datapath">LSU 已有跨寄存器文件的读写连线</a></li><li><a href="#critical-path">移走 dummy load 后目标域无需等候中间值</a></li><li><a href="#fusion">融合既可直接译出，也可在 MDR 等待资源判断</a></li><li><a href="#execution">整数转浮点与标量广播使用不同数据运算</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

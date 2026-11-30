@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US9201796B2 系统缓存先准备推测读，确认缺失后才访问外存 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#split-paths">标签查找和外存候选准备可以重叠</a></li><li><a href="#filtering">按组命中率限制引擎活动，按请求检查发送条件</a></li><li><a href="#keyed-release">用事务标识把标签结果送回对应候选</a></li><li><a href="#bounded-overlap">缩短的是确认后到下游发出的等待</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#split-paths">标签查找和外存候选准备可以重叠</a></li><li><a href="#filtering">按组命中率限制引擎活动，按请求检查发送条件</a></li><li><a href="#keyed-release">用事务标识把标签结果送回对应候选</a></li><li><a href="#bounded-overlap">缩短的是确认后到下游发出的等待</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">把缓存标签查询与外存候选准备拆成两条并行路径。合格的候选先驻留缺失队列，标签缺失的确认消息才允许指定项向外存推进。标签命中则取消候选并走片上响应。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>系统缓存可在 tag 查询结束前建立外存读取队列项。队列收到确认缺失后才能发出外存请求。<p class="xnu-citation"><a href="#fig-1-hold">图 1 · 缺失队列中的等待项还不能发出</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0078</p></dd></div><div><dt>XNU</dt><dd>SPTM 的 pmap_cache_attributes 按物理页查维护的缓存属性，普通内存和 I/O 范围各有对应规则。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L9541"><code>pmap_cache_attributes</code> · L9541</a></p></dd></div><div><dt>关联</dt><dd>比较时保持同一物理页和缓存属性，排除映射路径变化。要证明请求只预留队列、确认后才出片，需对齐 tag 结果、队列状态和 DRAM 命令。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="split-paths" class="article-section reading-chapter" aria-labelledby="split-paths-title"><h2 id="split-paths-title">标签查找和外存候选准备可以重叠</h2><p>图 1 把入口请求队列一分为二。缓存控制单元查询标签，推测读引擎准备可能需要的外存访问。缺失队列位于控制器内部，候选入队只是取得一个等待位置。直到标签确认缺失，这笔推测读都没有向外存发出。</p><p>原图 6 的入口可同时发给标签控制单元和准备侧。权利要求 1、9 进一步描述了三个时点：先启动标签查找，然后把候选放入缺失队列，最后在标签结果确认后才允许访问外存。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -90,6 +91,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-1-entry" data-reading-target="fig-1-entry">入口队列分发一份请求</a><p>组 ID 和 QoS 随请求进入系统缓存。投机路径和缓存标签路径携带能够唯一识别事务的标识。</p></li><li><a href="#fig-1-tags" data-reading-target="fig-1-tags">标签路径决定 confirm 或 cancel</a><p>控制单元从标签阵列得到命中或缺失。命中可直接从系统缓存返回数据。</p></li><li><a href="#fig-1-hold" data-reading-target="fig-1-hold">缺失队列中的等待项还不能发出</a><p>投机引擎通过准入判断后先准备候选。队列识别本项的 confirm，随后才允许向外存发出。</p></li></ul>
   <p class="figure-evidence">原图 1、3、5、6、7；说明书归档段 0049、0050、0071、0072、0073、0075、0077、0078、0081、0082、0083、0084；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>pmap_cache_attributes</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>入口请求队列</dt><dd>122</dd></div><div><dt>控制单元和标签阵列</dt><dd>124、126</dd></div><div><dt>推测读引擎</dt><dd>128</dd></div><div><dt>等待确认的缺失队列</dt><dd>130</dd></div></dl></details>
 </figure></section><section id="filtering" class="article-section reading-chapter" aria-labelledby="filtering-title"><h2 id="filtering-title">按组命中率限制引擎活动，按请求检查发送条件</h2><p>沿图 2 的上方直接路径，标签查找继续处理每笔请求。可选的命中率门只影响推测引擎。控制单元按 group ID 统计系统缓存命中率。原图 8 的高命中率例中，跳过推测引擎可以省去候选准备活动。权利要求 22 明确写了低于阈值才准入。</p><p>通过组判断后，原图 6、7 的引擎还可以检查低延迟 QoS（LLT）、写后读依赖（RAW）、在途推测读数和总在途数。这里的 RAW 指读依赖尚未生效的旧写。是否组合所有条件取决于实施例。权利要求 2、3 另覆盖候选已在队列中时检查，失败后丢弃的顺序；权利要求 12 则写了 LLT 对入队的控制。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -132,6 +134,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-2-rat" data-reading-target="fig-2-rat">命中率统计按 group ID</a><p>请求分组可跨发起方。超过门限的组跳过推测读引擎；权利要求 22 明确只允许低于门限的组。</p></li><li><a href="#fig-2-accept" data-reading-target="fig-2-accept">LLT、RAW 和资源检查各管不同条件</a><p>LLT 是请求自身的低延迟 QoS 属性。RAW 检查避免把读越过先前尚未生效的同地址写。队列门限防止占用过多候选资源。</p></li><li><a href="#fig-2-tag-always" data-reading-target="fig-2-tag-always">标签查找一路不经命中率门</a><p>原图 7、8 即使挡住提前准备，标签查询仍进行。文献未规定这些条件未满足时普通访问如何重试。</p></li></ul>
   <p class="figure-evidence">原图 5、6、7、8；说明书归档段 0068、0072、0073、0075、0076、0077、0081、0082、0086；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00020" aria-label="原文权利要求 20">20</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00021" aria-label="原文权利要求 21">21</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00022" aria-label="原文权利要求 22">22</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>按组跟踪系统缓存命中率的单元</dt><dd>125</dd></div><div><dt>逐笔检查条件的推测读引擎</dt><dd>128</dd></div><div><dt>准入条件判定</dt><dd>146</dd></div><div><dt>按组统计并控制是否开推测引擎</dt><dd>172、176、178</dd></div></dl></details>
 </figure></section><section id="keyed-release" class="article-section reading-chapter" aria-labelledby="keyed-release-title"><h2 id="keyed-release-title">用事务标识把标签结果送回对应候选</h2><p>图 3 的缺失队列同时持有 A 和 B。A 的标签缺失产生 confirm〈A〉，只让 A 具备发往外存的资格。B 的标签命中产生 cancel〈B〉，只取消 B 的外存候选，并由系统缓存返回 B 的数据。队列可按事务 ID 匹配，在需要时也用发起方 ID。</p><p>说明书还允许发起方单独送确认或取消，取消可被实现为更高优先级。队列容量、占用时间以及候选与标签结果不同到达顺序的具体握手，在原图中没有展开。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -177,6 +180,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-identify" data-reading-target="fig-3-identify">控制消息必须标明是哪一笔</a><p>示例暂存 A、B。A 的 confirm 不改变 B 的状态。事务 ID 只在发起方范围内唯一时，标识还需纳入发起方。</p></li><li><a href="#fig-3-go" data-reading-target="fig-3-go">本项 confirm 之后才外发</a><p>A 缺失时准许 A 从队列继续送到内存控制器下游。</p></li><li><a href="#fig-3-drop" data-reading-target="fig-3-drop">命中或取消时回收候选</a><p>如果另一个请求 B 命中，则向请求方提供缓存响应并取消 B 的下游候选。请求方取消可在该实现中具有更高优先级。</p></li></ul>
   <p class="figure-evidence">原图 5、6、7；说明书归档段 0072、0075、0078、0079、0082、0083、0084；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>事务 ID，也可叫请求 ID</dt><dd>96</dd></div><div><dt>发送 confirm 与 cancel 的缓存控制单元</dt><dd>124</dd></div><div><dt>按标识管理多笔等待项的缺失队列</dt><dd>130</dd></div><div><dt>确认、取消、匹配结果和下游发送</dt><dd>156、158、160、162</dd></div></dl></details>
 </figure></section><section id="bounded-overlap" class="article-section reading-chapter" aria-labelledby="bounded-overlap-title"><h2 id="bounded-overlap-title">缩短的是确认后到下游发出的等待</h2><p>图 4 的两条路径使用相同模型输入。标签从 t0 查到 t3，资格判断和候选准备耗时两周期。提前准备在 t2 就有等待项，标签缺失时最早 t3 发到下游；若等缺失确认才从 t3 开始准备，要到 t5。若标签命中，则 t3 删除等待项，外存没有出现请求。</p><p>按相同假设复算，候选准备比标签查找长时，提前路径仍要等候选就绪。标签查找早于候选时，推测准备无法把下游发出时点提前到两者之前。计时止于下游发出，DRAM 服务时长与实际拥塞未纳入。对高命中率的组，主要代价是准备后又取消造成的本地队列活动。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -227,6 +231,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-4-enqueue" data-reading-target="fig-4-enqueue">候选在标签返回前准备完成</a><p>提前准备路径把资格检查和队列建立放在 t0–t2。此时仍是本地等待项。</p></li><li><a href="#fig-4-confirm" data-reading-target="fig-4-confirm">外存最早在 t3 得到请求</a><p>本例 t3 收到缺失确认后才发。若同一时点收到命中，删除等待项且不产生外存动作。</p></li><li><a href="#fig-4-serial" data-reading-target="fig-4-serial">等标签缺失后再准备，最早 t5 发出</a><p>对照保持同一个队列准备耗时。两周期之差来自准备工作和标签查找重叠。</p></li></ul>
   <p class="figure-evidence">原图 6、7；说明书归档段 0075、0077、0078、0081、0082、0083、0084；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9201796B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>入口队列，模型对齐的请求时点</dt><dd>122</dd></div><div><dt>允许提前保存的缺失候选</dt><dd>130</dd></div><div><dt>控制发出的缺失确认与命中取消</dt><dd>156、158</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -318,7 +323,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#split-paths">标签查找和外存候选准备可以重叠</a></li><li><a href="#filtering">按组命中率限制引擎活动，按请求检查发送条件</a></li><li><a href="#keyed-release">用事务标识把标签结果送回对应候选</a></li><li><a href="#bounded-overlap">缩短的是确认后到下游发出的等待</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#split-paths">标签查找和外存候选准备可以重叠</a></li><li><a href="#filtering">按组命中率限制引擎活动，按请求检查发送条件</a></li><li><a href="#keyed-release">用事务标识把标签结果送回对应候选</a></li><li><a href="#bounded-overlap">缩短的是确认后到下游发出的等待</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

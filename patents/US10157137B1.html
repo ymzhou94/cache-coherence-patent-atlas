@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US10157137B1 缓存路预测怎样提前取数，并挡住错误结果 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#split-tags">同一组索引找到三份数据</a></li><li><a href="#same-way-verification">把两个比较结果接到同一路的确认门</a></li><li><a href="#issue-and-return">读取与确认并行，响应只在验证后放行</a></li><li><a href="#incorrect-prediction">不一致时先拦住错路数据，再看是否要重放</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#split-tags">同一组索引找到三份数据</a></li><li><a href="#same-way-verification">把两个比较结果接到同一路的确认门</a></li><li><a href="#issue-and-return">读取与确认并行，响应只在验证后放行</a></li><li><a href="#incorrect-prediction">不一致时先拦住错路数据，再看是否要重放</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">按组做快速哈希标签比较，预测一路并提前驱动数据 MUX。同时比较标签的一部分。只有同一路的哈希与部分标签都匹配，验证信号才让数据对请求方可见；不一致时可阻止返回，并在指定条件下更新预测项、重放。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>路预测结果与部分 tag 比较结果逐路相交。只有同一路同时满足时才确认命中。<p class="xnu-citation"><a href="#fig-2-lane">图 2 · 同一路的两根比较线接到一个 AND</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0037</p></dd></div><div><dt>XNU</dt><dd>KPC 按掩码读取当前 CPU 的可配置计数器，并可同时返回 CPU 编号。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/kern/kpc_common.c#L316"><code>kpc_get_configurable_counters</code> · L316</a></p></dd></div><div><dt>关联</dt><dd>固定采样 CPU 后，可比较针对 tag 冲突的输入在程序层面的命中或周期差异。即使事件记录了最终缺失，也要有单独的比较器信号才能确认是哈希预测还是部分 tag 拒绝了该路。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="split-tags" class="article-section reading-chapter" aria-labelledby="split-tags-title"><h2 id="split-tags-title">同一组索引找到三份数据</h2><p>图 1 从地址字段出发。组索引定位哈希标签阵列、缓存状态阵列和数据阵列中的同一组。标签被分成两部分 A、B。说明书给的一种实现把 A XOR B 作为哈希标签 H；另一片阵列保留部分标签 A。行内偏移负责选取数据片段，不参与这个 XOR。</p><p>回填时，三个阵列写入已经选好的同一路。在防止同组重复有效哈希的例子里，两个有效项如果生成同一个 H，写新项的同时可清除旧哈希项的 valid。这个动作只改预测元数据；另外两片阵列仍能保留原缓存行。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -95,6 +96,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-1-xor" data-reading-target="fig-1-xor">标签两部分参与 XOR</a><p>图中沿用实施例的 XOR。组索引单独定位阵列项，不参与这个示例的哈希。</p></li><li><a href="#fig-1-hash-store" data-reading-target="fig-1-hash-store">每路一个哈希项和 valid</a><p>回填会写入新行对应的哈希项。如果同组已有相同的哈希，一个实施例清掉较早项的 valid。它没有因此逐出早先行的数据。</p></li><li><a href="#fig-1-result" data-reading-target="fig-1-result">比较电路产生一路预测</a><p>查询读出同一组的多路哈希。只对有效项匹配；没有匹配时该级不提供预测路。部分标签另送图 2 的比较。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3；说明书归档段 0023、0024、0025、0026、0028、0029、0030、0031、0032、0034；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>标签的两部分 A 和 B</dt><dd>202A、202B</dd></div><div><dt>缓存组索引</dt><dd>203</dd></div><div><dt>按路保存的哈希标签和有效状态</dt><dd>210、212</dd></div><div><dt>哈希计算与比较</dt><dd>220、230</dd></div><div><dt>部分标签和缓存状态阵列</dt><dd>310</dd></div><div><dt>按组、按路存放数据的阵列</dt><dd>130</dd></div></dl></details>
 </figure></section><section id="same-way-verification" class="article-section reading-chapter" aria-labelledby="same-way-verification-title"><h2 id="same-way-verification-title">把两个比较结果接到同一路的确认门</h2><p>预测路送入图 2 的逐路 AND。每路一根线，哈希预测与部分标签比较结果只有落到同一个路号，才会得到有效的确认路。两路分别匹配不能合成命中。</p><p>XOR 实现可从 A 和 H 恢复 B。因此同一路的 A、H 都相等时，这里比较的两部分标签也相同。两个不同标签可以单独碰撞 H，例如 (A,B)=(3,7) 和 (1,5) 都得到 4。当前请求使用第二个标签时，首个标签的路虽然可能被预测，却不能通过 A 的比较。其他哈希函数需要另核对同样条件下能否区分标签。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -136,6 +138,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-2-lane" data-reading-target="fig-2-lane">同一路的两根比较线接到一个 AND</a><p>列 j 表示固定的路号。路预测可以输出 N 位 one-hot 编码；验证端只接收同一路的结果。</p></li><li><a href="#fig-2-collide" data-reading-target="fig-2-collide">只通过哈希比较的一路无法放行</a><p>例子中两个不同标签都生成 H=4。路 2 的 H 项有效却未通过 A 比较，不能把路 3 的部分标签匹配借给路 2。</p></li><li><a href="#fig-2-recover" data-reading-target="fig-2-recover">为何 XOR 例里能确认完整标签</a><p>同一路上 A 与 H 都相同，B 可从 A XOR H 求出，因此两个标签部分都相同。一般哈希函数需另行检查和 A 组合后的可辨识性。</p></li></ul>
   <p class="figure-evidence">原图 2、3；说明书归档段 0022、0030、0031、0032、0033、0034、0035、0036、0037；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>kpc_get_configurable_counters</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>预测路的逐路信号</dt><dd>112</dd></div><div><dt>部分标签、比较器与逐路匹配结果</dt><dd>312、320、322</dd></div><div><dt>同一路位置的 AND 门</dt><dd>330</dd></div><div><dt>经验证的实际路信号</dt><dd>122</dd></div></dl></details>
 </figure></section><section id="issue-and-return" class="article-section reading-chapter" aria-labelledby="issue-and-return-title"><h2 id="issue-and-return-title">读取与确认并行，响应只在验证后放行</h2><p>图 3 依照原图 4 画出数据表、MUX、OR 规约和输出门。索引和偏移已到，MUX 可使用预测路提前选中一段数据。实际确认向量中存在置位，OR 才打开数据门。全为零时本轮数据不可见，并可由反相器给出缺失指示。该原图示例中的数据表可提供多路片段，无法据此得出只开启一路阵列或省去其余 SRAM 读出的结论。</p><p>图 4 固定请求时点 t0、预测 t1、确认 t3、阵列读两周期。预测正确时，读数据和验证重叠，返回最早在 t3。等确认才开始读要到 t5。在该模型中，早读完全隐藏了两个读取周期；确认更早到达或发生重放时，差值随之改变。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -184,6 +187,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-mux" data-reading-target="fig-3-mux">MUX 先选预测路的行片段</a><p>行内偏移选择字节位置，数据表按相同的组索引提供多路列。这个实施例先取行片段再用 MUX，专利未证明只开启一路 SRAM。</p></li><li><a href="#fig-3-reduce" data-reading-target="fig-3-reduce">只对确认向量做 OR</a><p>任何一路经过前面两项校验才给出确认信号。没有确认路则数据门关闭。反相器仍能指示本轮 miss。</p></li><li><a href="#fig-3-gate" data-reading-target="fig-3-gate">放行的是经过验证的早读结果</a><p>确认位到达前可在数据路径中开展读取；确认位为零时，不把已读的数据交给请求端。</p></li></ul>
   <p class="figure-evidence">原图 1、3、4；说明书归档段 0027、0037、0039、0040、0041、0042；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>同时提供同组行片段的数据表</dt><dd>410</dd></div><div><dt>同组各路的行片段</dt><dd>412</dd></div><div><dt>依预测路选片段的 MUX</dt><dd>420</dd></div><div><dt>数据门、确认向量 OR 规约、miss 指示反相器</dt><dd>430、440、450</dd></div><div><dt>请求数据与本次 miss 指示</dt><dd>132、133</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -233,6 +237,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-4-read-early" data-reading-target="fig-4-read-early">t1 预测路出来，启动数据读取</a><p>数据读取与标签确认可以重叠。此时响应门仍未打开。</p></li><li><a href="#fig-4-release" data-reading-target="fig-4-release">t3 确认路与早读都就绪</a><p>只有确认命中可让早读结果提交。若预测错，即使读完也不允许对请求方可见。</p></li><li><a href="#fig-4-baseline" data-reading-target="fig-4-baseline">等待确认才读数组需要再等两周期</a><p>同样的数据路径此时要等 t5。相差两周期来自这组模型时序假设。</p></li></ul>
   <p class="figure-evidence">原图 1、4、5；说明书归档段 0020、0027、0041、0042、0043、0045、0046；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>提前选路的预测信号</dt><dd>112</dd></div><div><dt>决定是否能放行的确认信号</dt><dd>122</dd></div><div><dt>数据阵列与返回数据</dt><dd>130、132</dd></div></dl></details>
 </figure></section><section id="incorrect-prediction" class="article-section reading-chapter" aria-labelledby="incorrect-prediction-title"><h2 id="incorrect-prediction-title">不一致时先拦住错路数据，再看是否要重放</h2><p>图 5 把路 2 哈希候选与路 3 的部分标签命中接到重放流程。该实施例允许使造成错误预测的项失效，把当前 H 与路 3 关联后重新发起请求。预测器没有候选而部分标签匹配时，说明书也允许补写预测项并重放。只有哈希候选而无部分标签匹配时，可以进入普通缺失处理。</p><p>部分标签同时匹配多路时，说明书未给出完整的重放候选选择逻辑。原型验证只覆盖正确命中、一个明确不同路候选及无候选的分支。标签小模型枚举了两半各 3 位时的所有查询和存储标签组合。单独比较 H 时存在碰撞；同一路的 H、A 都匹配时，比较结果与完整标签相等。</p><p>权利要求 1、13 都要求组合两次比较的结果。XOR 是权利要求 3、16 的从属限制；权利要求 9、10 进一步列出错项失效、插入新项和重放。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -272,6 +277,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-5-hold" data-reading-target="fig-5-hold">先阻止把错路数据交给请求方</a><p>路 2 已被投机读取。确认向量没有置位，所以原图 4 的数据输出门不会放行。</p></li><li><a href="#fig-5-repair" data-reading-target="fig-5-repair">部分标签给出不同的路时更新哈希项</a><p>所示变体使造成错误预测的路 2 项失效，把当前 H 与路 3 关联，再把原请求发回流水线。若预测器没有给出路，且部分标签给出一路，也可填入并重放。</p></li><li><a href="#fig-5-miss" data-reading-target="fig-5-miss">没有部分标签的候选可走缺失处理</a><p>在说明书的这一分支，哈希有候选而部分标签没有匹配，可以作为缓存缺失处理。部分标签多路匹配时如何选候选，原文未给完整实现。</p></li></ul>
   <p class="figure-evidence">原图 2、3、4、5；说明书归档段 0027、0030、0037、0038、0042、0046；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10157137B1/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>保存和修正的哈希标签项</dt><dd>210、212</dd></div><div><dt>部分标签比较器与匹配路</dt><dd>320、322</dd></div><div><dt>确认门与数据输出门</dt><dd>330、430</dd></div><div><dt>重放重新经过预测、标签和数据流水线</dt><dd>110、120、130</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -331,7 +337,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#split-tags">同一组索引找到三份数据</a></li><li><a href="#same-way-verification">把两个比较结果接到同一路的确认门</a></li><li><a href="#issue-and-return">读取与确认并行，响应只在验证后放行</a></li><li><a href="#incorrect-prediction">不一致时先拦住错路数据，再看是否要重放</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#split-tags">同一组索引找到三份数据</a></li><li><a href="#same-way-verification">把两个比较结果接到同一路的确认门</a></li><li><a href="#issue-and-return">读取与确认并行，响应只在验证后放行</a></li><li><a href="#incorrect-prediction">不一致时先拦住错路数据，再看是否要重放</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

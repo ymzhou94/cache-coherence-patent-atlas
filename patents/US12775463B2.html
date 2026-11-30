@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12775463B2 分层 store 队列的预解析与数据转发 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#queues">两个队列按可用槽位和指令年龄分工</a></li><li><a href="#resolve">次级队列在等空位时可以先做地址工作</a></li><li><a href="#bytes">逐字节决定从队列转发还是等待回填</a></li><li><a href="#two-pass">次级命中后先留索引，再重发取数</a></li><li><a href="#pid">为什么次级队首还要等待指定的主队列槽位</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#queues">两个队列按可用槽位和指令年龄分工</a></li><li><a href="#resolve">次级队列在等空位时可以先做地址工作</a></li><li><a href="#bytes">逐字节决定从队列转发还是等待回填</a></li><li><a href="#two-pass">次级命中后先留索引，再重发取数</a></li><li><a href="#pid">为什么次级队首还要等待指定的主队列槽位</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">主队列容纳较老的 store，负责向缓存提交和并行转发。主队列满时，次级队列暂存较年轻的 store，并可提前解析地址。转入主队列后再执行写入；发生 load 命中时，次级队列也有独立的重放和转发路径。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>主 store 队列无空位时，次级队列可在转入前开始解析排在最前的 store 地址。<p class="xnu-citation"><a href="#us12775463b2-fig-2-pre">图 2 · 次级队列地址预解析</a> · <a href="#claim-9">权利要求 9</a> · 说明书归档段 0054</p></dd></div><div><dt>XNU</dt><dd>pmap 把测试页的 VA、PA 和访问权限交给 pmap_enter_options_internal 建立映射。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L6308"><code>pmap_enter_options_internal</code> · L6308</a></p></dd></div><div><dt>关联</dt><dd>可先固定映射并控制是否已有翻译，再改变 store 压力。页表记录给出了预解析的输入条件，队列中哪笔 store 在主队列让出空位前取得 PA 仍不可见。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="queues" class="article-section reading-chapter" aria-labelledby="queues-title"><h2 id="queues-title">两个队列按可用槽位和指令年龄分工</h2><p>原图 1 先给主队列的最后一格放入一个 store，随后请求进入次级队列。主队列向缓存提交并释放槽位后，次级队列最老的 store 可转入主队列。原图 3 展开为主队列的两组存储体与次级队列的一组存储体，队首指针找到最老项，队尾指针指向下一个可用项。部分实现记录将来应进入的主队列条目标识 PID，特定目标槽位尚未释放时可继续等待。</p><p>快转发的成本来自同时为多个 load 搜索 store 地址、字节覆盖和数据。说明书给出典型示例，主队列转发约四个时钟周期，次级约十一个时钟周期。这是该实施例的转发延迟口径；原图 5B 还有一条画到第 16 拍的重放流水示例，图 4 分别标注事件阶段。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -85,6 +86,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12775463b2-fig-1-primary" data-reading-target="us12775463b2-fig-1-primary">主 store 队列</a><p>主队列的两组存储体可并行访问。其 load 流水能为不同 load 同时寻找对应的较老 store。</p></li><li><a href="#us12775463b2-fig-1-secondary" data-reading-target="us12775463b2-fig-1-secondary">次级 store 队列</a><p>次级队列只有一组存储体和一条搜索流水的例子。它用较简化的电路承担新增容量。</p></li><li><a href="#us12775463b2-fig-1-move" data-reading-target="us12775463b2-fig-1-move">转入后可提交</a><p>主队列放出空位后，可按次级队首和目标槽位标识决定是否转入。并非只要任意一个位置空了就能转入指定槽。</p></li><li><a href="#us12775463b2-fig-1-cache" data-reading-target="us12775463b2-fig-1-cache">缓存数据阵列</a><p>执行向缓存写入的路径出自主队列。两个队列均可以为 load 提供 store 数据。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3、6、7；说明书归档段 0017、0018、0019、0022、0023、0024、0025、0026、0029、0030、0031、0032、0033、0034、0038、0039、0040、0043、0045、0046、0047、0085、0086、0087、0088、0095、0096；权利要求 1、3、4、5、6、7、9、10、11、15、16、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>主 store 队列／次级 store 队列</dt><dd>110/120</dd></div><div><dt>缓存数据阵列</dt><dd>130</dd></div><div><dt>主队列的并行 load 流水</dt><dd>250a–250c</dd></div><div><dt>次级队列的单条 load 流水</dt><dd>255</dd></div><div><dt>主队列的两组存储体／次级队列的一组存储体</dt><dd>310a/310b/320</dd></div><div><dt>主队列条目标识 PID</dt><dd>323</dd></div><div><dt>队首／队尾指针</dt><dd>330/335</dd></div></dl></details>
 </figure></section><section id="resolve" class="article-section reading-chapter" aria-labelledby="resolve-title"><h2 id="resolve-title">次级队列在等空位时可以先做地址工作</h2><p>发射后，直接进入主队列的 store 在主队列地址解析阶段确定物理地址，然后进入非推测写入、完成与退休。进入次级队列的 store 可先把虚拟地址交给次级解析阶段。图 2 的两条迁移分支取决于转移时解析是否已经完成，确定了物理地址就进入主队列写入阶段，否则进入主队列地址解析阶段补完。</p><p>假设 store 进入次级后还要等 t 拍才能取得主队列空位，地址解析需要 r 拍。若解析能立即开始并与等待完全重叠，在这个简化模型中，从入次级到地址和主槽同时可用的等待由 t+r 拍缩短为 max(t,r) 拍，少等 min(t,r) 拍。模型忽略迁移和端口仲裁。说明书没有为原图 4 标固定的阶段时钟数。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -122,6 +124,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12775463b2-fig-2-direct" data-reading-target="us12775463b2-fig-2-direct">分配到主队列</a><p>当发射时主队列有槽位，store 直接分配在主队列，再进入它的地址解析阶段。</p></li><li><a href="#us12775463b2-fig-2-pre" data-reading-target="us12775463b2-fig-2-pre">次级队列地址预解析</a><p>次级队列等旧 store 腾出主槽时，可以先启动地址解析。图中横竖位置区分路径，距离不代表时钟周期。</p></li><li><a href="#us12775463b2-fig-2-transfer" data-reading-target="us12775463b2-fig-2-transfer">将 store 转入主队列</a><p>目标主槽可用后才转移。解析未完成时改走主队列地址解析，资源仍不足时实施例延迟该动作。</p></li><li><a href="#us12775463b2-fig-2-exec" data-reading-target="us12775463b2-fig-2-exec">主队列执行、完成与退休</a><p>来到主队列的 store 才能发出写命令。原图 4 分别列出发写、等待成功与退休阶段。</p></li></ul>
   <p class="figure-evidence">原图 4、6；说明书归档段 0049、0050、0051、0052、0053、0054、0055、0056、0084、0085、0086、0087、0088、0090；权利要求 1、2、3、8、9、10、12、13、14、15、16、17、18、19</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>pmap_enter_options_internal</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>分派／发射</dt><dd>405/410</dd></div><div><dt>分配到主队列／次级队列</dt><dd>415/420</dd></div><div><dt>主队列地址解析／次级队列地址预解析</dt><dd>425a/425b</dd></div><div><dt>将 store 转入主队列</dt><dd>430</dd></div><div><dt>非推测写入、等待完成、退休</dt><dd>440/445/450</dd></div></dl></details>
 </figure></section><section id="bytes" class="article-section reading-chapter" aria-labelledby="bytes-title"><h2 id="bytes-title">逐字节决定从队列转发还是等待回填</h2><p>load 请求所需的字节可分散在早于该 load 的不同 store 和缓存中。多来源命中时，先覆盖更新的在途 store 字节，缓存补足其余字节。表 3 按原图 5A 的八种情况把覆盖与动作配对。两级队列合在一起仍缺字节且缓存缺失时，load 等待缓存行回填，通过重放路径重新执行。</p><p>次级队列中有多个匹配 store 时，原图 5A 让单转发通路分多次提取。原图 5B 另有可把一对奇偶条目标识都复制到 SAS 的实施例；何时可同时匹配受源条目布局限制。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -138,6 +141,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="load 请求的字节覆盖怎样决定转发与重放"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">主队列</th><th scope="col">次级队列</th><th scope="col">缓存</th><th scope="col">load 的处理</th></tr></thead><tbody><tr id="fig-3-p-full"><th scope="row">全命中</th><td>无</td><td>不限</td><td>主队列直接转发</td></tr><tr id="fig-3-p-wait"><th scope="row">部分命中</th><td>无</td><td>缺失</td><td>等待回填，在主队列重放路径等待</td></tr><tr id="fig-3-p-part"><th scope="row">部分命中</th><td>无</td><td>命中</td><td>主队列字节覆盖对应的缓存字节</td></tr><tr id="fig-3-s-full"><th scope="row">不限</th><td>单个 store 覆盖全部</td><td>不限</td><td>从次级队列直接转发</td></tr><tr id="fig-3-s-part"><th scope="row">无</th><td>单个 store 部分覆盖</td><td>命中</td><td>次级字节覆盖对应的缓存字节</td></tr><tr id="fig-3-both-wait"><th scope="row">部分或无</th><td>部分；两级合并仍不全</td><td>缺失</td><td>等待回填，在两级队列的重放路径等待</td></tr><tr id="fig-3-both-full"><th scope="row">部分命中</th><td>部分；两级合并覆盖全部</td><td>不限</td><td>合并两级队列各自转发的数据</td></tr><tr id="fig-3-s-multi"><th scope="row">不限</th><td>需要多个 store 才覆盖全部</td><td>不限</td><td>在次级路径多次重放逐项取数</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-p-part" data-reading-target="fig-3-p-part">部分命中</a><p>主队列部分命中且缓存行已存在时，用主队列中较新的字节覆盖缓存结果。</p></li><li><a href="#fig-3-both-wait" data-reading-target="fig-3-both-wait">部分或无</a><p>两级队列联合仍缺字节且缓存缺失，等待回填后重新发射 load。</p></li><li><a href="#fig-3-s-multi" data-reading-target="fig-3-s-multi">不限</a><p>次级多项才能盖齐所需字节时，单条 load 流水可多次重放，逐项取数。</p></li></ul>
   <p class="figure-evidence">原图 2、5A、7；说明书归档段 0030、0031、0032、0033、0034、0057、0058、0059、0060、0061、0062、0063、0064、0065、0066、0067、0068、0069、0094、0095、0096、0097；权利要求 5、6、7</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">1 项</span></summary><dl><div><dt>原图 5A 的八个覆盖组合，按表 3 的行序</dt><dd>501–508</dd></div></dl></details>
 </figure></section><section id="two-pass" class="article-section reading-chapter" aria-labelledby="two-pass-title"><h2 id="two-pass-title">次级命中后先留索引，再重发取数</h2><p>原图 5B 的 store 累积辅助缓冲（store-accumulate sidecar，SAS）用于保存与 load 匹配的次级队列条目标识，部分实现也可保存数据；图 4 绘出仅保存标识的版本。</p><p>第一次遍历在第 7 拍定位命中 store 并分配 SAS；load 随后进入重放路径，于第 10 拍重新发射并沿记录的标识读取数据。SAS 在第 10 拍释放、第 11 拍失效，原图后段还包含本次重放的其余流水阶段。</p><p>如果另一条 load 在 SAS 占用期间也命中次级队列，说明书让更老的 load 优先。较年轻的 load 留在重放内容可寻址存储器（replay CAM），也可能被抢占后放回重放队列。这样次级队列无需为每一个并发 load 加一套搜索和取数通路，代价是排队与重放增加延迟。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -222,6 +226,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12775463b2-fig-4-lookup" data-reading-target="us12775463b2-fig-4-lookup">第一遍查找</a><p>原图 5B 的第 7 拍发现次级队列命中，在 SAS 保存用于重放的标识。这里没有假定 SAS 保存数据。</p></li><li><a href="#us12775463b2-fig-4-replay" data-reading-target="us12775463b2-fig-4-replay">第二遍重放</a><p>第 10 拍对应 load 再次发射并按标识访问次级队列条目；原图在第 15、16 拍另有转发流水标记，不可将 SAS 释放等同于消费指令已取得数据。</p></li><li><a href="#us12775463b2-fig-4-sas" data-reading-target="us12775463b2-fig-4-sas">SAS 状态</a><p>进第 7 拍时由未分配变为有效，第 10 拍标记释放，第 11 拍开始无效。若另一条 load 同时命中，可按年龄让老 load 优先。</p></li></ul>
   <p class="figure-evidence">原图 2、5B、7；说明书归档段 0029、0033、0034、0070、0071、0072、0073、0074、0075、0076、0077、0095、0096、0097、0098；权利要求 5、6</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>store 累积辅助缓冲 SAS</dt><dd>530</dd></div><div><dt>保存给重放使用的源 store 标识</dt><dd>545f</dd></div><div><dt>次级队列 load 的重放 CAM</dt><dd>265</dd></div></dl></details>
 </figure></section><section id="pid" class="article-section reading-chapter" aria-labelledby="pid-title"><h2 id="pid-title">为什么次级队首还要等待指定的主队列槽位</h2><p>图 5 以原图 3 的迁移为例。次级队首指向最老 store，其中的主队列条目标识（PID）指明目标是主队列存储体 A 的一个槽位。控制器从两组主队列分别取得队尾位置，检查 PID 所指位置是否为可写槽位。图示时 A 的队尾恰好匹配，完成迁移后该 store 成为主队列中最年轻的一项。</p><p>若主队列有其他空位，而 PID 指定位置没空，说明书允许继续让次级请求等待。这个约束用于维持程序顺序，即使部分 store 的退休或清除顺序出现变化。独立权项只要求主队列有容量且次级非空后可以迁移；PID 匹配属于说明书的实现选择。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -259,6 +264,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12775463b2-fig-5-secondary" data-reading-target="us12775463b2-fig-5-secondary">次级队列最老 store</a><p>次级队首选择最老 store。用 PID 保留它在主队列中的预定位置。</p></li><li><a href="#us12775463b2-fig-5-judge" data-reading-target="us12775463b2-fig-5-judge">迁移位置检查</a><p>取两个存储体的队尾状态并查对应位置。PID 对应存储体 A 时，B 的空位不能代替。</p></li><li><a href="#us12775463b2-fig-5-write" data-reading-target="us12775463b2-fig-5-write">匹配 A，写入该槽</a><p>源图例的存储体 A 队尾恰好匹配，写入后已转入队列，不等于该 store 已提交到缓存。</p></li></ul>
   <p class="figure-evidence">原图 3、6；说明书归档段 0038、0039、0040、0041、0042、0043、0044、0045、0046、0047、0048、0086、0088、0089；权利要求 1、4、7、10、11、16、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>主队列存储体 A/B</dt><dd>310a/310b</dd></div><div><dt>次级队列的存储体</dt><dd>320</dd></div><div><dt>次级队首中持有的主队列条目标识 PID</dt><dd>323b</dd></div><div><dt>次级队首</dt><dd>330c</dd></div><div><dt>主队列两组存储体的队尾</dt><dd>335a/335b</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -325,7 +331,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#queues">两个队列按可用槽位和指令年龄分工</a></li><li><a href="#resolve">次级队列在等空位时可以先做地址工作</a></li><li><a href="#bytes">逐字节决定从队列转发还是等待回填</a></li><li><a href="#two-pass">次级命中后先留索引，再重发取数</a></li><li><a href="#pid">为什么次级队首还要等待指定的主队列槽位</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#queues">两个队列按可用槽位和指令年龄分工</a></li><li><a href="#resolve">次级队列在等空位时可以先做地址工作</a></li><li><a href="#bytes">逐字节决定从队列转发还是等待回填</a></li><li><a href="#two-pass">次级命中后先留索引，再重发取数</a></li><li><a href="#pid">为什么次级队首还要等待指定的主队列槽位</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

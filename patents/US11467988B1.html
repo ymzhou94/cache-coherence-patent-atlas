@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11467988B1 让 AP 实时内存请求按 DRAM 粒度成组发出 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#granule">粒度与内存控制器的地址映射有关</a></li><li><a href="#arbitration">组内的各请求仍逐笔消耗信用</a></li><li><a href="#early-end">短组在超时或地址断开时释放</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#granule">粒度与内存控制器的地址映射有关</a></li><li><a href="#arbitration">组内的各请求仍逐笔消耗信用</a></li><li><a href="#early-end">短组在超时或地址断开时释放</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">内存控制器按 DRAM bank group 和可访问数据量定义 MFG。实时代理累积指向同一控制器的连续物理地址请求并标记组尾。片上仲裁在有 credit 时继续发送本组，短组可在超时或地址不连续时提前结束。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>实时代理将相邻访存累积到控制器规定的内存提取粒度，再成组发送。<p class="xnu-citation"><a href="#us11467988b1-fig-1-source">图 1 · AP 内实时代理先整理请求</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0022</p></dd></div><div><dt>XNU</dt><dd>对于启用显式缓存清理的非一致性 DMA，IODMACommand 按缓冲区偏移和长度清理对应范围。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IODMACommand.cpp#L905"><code>kIOMemoryIncoherentIOStore</code> · L905</a></p></dd></div><div><dt>关联</dt><dd>保持一致性选项、帧周期和传输总量，只改变缓冲区起始对齐，可比较驱动任务的完成时间。DMA 字节范围没有携带组尾，需从 fabric 观察请求如何跨 MFG 边界和何时获得仲裁。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="granule" class="article-section reading-chapter" aria-labelledby="granule-title"><h2 id="granule-title">粒度与内存控制器的地址映射有关</h2><p>0011–0017 将 application processors 的 CPU complex、显示等片上实时代理、共享 fabric 与 LPDDR 控制器放在同一 SoC。0054–0056 明确手机电池和移动 DRAM 示例，本篇处理 AP 图像、显示等实时流对共享内存的 QoS。</p><p>图 1 从 MFG 配置和实时数据两条路径说明请求如何流动。控制器定义访问粒度，源代理按目标控制器查表。片上仲裁器也可保存相同配置。不同内存控制器接的 DRAM 不同，可能需要不同的粒度。</p><p>图 2 以说明书的 1 KiB 算例对应四个 bank group。每个组的 256 B 是该示例条件。控制器采用自己的地址映射或可选哈希，把连续物理地址转换为 bank 和 bank group 的请求。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -85,6 +86,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11467988b1-fig-1-source" data-reading-target="us11467988b1-fig-1-source">AP 内实时代理先整理请求</a><p>例如显示读流从本地队列取出请求。针对不同目标控制器的流可有不同 MFG。</p></li><li><a href="#us11467988b1-fig-1-arb" data-reading-target="us11467988b1-fig-1-arb">维持组的仲裁在片上 fabric 节点执行</a><p>仲裁器也可保存每控制器的 MFG，并用组尾标志识别同一组请求的边界。</p></li><li><a href="#us11467988b1-fig-1-control" data-reading-target="us11467988b1-fig-1-control">控制器以 DRAM 组织确定 MFG</a><p>该值可在启动配置。说明书允许软件写表。AP 的普通 CPU 请求不因此自动归为 RT。</p></li></ul>
   <p class="figure-evidence">原图 1、2、5；说明书归档段 0011、0014、0017、0018、0020、0021、0022、0023、0024、0025、0026、0036、0037、0038、0039；权利要求 1、4、5、6、7、16、20</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>kIOMemoryIncoherentIOStore</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>源端粒度表</dt><dd>原图 2 · 225</dd></div><div><dt>仲裁侧粒度表</dt><dd>原图 2 · 237A–N</dd></div><div><dt>内存控制器</dt><dd>原图 2 · 240A–N</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -123,6 +125,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11467988b1-fig-2-map" data-reading-target="us11467988b1-fig-2-map">连续物理地址经内存控制器映射</a><p>控制器可用可选的地址哈希扩散连续地址。这里省略通道与 rank，专门画 bank group 映射约束。</p></li><li><a href="#us11467988b1-fig-2-g0" data-reading-target="us11467988b1-fig-2-g0">bank group 只是可分散负载的一个维度</a><p>同一组中有多个 bank。图示选取各组中的一个 bank 吸收本组的一部分，并不指定实际 LPDDR 地址位。</p></li><li><a href="#us11467988b1-fig-2-g3" data-reading-target="us11467988b1-fig-2-g3">四个组构成该实施例的粒度</a><p>说明书给出 4 × 256 B 示例。它说明 MFG 与存储器组织有关，换控制器或 DRAM 可有不同 MFG。</p></li></ul>
   <p class="figure-evidence">原图 3、5；说明书归档段 0017、0018、0024、0027、0028、0029、0030、0036、0037；权利要求 3、9、13、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>访问控制与可选地址哈希</dt><dd>原图 3 · 315、320</dd></div><div><dt>bank group</dt><dd>原图 3 · 340A–N</dd></div><div><dt>MFG 对应算例</dt><dd>原图 5 · 505 及说明书</dd></div></dl></details>
 </figure></section><section id="arbitration" class="article-section reading-chapter" aria-labelledby="arbitration-title"><h2 id="arbitration-title">组内的各请求仍逐笔消耗信用</h2><p>仲裁器接收一个组后，看到尚未到 EoM 时在每次 credit 允许时继续选本组。图 3 以四份请求呈现这个等待边界。权利要求 8 和 17 进一步要求其他 MFG 要等到本组转发完再参加竞争。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -157,6 +160,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11467988b1-fig-3-start" data-reading-target="us11467988b1-fig-3-start">选中非组尾的首个请求</a><p>图示从完整 MFG 已进入队列开始。组可有不同请求大小，因此组尾标志直接描述边界。</p></li><li><a href="#us11467988b1-fig-3-stall" data-reading-target="us11467988b1-fig-3-stall">credit 暂缺时暂停发包</a><p>组内连发仍受流控。在权利要求 8、17 的策略下，不释放对其他 MFG 的仲裁资格。</p></li><li><a href="#us11467988b1-fig-3-end" data-reading-target="us11467988b1-fig-3-end">发送带 EoM 的最后一个请求</a><p>仲裁器重新允许其他组竞争。是否采用同样限制处理非实时请求取决于具体队列和仲裁策略。</p></li></ul>
   <p class="figure-evidence">原图 4、8；说明书归档段 0031、0033、0034、0048、0049、0050；权利要求 7、8、16、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>实时队列四请求</dt><dd>原图 4 · 425A–425D</dd></div><div><dt>EoM 字段</dt><dd>原图 4 · 427</dd></div><div><dt>选择器</dt><dd>原图 4 · 430</dd></div></dl></details>
 </figure></section><section id="early-end" class="article-section reading-chapter" aria-labelledby="early-end-title"><h2 id="early-end-title">短组在超时或地址断开时释放</h2><p>积累能让控制器获得一组更容易分散到多个 bank group 的请求，但也会让首个请求等待。图 4 对齐满额条件、地址连续性和超时。也可以让已有 EoM 覆盖入队，直接发送短组。</p><p>评价 AP 的显示和 CPU 并发时，应分别计量实时流的首请求到完成延迟及组有效数据率，并观察普通访存尾延迟。较大的 MFG 只有在地址分布与控制器策略匹配、且业务能容忍累积等待时才有收益。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -189,6 +193,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11467988b1-fig-4-measure" data-reading-target="us11467988b1-fig-4-measure">先按目的控制器选择粒度</a><p>目标变化不能把别的控制器请求的字节相加。积累时同时检查连续物理地址。</p></li><li><a href="#us11467988b1-fig-4-full" data-reading-target="us11467988b1-fig-4-full">总数据量满足粒度时提交</a><p>按当前目标的 MFG 收齐后发送，在最后一个请求标识 EoM。</p></li><li><a href="#us11467988b1-fig-4-short" data-reading-target="us11467988b1-fig-4-short">不连续或超时可结束短组</a><p>短组避免对下一请求无限等待。说明书还允许既有显式 EoM 覆盖入队；这条路径与满额提交有不同触发。</p></li></ul>
   <p class="figure-evidence">原图 6、7、9；说明书归档段 0022、0023、0040、0041、0042、0043、0046、0047、0051、0052、0053、0054；权利要求 1、2、4、5、11、12、14、15、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>等待并检测阈值</dt><dd>原图 6 · 625、630</dd></div><div><dt>检查物理地址</dt><dd>原图 6 · 635</dd></div><div><dt>组尾覆盖入队</dt><dd>原图 9 · 915、925</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -246,7 +251,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#granule">粒度与内存控制器的地址映射有关</a></li><li><a href="#arbitration">组内的各请求仍逐笔消耗信用</a></li><li><a href="#early-end">短组在超时或地址断开时释放</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#granule">粒度与内存控制器的地址映射有关</a></li><li><a href="#arbitration">组内的各请求仍逐笔消耗信用</a></li><li><a href="#early-end">短组在超时或地址断开时释放</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

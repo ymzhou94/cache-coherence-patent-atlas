@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11934265B2 按物理位置跟踪系统缓存的可纠错错误 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#controller">错误记录放在知道物理通道地址的控制器</a></li><li><a href="#counting">按地址的次数与整个记录表的占用各有信号</a></li><li><a href="#uncorrectable">不可纠错事件保留不可用数据的来源</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#controller">错误记录放在知道物理通道地址的控制器</a></li><li><a href="#counting">按地址的次数与整个记录表的占用各有信号</a></li><li><a href="#uncorrectable">不可纠错事件保留不可用数据的来源</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">系统缓存控制器为可纠错错误按位置累加计数。单位置的次数阈值和有效条目的占用阈值独立产生信号。不可纠错错误可以使用另一个不按地址聚合的日志，记录地址、client 和来源。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>系统缓存的 CE tracker 按物理位置累计可纠错事件，达到对应门槛后通知处理器。<p class="xnu-citation"><a href="#us11934265b2-fig-1-ce">图 1 · CE tracker 按位置汇总次数</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0049</p></dd></div><div><dt>XNU</dt><dd>XNU 在 Apple ARM64 配置中定义分别代表 L2 数据单比特和双比特 ECC 错误的状态位。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/proc_reg.h#L2784"><code>L2CERRSTS_DATSBEESV</code> · L2784</a></p></dd></div><div><dt>关联</dt><dd>读取错误来源层级可以把 L2 自身的错误报告与系统缓存的消息分开。要验证 CE 累积与告警，需系统缓存位置键、计数与通知，L2 位定义没有公开这些量。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="controller" class="article-section reading-chapter" aria-labelledby="controller-title"><h2 id="controller-title">错误记录放在知道物理通道地址的控制器</h2><p>0036–0038 给出低功耗移动 LPDDR5 目标。0075–0078、0084 和原图 13 写明 CPU complex、fabric、显示及系统缓存/内存控制器的 AP 实现，0085 列出手机设备。</p><p>图 1 对齐带错误状态的数据路径。DRAM 的错误信息可经内存控制器报告，缓存和一致性响应也能携带错误来源。系统缓存控制器可以看到物理通道地址，因此适合把重复发生的可纠错错误与同一位置关联。</p><p>说明书还讨论 demand scrub。DRAM 读出时可能把数据纠正后返回，但存储单元尚未改写。控制器可触发内存内部读、纠错、写回。该修复路径与以下权项的 CE 计数、告警相互独立。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -86,6 +87,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11934265b2-fig-1-events" data-reading-target="us11934265b2-fig-1-events">多路错误在缓存控制器汇合</a><p>输入源可为 DRAM 数据、系统缓存数据，以及附带 poison 的 snoop 响应。某些项的物理通道地址只在此能看到。</p></li><li><a href="#us11934265b2-fig-1-ce" data-reading-target="us11934265b2-fig-1-ce">CE tracker 按位置汇总次数</a><p>纠错后的数据仍可使用，跟踪条目记录此位置上的可纠错事件次数和近期 client。</p></li><li><a href="#us11934265b2-fig-1-ue" data-reading-target="us11934265b2-fig-1-ue">UE logger 记录导致不可纠错事件的来源</a><p>可记录内存、缓存或 snoop 响应。该日志实施例没有 CE 表那样的同地址聚合。</p></li><li><a href="#us11934265b2-fig-1-software" data-reading-target="us11934265b2-fig-1-software">处理器得到阈值或日志信息</a><p>固件或 OS 可读取记录。离线页等处置由软件另行决定。</p></li></ul>
   <p class="figure-evidence">原图 4、6、13；说明书归档段 0010、0024、0025、0029、0030、0048、0049、0050、0051、0075、0076、0077、0084；权利要求 1、6、7、8、11</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>L2CERRSTS_DATSBEESV</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>系统缓存控制器</dt><dd>原图 6 · 410</dd></div><div><dt>不可纠错日志</dt><dd>原图 6 · 610</dd></div><div><dt>可纠错追踪表</dt><dd>原图 6 · 620</dd></div></dl></details>
 </figure></section><section id="counting" class="article-section reading-chapter" aria-labelledby="counting-title"><h2 id="counting-title">按地址的次数与整个记录表的占用各有信号</h2><p>图 2 从一个新 CE 到达开始。已存在的地址只累加该位置的计数，新地址需要分配硬件条目。位置次数达到门槛时报告地址。有效条目的数量达到另一门槛时，软件获知剩余的记录空间有限。</p><p>图 3 把这两种触发排到不同事件上。软件在记录可见后可以读快照、转存并选择性清理。表容量耗尽可能使新位置未被记录，阈值选择须兼顾软件处理速率。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -121,6 +123,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11934265b2-fig-2-tag" data-reading-target="us11934265b2-fig-2-tag">地址比较决定走哪一支</a><p>有的实现用物理地址的部分位作 CAM tag。必须先判断有效条目是否匹配。</p></li><li><a href="#us11934265b2-fig-2-hit" data-reading-target="us11934265b2-fig-2-hit">已有位置只加计数</a><p>该位置计数超过策略阈值时，向处理器报告该位置。client 字段在示例中可更新为最新来源。</p></li><li><a href="#us11934265b2-fig-2-miss" data-reading-target="us11934265b2-fig-2-miss">新地址尝试分配条目</a><p>分配成功后统计 valid 占用。表已经满时，说明书允许新地址事件未被跟踪。</p></li></ul>
   <p class="figure-evidence">原图 8A、8B、9；说明书归档段 0054、0055、0056、0057、0058、0059、0060、0061；权利要求 1、2、5、12、13、16、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>CE 字段表</dt><dd>原图 8A · 620</dd></div><div><dt>两类硬件信号</dt><dd>原图 8B · 410、620</dd></div><div><dt>命中、分配、计数</dt><dd>原图 9 · 920–960</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -156,6 +159,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11934265b2-fig-3-count" data-reading-target="us11934265b2-fig-3-count">同位置 P 的多次事件合并到一项</a><p>可纠错次数达到位置阈值时报告地址 P。此时不依赖表被填满。</p></li><li><a href="#us11934265b2-fig-3-capacity" data-reading-target="us11934265b2-fig-3-capacity">首次在多个位置发现 CE 才会提高占用</a><p>Q、R 各占一个有效条目。这里让其满足单独的占用门槛，只作事件次序例。</p></li><li><a href="#us11934265b2-fig-3-clear" data-reading-target="us11934265b2-fig-3-clear">软件读记录后可以释放所选条目</a><p>记录有可见性条件。也可先把快照转存，再使原条目无效；原文不要求释放全部。</p></li></ul>
   <p class="figure-evidence">原图 8B、9、10；说明书归档段 0056、0057、0058、0059、0060、0061、0062、0063；权利要求 1、2、3、4、12、13、14</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>可纠错跟踪表</dt><dd>原图 8A · 620</dd></div><div><dt>有效占用阈值</dt><dd>原图 8B</dd></div><div><dt>读和释放</dt><dd>原图 10 · 1020、1030</dd></div></dl></details>
 </figure></section><section id="uncorrectable" class="article-section reading-chapter" aria-labelledby="uncorrectable-title"><h2 id="uncorrectable-title">不可纠错事件保留不可用数据的来源</h2><p>图 4 画 UE 的记录字段和无空条目时的分支。事件可来自 DRAM、系统缓存或携带 poison 的 snoop 响应。日志可以保留物理地址但不拿它做合并，便于区分多个事件及其来源。</p><p>处理器软件可按位置和错误类型选择是否离线页等措施。判断重复报错是否来自同一个单元，要结合通道地址、读返回状态和时间窗口。单个阈值触发不等同于已判定永久硬件故障。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -194,6 +198,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us11934265b2-fig-4-from-mem" data-reading-target="us11934265b2-fig-4-from-mem">DRAM、缓存或 snoop 响应可作为来源标识</a><p>有的 snoop 返回被其他缓存拥有且标为不可信的数据。日志保存来源标识而不是把所有 UE 归为 DRAM 单元。</p></li><li><a href="#us11934265b2-fig-4-log" data-reading-target="us11934265b2-fig-4-log">事件日志条目不必做同地址聚合</a><p>有些实施例按事件记，条目包含有效、物理地址、client 和编码来源。</p></li><li><a href="#us11934265b2-fig-4-of" data-reading-target="us11934265b2-fig-4-of">没有空条目时记录 overflow</a><p>标志可保持到软件清除。读取、清理和对数据或页采取措施是不同动作。</p></li></ul>
   <p class="figure-evidence">原图 4、6、7；说明书归档段 0030、0031、0048、0049、0052、0053、0054、0074；权利要求 6、7、8、9、10、15、19、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>不可纠错日志</dt><dd>原图 6、7 · 610</dd></div><div><dt>snoop 源和 cache 路径</dt><dd>原图 4 · 410、420</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -251,7 +256,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#controller">错误记录放在知道物理通道地址的控制器</a></li><li><a href="#counting">按地址的次数与整个记录表的占用各有信号</a></li><li><a href="#uncorrectable">不可纠错事件保留不可用数据的来源</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#controller">错误记录放在知道物理通道地址的控制器</a></li><li><a href="#counting">按地址的次数与整个记录表的占用各有信号</a></li><li><a href="#uncorrectable">不可纠错事件保留不可用数据的来源</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

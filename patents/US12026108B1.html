@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12026108B1 带宽很低时，访存延迟也能触发缓存升档 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#cache-state">分别处理带宽和延迟反馈</a></li><li><a href="#measure">确认慢的是哪段访存路径</a></li><li><a href="#filters">升档和降档的窗口长度由谁选择</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#cache-state">分别处理带宽和延迟反馈</a></li><li><a href="#measure">确认慢的是哪段访存路径</a></li><li><a href="#filters">升档和降档的窗口长度由谁选择</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">对可调频的缓存层级分别生成带宽和延迟运行点请求。低并发访问的延迟够高时，延迟路径可单独请求升档。状态控制器再综合两个请求决定缓存运行点。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>延迟控制器可只用读请求、高优先级请求或指定虚拟通道的延迟，单独产生升档请求。<p class="xnu-citation"><a href="#us12026108b1-fig-1-latency">图 1 · 延迟控制器</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0026</p></dd></div><div><dt>XNU</dt><dd>XNU 的 same_pri_latency 从最近一次基础优先级变化算到当前切换时刻，必要时从线程最后就绪算起。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/kern/sched_prim.c#L2940"><code>same_pri_latency</code> · L2940</a></p></dd></div><div><dt>关联</dt><dd>该计时能把调度等待从端到端时延里分开。专利投票需要请求发出到数据返回的时间，CPU 调度等待的统计窗口与之不同。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="cache-state" class="article-section reading-chapter" aria-labelledby="cache-state-title"><h2 id="cache-state-title">分别处理带宽和延迟反馈</h2><p>原图 8 给出电池供电的移动 SoC。说明书归档段 0049–0053 明确，AP 的 CPU complex、GPU 或两者可以提供延迟信息，缓存／内存控制器据此调节 memory cache 的性能状态。</p><p>请求量小的依赖链也可能被加载延迟限制。图 1 把缓存运行点控制画在 AP 的返回路径之外。CPU 或 GPU 提交请求并观测响应，带宽和延迟控制器提出各自的运行点，再由状态控制电路更新指定的缓存层级。</p><p>原图 3 的低并发、高延迟情况允许延迟请求抬高缓存运行点。高并发的两个示例交给带宽路径。权利要求 5 进一步限定选择两路请求中较高的一档。说明书对其他实施例允许加权或逻辑合并。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -84,6 +85,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12026108b1-fig-1-core" data-reading-target="us12026108b1-fig-1-core">CPU 或 GPU</a><p>发送访存请求并提供各自的指标。共享缓存允许为不同客户端保存单独的延迟统计。</p></li><li><a href="#us12026108b1-fig-1-latency" data-reading-target="us12026108b1-fig-1-latency">延迟控制器</a><p>可以只跟踪读事务、高优先级事务或指定虚通道。</p></li><li><a href="#us12026108b1-fig-1-lat-vote" data-reading-target="us12026108b1-fig-1-lat-vote">延迟运行点请求</a><p>在低并发且高延迟时，该路径可独立请求升档。</p></li><li><a href="#us12026108b1-fig-1-policy" data-reading-target="us12026108b1-fig-1-policy">性能状态控制电路</a><p>示例中取两个电路建议的较高运行点。说明书还披露加权或逻辑合并。</p></li><li><a href="#us12026108b1-fig-1-target" data-reading-target="us12026108b1-fig-1-target">被控制的缓存层级</a><p>原图 8 的缓存／内存控制器可按 CPU、GPU 或两者的延迟控制 memory cache。</p></li></ul>
   <p class="figure-evidence">原图 2、8；说明书归档段 0021、0022、0024、0025、0026、0027、0053；权利要求 1、2、3、5</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>same_pri_latency</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>处理器电路</dt><dd>原图 2 的 240</dd></div><div><dt>带宽控制器</dt><dd>原图 2 的 210</dd></div><div><dt>延迟控制器</dt><dd>原图 2 的 220</dd></div><div><dt>性能状态控制电路</dt><dd>原图 2 的 230</dd></div><div><dt>被控制的缓存层级</dt><dd>原图 2 的 250</dd></div><div><dt>缓存／内存控制器</dt><dd>原图 8 的 845</dd></div></dl></details>
 </figure></section><section id="measure" class="article-section reading-chapter" aria-labelledby="measure-title"><h2 id="measure-title">确认慢的是哪段访存路径</h2><p>图 2 的两个商使用同一窗口的请求时长。平均延迟以请求数为分母，平均在途量以窗口的处理器周期数为分母。只统计 fabric 往返时间的实施例，应在该边界记录请求入网和响应出网，量纲和时钟域需对齐。</p><p>在一个 1000 周期的示意窗口内，4 笔各 100 周期与 20 笔各 20 周期都累加到 400 请求周期，平均在途量同为 0.4。平均延迟分别为 100 和 20 周期。若延迟阈值为 60 周期且在途阈值为 1，只有前一组满足升档条件。</p><p>图 3 比较同一批观测值经过两种直方图后的信息。按延迟区间计数可回答高延迟请求占多少。按时间子窗给均值可以看出何时变慢。若关注由少量慢请求引起的尾延迟，需要保留延迟区间计数或等效的分布信息。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -120,6 +122,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12026108b1-fig-2-sample" data-reading-target="us12026108b1-fig-2-sample">被观测的请求</a><p>起点可取请求发出或进入 fabric，终点取响应返回或离开 fabric。用同一测量边界维护累加量和请求计数。</p></li><li><a href="#us12026108b1-fig-2-per-request" data-reading-target="us12026108b1-fig-2-per-request">每笔平均延迟</a><p>量纲是周期／请求。低并发下，这个指标仍能发现串行访存变慢。</p></li><li><a href="#us12026108b1-fig-2-concurrency" data-reading-target="us12026108b1-fig-2-concurrency">平均在途请求数</a><p>量纲是请求。跨供电轨的延迟控制器可接收客户端报告的周期数。</p></li><li><a href="#us12026108b1-fig-2-gate" data-reading-target="us12026108b1-fig-2-gate">低并发且高延迟</a><p>示例判定信号独立于带宽控制器。高并发时由带宽控制器主导是原图 3 的策略。</p></li></ul>
   <p class="figure-evidence">原图 2、3；说明书归档段 0028、0029、0031、0032、0033、0034、0046；权利要求 4、10、11</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>处理器观测端</dt><dd>原图 2 的 240</dd></div><div><dt>两指标判定</dt><dd>原图 3 的四种情形</dd></div><div><dt>延迟控制器</dt><dd>原图 2 的 220</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -153,6 +156,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12026108b1-fig-3-input" data-reading-target="us12026108b1-fig-3-input">测得的访问延迟</a><p>说明书允许抽样。低频样本需要单独估计长尾统计的稳定性。</p></li><li><a href="#us12026108b1-fig-3-ranges" data-reading-target="us12026108b1-fig-3-ranges">延迟范围计数器</a><p>横轴是延迟区间，计数器增加一次表示一笔请求落入该区间。</p></li><li><a href="#us12026108b1-fig-3-subwindows" data-reading-target="us12026108b1-fig-3-subwindows">时间子窗均值</a><p>横轴是观测时间，保存每个子窗的平均延迟。两个格式可以并用。</p></li><li><a href="#us12026108b1-fig-3-decision" data-reading-target="us12026108b1-fig-3-decision">升档候选</a><p>可基于延迟桶阈值或高延迟请求比例触发。权利要求 9 的另一实施例从带宽直方图得到长尾信息。</p></li></ul>
   <p class="figure-evidence">原图 4、5；说明书归档段 0035、0036、0037、0039、0040、0041、0047；权利要求 9、12、13、14、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>按延迟范围计数</dt><dd>原图 4</dd></div><div><dt>按时间子窗求均值</dt><dd>原图 5</dd></div><div><dt>延迟控制器</dt><dd>原图 2 的 220</dd></div></dl></details>
 </figure></section><section id="filters" class="article-section reading-chapter" aria-labelledby="filters-title"><h2 id="filters-title">升档和降档的窗口长度由谁选择</h2><p>图 4 将升降档窗口并排。短窗口使升档请求更早进入裁决，较长的降档窗口可减少短间隔引起的反复切换，也会增加高运行点驻留时间。专利以 M 与 N 个历史窗口描述这个约束，具体窗长可配置。</p><p>验证时同时记录该缓存的实际运行点、请求发出到响应返回的时刻、每周期在途量及电源轨能量。若慢请求主要等待下游 DRAM，提高被控缓存时钟的收益可能有限。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -200,6 +204,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12026108b1-fig-4-axis" data-reading-target="us12026108b1-fig-4-axis">判断窗口</a><p>横轴为决策阶段。每个窗口的周期数、滤波参数和是否采用连续窗口由实现决定。</p></li><li><a href="#us12026108b1-fig-4-up" data-reading-target="us12026108b1-fig-4-up">快速升档路径</a><p>在这个示意例中，高延迟持续一个窗便具备升档条件。</p></li><li><a href="#us12026108b1-fig-4-down" data-reading-target="us12026108b1-fig-4-down">较慢降档路径</a><p>较短的低延迟间隔尚未满足降档判据。等待期间会增加较高运行点的驻留时间。</p></li></ul>
   <p class="figure-evidence">原图 6；说明书归档段 0042、0043、0044、0049；权利要求 6</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>升档滤波器</dt><dd>原图 6 的 610</dd></div><div><dt>降档滤波器</dt><dd>原图 6 的 620</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -266,7 +271,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#cache-state">分别处理带宽和延迟反馈</a></li><li><a href="#measure">确认慢的是哪段访存路径</a></li><li><a href="#filters">升档和降档的窗口长度由谁选择</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#cache-state">分别处理带宽和延迟反馈</a></li><li><a href="#measure">确认慢的是哪段访存路径</a></li><li><a href="#filters">升档和降档的窗口长度由谁选择</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

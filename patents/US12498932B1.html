@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12498932B1 窄寄存器共享物理行，宽重命名保留整行 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#mapping">两个独立架构寄存器可以拥有同一个物理行号</a></li><li><a href="#allocation">先填剩余半行，必要时才拆分空行</a></li><li><a href="#validity">分配半行后，值要等生产者写回才可读</a></li><li><a href="#implementation">改善容量碎片的代价落到选择和读写路径</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#mapping">两个独立架构寄存器可以拥有同一个物理行号</a></li><li><a href="#allocation">先填剩余半行，必要时才拆分空行</a></li><li><a href="#validity">分配半行后，值要等生产者写回才可读</a></li><li><a href="#implementation">改善容量碎片的代价落到选择和读写路径</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">重命名器将两个不同的窄寄存器映射到同一物理寄存器的不同半部。free list 和有效位按半部分别维护。窄请求优先用已有空半部，拆分整行前检查会不会侵占给宽寄存器保留的完整物理行。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>窄寄存器重命名优先用已拆分物理行的空闲半部，找不到时才拆完整空闲行。<p class="xnu-citation"><a href="#us12498932b1-fig-2-xor">图 2 · 先查 XOR 候选</a> · 说明书归档段 0032</p></dd></div><div><dt>XNU</dt><dd>XNU 在短暂屏蔽中断期间读取当前线程按 perflevel 累计的用量。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/kern/sys_recount.c#L132"><code>recount_current_thread_perf_level_usage</code> · L132</a></p></dd></div><div><dt>关联</dt><dd>可按 perflevel 比较窄与宽寄存器混合比例变化前后的 CPI，减少不同核类型混算的影响。要判断瓶颈是否来自半行碎片，仍需查看空闲位和宽重命名停顿。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="mapping" class="article-section reading-chapter" aria-labelledby="mapping-title"><h2 id="mapping-title">两个独立架构寄存器可以拥有同一个物理行号</h2><p>原图 4 的机制位于运行 ISA 指令的乱序 CPU 重命名、发射和写回路径。原图 7、8 将 CPU 放入可运行 OS 与应用的计算单元，给出电池供电设备和手机实例。</p><p>原图 1 的 X0 占用 P0 整行，W3 和 W2 则共享 P1。用 W3 查映射表得到 P1 的 Hi，用 W2 查到同一行的 Lo。物理号相同的两个操作数可以写回不同半部，因此映射仍要携带位宽和位置。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -77,6 +78,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12498932b1-fig-1-rmt" data-reading-target="us12498932b1-fig-1-rmt">映射描述宽度及位置</a><p>对 W3 返回的示例物理描述符为 W、P1、Hi。两个窄寄存器返回不同半部。</p></li><li><a href="#us12498932b1-fig-1-wide" data-reading-target="us12498932b1-fig-1-wide">X0 → P0 全宽</a><p>宽寄存器连续读取一整行。分配整行需要这行所有半部都可用。</p></li><li><a href="#us12498932b1-fig-1-narrow" data-reading-target="us12498932b1-fig-1-narrow">P1 高、低半部分别属于 W3、W2</a><p>两个独立的值共享同一个物理行号。读写选择还需要半部位置。</p></li></ul>
   <p class="figure-evidence">原图 1、2；说明书归档段 0015、0021、0022、0023、0024、0025、0028、0034；权利要求 1、3、11、16</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>重命名器</dt><dd>原图 1：120</dd></div><div><dt>物理寄存器文件</dt><dd>原图 1：130</dd></div><div><dt>映射表</dt><dd>原图 2：220</dd></div><div><dt>物理寄存器描述符</dt><dd>原图 2：134</dd></div></dl></details>
 </figure></section><section id="allocation" class="article-section reading-chapter" aria-labelledby="allocation-title"><h2 id="allocation-title">先填剩余半行，必要时才拆分空行</h2><p>free list 里每个物理半部有空闲位。AND 标出 11 的完整空行，XOR 标出 01 或 10 的可用半行。W 先选后者；只有找不到时才考虑把一条全空物理行拆成两份。若已有完整空闲行数为 F，保留阈值为 T，新拆分要求 F 大于 T，因为分配后完整空行变成 F−1。</p><p>独权 1、16 把短宽度请求导致全空行跌破阈值时的重命名停顿写进装置条件。独权 11 把分配限制在门槛允许时，未在方法中规定同样的等待动作。说明书提到可软件设置阈值的实施例，权项未把系统软件设定作为共同前提。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -117,6 +119,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12498932b1-fig-2-bits" data-reading-target="us12498932b1-fig-2-bits">每行两位独立记录哪半部可分配</a><p>位对 11 是全空，01 或 10 表示只有一半可用，00 表示两个半部都已被占用。</p></li><li><a href="#us12498932b1-fig-2-xor" data-reading-target="us12498932b1-fig-2-xor">先查 XOR 候选</a><p>现有半行分配不会减少全空物理行数。命中后直接分配半行。</p></li><li><a href="#us12498932b1-fig-2-and" data-reading-target="us12498932b1-fig-2-and">AND 候选用于整行或允许拆分的窄请求</a><p>当 XOR 全部为零时，完整空闲行数须高于保留阈值，拆分后的整行余量才能至少等于阈值。</p></li><li><a href="#us12498932b1-fig-2-stall" data-reading-target="us12498932b1-fig-2-stall">整行不足时停在重命名阶段</a><p>窄请求等到完整空闲行余量满足门槛。宽请求没有候选完整行时也会停顿，原因各异。</p></li></ul>
   <p class="figure-evidence">原图 2、5A、5B；说明书归档段 0027、0029、0030、0032、0033、0049、0050、0051、0052、0059、0061；权利要求 1、4、5、6、7、10、11、15、16</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>recount_current_thread_perf_level_usage</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>free list</dt><dd>原图 2：240</dd></div><div><dt>候选选择器</dt><dd>原图 2：250</dd></div><div><dt>宽分配检查</dt><dd>原图 5A：520</dd></div><div><dt>窄请求的半行优先和阈值</dt><dd>原图 5B：550、570</dd></div></dl></details>
 </figure></section><section id="validity" class="article-section reading-chapter" aria-labelledby="validity-title"><h2 id="validity-title">分配半行后，值要等生产者写回才可读</h2><p>重命名器拿走 free list 的半部时清对应的 RVA 位；执行单元写回才置位。读 W3 的指令在发射前检查 P1 Hi。对另一个半部的已就绪 W2，Hi 的状态不会改变它的依赖关系。这样的检查须使用重命名当时给出的半部标签。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -153,6 +156,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12498932b1-fig-3-clear" data-reading-target="us12498932b1-fig-3-clear">W3 重命名先清 P1 Hi 的有效位</a><p>旧物理内容仍可留在阵列里，但这一位的值不能被当作新 W3 读取。已存在的 Lo 数据位保持原状态。</p></li><li><a href="#us12498932b1-fig-3-hold" data-reading-target="us12498932b1-fig-3-hold">发射前只检查指令源需要的 half</a><p>读 W3 的指令等 Hi。在这个例子里，若 Lo 中 W2 已经就绪，读 W2 的指令可独立通过此项检查。</p></li><li><a href="#us12498932b1-fig-3-set" data-reading-target="us12498932b1-fig-3-set">W3 生产者写回高半部之后置有效</a><p>执行和写回电路把对应高半部标记为当前版本已就绪，随后消费者重新检查。</p></li><li><a href="#us12498932b1-fig-3-read" data-reading-target="us12498932b1-fig-3-read">满足依赖后送入执行</a><p>发射单元用相同的物理位置描述符取数，读写端口同样必须选择正确半部。</p></li></ul>
   <p class="figure-evidence">原图 3、4；说明书归档段 0034、0036、0037、0038、0039、0044、0045、0046、0047；权利要求 8、9、14</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>寄存器有效位阵列</dt><dd>原图 3：310</dd></div><div><dt>置位和清零入口</dt><dd>原图 3：320</dd></div><div><dt>有效位查询</dt><dd>原图 3：330</dd></div><div><dt>发射入口</dt><dd>原图 4：430</dd></div></dl></details>
 </figure></section><section id="implementation" class="article-section reading-chapter" aria-labelledby="implementation-title"><h2 id="implementation-title">改善容量碎片的代价落到选择和读写路径</h2><p>从属权项允许宽寄存器拆成两部分，各走一个物理位置。完整宽操作数需读取两处数据并满足两处就绪条件。若实现限制读端口，这种布局可增加端口仲裁压力。保留门槛降低宽分配因碎片停顿的概率，同时把一部分压力转移到窄请求等待；收益取决于动态窄写入比例和两个半部的生存期是否重叠。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -187,6 +191,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12498932b1-fig-4-map" data-reading-target="us12498932b1-fig-4-map">一个架构名字对应两个物理位置</a><p>X3 Lo 和 Hi 分别映射到 P2 和 P3 中的半部。原图中的 X0 给出整行分配形式。</p></li><li><a href="#us12498932b1-fig-4-lo" data-reading-target="us12498932b1-fig-4-lo">低半读取自己的物理端口和有效位</a><p>如果已就绪，低半部仍需保留到高半可用以供完整宽操作数消费。</p></li><li><a href="#us12498932b1-fig-4-hi" data-reading-target="us12498932b1-fig-4-hi">高半可独立完成</a><p>用来自 P3 的数据替代高半信号。具体端口调度和拼接门级实现由实现决定。</p></li><li><a href="#us12498932b1-fig-4-join" data-reading-target="us12498932b1-fig-4-join">发射所需分段均可用再提供全宽操作数</a><p>图中的拼接线说明逻辑数据关系，未假设需要两个物理读取周期。</p></li></ul>
   <p class="figure-evidence">原图 1、2、3、6；说明书归档段 0025、0028、0034、0035、0037、0039、0056、0057；权利要求 2、11、12、13、14、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>P2、P3 分段</dt><dd>原图 1：X3 Lo、X3 Hi</dd></div><div><dt>物理描述符</dt><dd>原图 2：134</dd></div><div><dt>按半部查询有效位</dt><dd>原图 3：330</dd></div><div><dt>分段方法实施例</dt><dd>原图 6：615</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -253,7 +258,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#mapping">两个独立架构寄存器可以拥有同一个物理行号</a></li><li><a href="#allocation">先填剩余半行，必要时才拆分空行</a></li><li><a href="#validity">分配半行后，值要等生产者写回才可读</a></li><li><a href="#implementation">改善容量碎片的代价落到选择和读写路径</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#mapping">两个独立架构寄存器可以拥有同一个物理行号</a></li><li><a href="#allocation">先填剩余半行，必要时才拆分空行</a></li><li><a href="#validity">分配半行后，值要等生产者写回才可读</a></li><li><a href="#implementation">改善容量碎片的代价落到选择和读写路径</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

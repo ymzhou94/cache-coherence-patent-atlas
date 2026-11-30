@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12681546B2 多个软件请求怎样合成 AP 电源域的性能状态 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#votes">每个请求者保留一份多域投票</a></li><li><a href="#path">状态转移受电压、时钟及其他域限制</a></li><li><a href="#completion">后来请求如何等待确认</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#votes">每个请求者保留一份多域投票</a></li><li><a href="#path">状态转移受电压、时钟及其他域限制</a></li><li><a href="#completion">后来请求如何等待确认</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">请求者各写一份按电源域排列的状态字段。管理电路按域计票，选择目标档，再根据硬件限制规划并执行电压和时钟转移。完成确认把软件投票与实际生效分开。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>每个请求者写自己的一组状态字段，性能管理电路从同一电源域的字段汇总各方请求。<p class="xnu-citation"><a href="#us12681546b2-fig-1-reg">图 1 · 状态请求寄存器组</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0034</p></dd></div><div><dt>XNU</dt><dd>IOKit 把驱动请求的设备电源状态 ordinal 交给 requestPowerState 处理。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOServicePM.cpp#L2458"><code>IOService::changePowerStateTo</code> · L2458</a></p></dd></div><div><dt>关联</dt><dd>这一入口能核对软件何时提出设备状态请求。对应电源域的寄存器字段和最后的硬件投票结果需从性能管理电路取证。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="votes" class="article-section reading-chapter" aria-labelledby="votes-title"><h2 id="votes-title">每个请求者保留一份多域投票</h2><p>原图 2 的系统明确可用在智能手机。归档段 0037 把运行 OS 的主应用处理器列为请求者，CPU、GPU 和其他 AP 电路可由独立电源域接收硬件裁决。</p><p>图 1 将 OS 进程的请求位置和硬件状态机分开画。一个进程可以同时为多个域投票。管理电路只水平扫描对应域的字段，在每个域分别决定目标。</p><p>图 2 展示弃权与低档票如何区别。弃权字段不参加有效票汇总。请求档低于域下限时可取下限。权利要求 11 明确取最高请求，其他实施例允许对请求者加权。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -80,6 +81,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12681546b2-fig-1-os" data-reading-target="us12681546b2-fig-1-os">AP 的策略进程</a><p>说明书 0037 允许运行 OS 的主处理器拥有较高票权。处理器还可执行多个进程，各写不同位置。</p></li><li><a href="#us12681546b2-fig-1-reg" data-reading-target="us12681546b2-fig-1-reg">状态请求寄存器组</a><p>每个请求者写入自己的寄存器。相同电源域位于不同寄存器的对应字段。</p></li><li><a href="#us12681546b2-fig-1-controller" data-reading-target="us12681546b2-fig-1-controller">性能管理电路</a><p>按域读取字段、选定目标，再确定合法的转移路径。</p></li><li><a href="#us12681546b2-fig-1-domain" data-reading-target="us12681546b2-fig-1-domain">电源域状态机</a><p>根据实际时钟、电压和同步要求执行目标状态转移。</p></li></ul>
   <p class="figure-evidence">原图 1、2、5；说明书归档段 0019、0023、0030、0031、0032、0033、0034、0036、0037；权利要求 1、2、10、15、16</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>IOService::changePowerStateTo</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>状态请求寄存器组</dt><dd>原图 2 的 210</dd></div><div><dt>票值字段</dt><dd>原图 2 的 215–217</dd></div><div><dt>性能管理电路</dt><dd>原图 2 的 201</dd></div><div><dt>控制电路</dt><dd>原图 2 的 230</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -111,6 +113,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12681546b2-fig-2-column" data-reading-target="us12681546b2-fig-2-column">同域字段列</a><p>一个域逐列归并，弃权值只表示该请求者对该域没有偏好。</p></li><li><a href="#us12681546b2-fig-2-tally" data-reading-target="us12681546b2-fig-2-tally">按域汇总</a><p>取最大值是权利要求 11 的进一步限定。说明书还允许按请求者或工作负载加权。</p></li><li><a href="#us12681546b2-fig-2-floor" data-reading-target="us12681546b2-fig-2-floor">电源域性能下限</a><p>权利要求 8、20 规定请求低于下限时改用下限。下限可固定也可随条件变化。</p></li><li><a href="#us12681546b2-fig-2-selected" data-reading-target="us12681546b2-fig-2-selected">送往转移规划的目标</a><p>压低等待时间的 floor 会延长高功耗状态驻留，需要与跨域限制一同核对。</p></li></ul>
   <p class="figure-evidence">原图 2、4、8；说明书归档段 0034、0035、0036、0037、0038、0039、0063、0108、0109；权利要求 2、3、8、11、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>按域汇总</dt><dd>原图 2 的 201</dd></div><div><dt>性能下限</dt><dd>原图 4 的 455</dd></div><div><dt>依据请求选择档位</dt><dd>原图 8 的 820</dd></div></dl></details>
 </figure></section><section id="path" class="article-section reading-chapter" aria-labelledby="path-title"><h2 id="path-title">状态转移受电压、时钟及其他域限制</h2><p>目标档是软件接口上的请求结果。另一个状态表描述硬件可用的转移边。图 3 用升档示例说明域状态机要等电源轨就绪再抬高频率。编号相邻的状态之间也可能没有合法边。</p><p>若多个域不能同时进入某个状态组合，管理电路可以修改相关转移路径。权项 12 针对达到同档的并发部件数过多，给出先选较低状态的限制。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -146,6 +149,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12681546b2-fig-3-route" data-reading-target="us12681546b2-fig-3-route">计算合法路径</a><p>相邻编号不保证能直接跳转。域的状态机和其他域当前状态组成合法性约束。</p></li><li><a href="#us12681546b2-fig-3-v" data-reading-target="us12681546b2-fig-3-v">调高电压</a><p>高频点依赖相应的供电能力，按该实施例先改变供电。</p></li><li><a href="#us12681546b2-fig-3-wait" data-reading-target="us12681546b2-fig-3-wait">电压稳定窗口</a><p>具体等待时长取决于供电电路。这里仅画先后关系。</p></li><li><a href="#us12681546b2-fig-3-freq" data-reading-target="us12681546b2-fig-3-freq">选择较高频率</a><p>时钟切换属于受控域执行步骤，不由投票程序直接操作。</p></li></ul>
   <p class="figure-evidence">原图 3、7、9；说明书归档段 0042、0043、0044、0047、0049、0050、0051、0052、0053、0102；权利要求 4、9、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>各域合法状态边</dt><dd>原图 3 的 300A–300C</dd></div><div><dt>电压与频率定序</dt><dd>原图 7</dd></div><div><dt>处理受限转移</dt><dd>原图 9</dd></div></dl></details>
 </figure></section><section id="completion" class="article-section reading-chapter" aria-labelledby="completion-title"><h2 id="completion-title">后来请求如何等待确认</h2><p>图 4 中第二票能在第一票完成之前登记。硬件等首选档确实到达后给第一请求者确认，再规划第二次转移。说明书还允许在域到达某请求者所需的中间档时确认该请求，即使域随后还会升档。若把寄存器写入当作生效，软件可能在轨压或时钟仍未稳定时启动负载。</p><p>验证时记录两次寄存器更新、每步电源轨和时钟稳定指示及对应 ACK。测量从请求写入到目标硬件生效的延迟，同时查看各域是否经过禁止组合。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -198,6 +202,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12681546b2-fig-4-a" data-reading-target="us12681546b2-fig-4-a">已选请求</a><p>达到首个请求者的目标档才设置对应确认位。同一个请求者对同域的重新写入可受确认约束。</p></li><li><a href="#us12681546b2-fig-4-b" data-reading-target="us12681546b2-fig-4-b">后来请求</a><p>第二请求者可在转移期间写入自己的字段。权利要求 7 限定推迟执行后来的状态变化。</p></li><li><a href="#us12681546b2-fig-4-path" data-reading-target="us12681546b2-fig-4-path">域转移状态</a><p>原图 4 示例先经一个中间档，再达到第一目标档，之后才转向第二目标档。</p></li></ul>
   <p class="figure-evidence">原图 4、12；说明书归档段 0054、0055、0056、0059、0060、0061、0062、0103、0139、0141；权利要求 5、6、7、14、18、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>请求者确认字段</dt><dd>原图 4 的 420A、420B</dd></div><div><dt>延后第二次转移</dt><dd>原图 4 的时序图 460</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -255,7 +260,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#votes">每个请求者保留一份多域投票</a></li><li><a href="#path">状态转移受电压、时钟及其他域限制</a></li><li><a href="#completion">后来请求如何等待确认</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#votes">每个请求者保留一份多域投票</a></li><li><a href="#path">状态转移受电压、时钟及其他域限制</a></li><li><a href="#completion">后来请求如何等待确认</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

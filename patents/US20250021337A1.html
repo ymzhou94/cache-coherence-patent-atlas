@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20250021337A1 普通取指与 trace 尾部分支共享方向预测表 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#shared-lanes">普通取指组和 trace 末端分别接到同一预测表</a></li><li><a href="#tage-fields">TAGE 表在标签与位置字段处区分用途</a></li><li><a href="#next-fetch">区分末端方向、下一取指地址与历史更新</a></li><li><a href="#internal-cti">内部的较不稳定 CTI 可重用其原有 lane</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#shared-lanes">普通取指组和 trace 末端分别接到同一预测表</a></li><li><a href="#tage-fields">TAGE 表在标签与位置字段处区分用途</a></li><li><a href="#next-fetch">区分末端方向、下一取指地址与历史更新</a></li><li><a href="#internal-cti">内部的较不稳定 CTI 可重用其原有 lane</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">普通分支 lane 继续从预测表取得组内方向，额外的 trace lane 从同一表取得 trace 末端方向。TAGE 的实施方式用基础表专用字段和可共享的高级表区分两类预测。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>前端为 trace 尾部控制转移保留单独预测 lane，与普通取指组的 lane 共用方向预测表。<p class="xnu-citation"><a href="#us20250021337a1-fig-1-trace">图 1 · trace lane 针对最后一个 CTI</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0095</p></dd></div><div><dt>XNU</dt><dd>KPC 在配置核心 PMU 时核查请求的事件编号。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/kpc.c#L939"><code>cpc_event_allowed</code> · L939</a></p></dd></div><div><dt>关联</dt><dd>若事件能区分前端供给来源，可对比普通取指结束的分支与 trace 尾部分支的误预测率。总误预测率无法说明该条预测由哪个 lane 产生，更无法给出两边是否争用同一表项。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="shared-lanes" class="article-section reading-chapter" aria-labelledby="shared-lanes-title"><h2 id="shared-lanes-title">普通取指组和 trace 末端分别接到同一预测表</h2><p>原图 1、7、8 将方案放到 CPU 取指前端 I-cache、trace cache 与方向预测的交互处。原图 17–18 给出 AP 计算单元所在 SoC 与手机场景。</p><p>普通取指和缓存 trace 提供的指令数不同。图 1 画出普通组内方向与 trace 末端方向的两类 lane。尾部 lane 可用 trace 起始取指组的地址查询跨多个先前组的末端 CTI。</p><p>独权 1 规定缓存 trace 包含多个预测 taken 的控制转移，并让两类 lane 访问同一预测表。是否有足够物理读取端口，以及每拍可并行多少请求，需要看实现。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -83,6 +84,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250021337a1-fig-1-shared" data-reading-target="us20250021337a1-fig-1-shared">预测表是共享资源</a><p>权项 1 的两类 lane 访问同一预测表。效果取决于端口设计，公开文本未给出固定面积节省。</p></li><li><a href="#us20250021337a1-fig-1-normal" data-reading-target="us20250021337a1-fig-1-normal">普通 lane 对应一个取指组</a><p>一个取指组的不同指令位置可产生多个条件转移方向。</p></li><li><a href="#us20250021337a1-fig-1-trace" data-reading-target="us20250021337a1-fig-1-trace">trace lane 针对最后一个 CTI</a><p>一个 trace 可跨多组取指。尾部 lane 可以使用 trace 起始取指组的 PC 查找尾部 CTI 的预测信息。</p></li><li><a href="#us20250021337a1-fig-1-out" data-reading-target="us20250021337a1-fig-1-out">取指选择器使用匹配的输出</a><p>普通组与 trace 命中是不同的上下文，输出不可无条件混用。</p></li></ul>
   <p class="figure-evidence">原图 1、4、7、15；说明书归档段 0040、0052、0066、0091、0093、0094、0095、0096、0152、0155、0158、0159；权利要求 1、2、11、12、18、19</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>cpc_event_allowed</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>共享预测表</dt><dd>原图 7：726</dd></div><div><dt>普通 CTI predictor lanes</dt><dd>原图 7：722</dd></div><div><dt>trace 尾部预测 lane</dt><dd>原图 7：724</dd></div><div><dt>前端取 NFP 结果</dt><dd>原图 4：140</dd></div></dl></details>
 </figure></section><section id="tage-fields" class="article-section reading-chapter" aria-labelledby="tage-fields-title"><h2 id="tage-fields-title">TAGE 表在标签与位置字段处区分用途</h2><p>图 2 对应原图 8。基础表给 trace 路径独立字段；多级带标签表的命中逻辑使用普通组的位置与 trace 类型。某些实施例用固定位置值避免同一条目的解释重叠。</p><p>外部共享可以减少复制表项，但不同类型之间的容量竞争必须计入。独权未规定 TAGE；从属权项 4、14 和 20 才加入基础表与多级表。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -115,6 +117,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250021337a1-fig-2-base" data-reading-target="us20250021337a1-fig-2-base">基础表有 trace 专用字段</a><p>未在更高层命中时，trace 尾部线仍有基础预测。普通位置还保留自己的字段。</p></li><li><a href="#us20250021337a1-fig-2-higher" data-reading-target="us20250021337a1-fig-2-higher">共享多级 TAGE 表</a><p>示例由取指 PC 与较长历史给出索引，条目带标签、方向、位置和 useful。</p></li><li><a href="#us20250021337a1-fig-2-hit" data-reading-target="us20250021337a1-fig-2-hit">命中逻辑区分普通预测和 trace 预测</a><p>实施例可用条目类型或固定位置区分。看标签之外还需核对位置/类型。</p></li><li><a href="#us20250021337a1-fig-2-select" data-reading-target="us20250021337a1-fig-2-select">并行层级结果只选对应 lane</a><p>从多级命中选择预测是从属权 5。具体优先级是实施例。</p></li></ul>
   <p class="figure-evidence">原图 7、8、15；说明书归档段 0094、0097、0098、0099、0100、0101、0102、0103、0104、0105、0106、0107、0155、0156、0157；权利要求 3、4、5、6、7、13、14、15、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>TAGE 基础表</dt><dd>原图 8：810</dd></div><div><dt>高级 TAGE 表</dt><dd>原图 8：820</dd></div><div><dt>索引哈希</dt><dd>原图 8：825</dd></div><div><dt>命中判定</dt><dd>原图 8：830</dd></div><div><dt>预测选择器</dt><dd>原图 8：840、845、850、855</dd></div></dl></details>
 </figure></section><section id="next-fetch" class="article-section reading-chapter" aria-labelledby="next-fetch-title"><h2 id="next-fetch-title">区分末端方向、下一取指地址与历史更新</h2><p>共享表给的是 CTI 方向。图 3 的 trace NFP 可以另给 trace 后的取指地址，普通 NFP 给当前组后的地址。预哈希历史 token 是原图 6 的一种附加机制，支持跨越多个内部控制转移。</p><p>普通地址路径与 trace 地址路径可以并行读出。只有预测与所取指令源吻合，跳过中间组才有意义。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -152,6 +155,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250021337a1-fig-3-launch" data-reading-target="us20250021337a1-fig-3-launch">取指 PC 同时供给多个查找路径</a><p>普通 NFP 使用当前组上下文；trace NFP 指向更远的 trace 结束位置。两者可按不同表实现。</p></li><li><a href="#us20250021337a1-fig-3-tail" data-reading-target="us20250021337a1-fig-3-tail">共享预测器发出 trace 最末 CTI 的方向</a><p>尾部 CTI 与普通组的预测共享 TAGE 数据资源。地址预测可由 trace NFP 独立提供。</p></li><li><a href="#us20250021337a1-fig-3-supply" data-reading-target="us20250021337a1-fig-3-supply">命中 trace 时仲裁选择跨越多组的地址</a><p>以结束位置为基准的下一 PC 避免逐组循环预测。错选或 trace 未命中时仍应回到当前取指的适当预测。</p></li><li><a href="#us20250021337a1-fig-3-historic" data-reading-target="us20250021337a1-fig-3-historic">可将压缩的历史更新带到下一次取指</a><p>原图 6 中，预哈希历史 token 减少把多个内部控制转移逐个更新的组合步骤。该点属于说明书实施例。</p></li></ul>
   <p class="figure-evidence">原图 4、5、6、7；说明书归档段 0069、0070、0071、0072、0073、0074、0076、0078、0080、0082、0083、0092、0093、0094；权利要求 1、2、11、12、18、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>普通 NFP</dt><dd>原图 5：410</dd></div><div><dt>trace NFP</dt><dd>原图 5：420</dd></div><div><dt>历史 token</dt><dd>原图 6：630</dd></div><div><dt>尾部方向逻辑</dt><dd>原图 7：724</dd></div></dl></details>
 </figure></section><section id="internal-cti" class="article-section reading-chapter" aria-labelledby="internal-cti-title"><h2 id="internal-cti-title">内部的较不稳定 CTI 可重用其原有 lane</h2><p>图 4 对应原图 12。如果某实施例允许较不稳定的非终结 CTI，缓存条目位置字段可以选择原来用于普通取指组的 lane。trace 末端方向仍由专用 lane 提供。这样可以避免对这条内部 CTI 重复配置一套预测查询。</p><p>允许内部 CTI 跨入 trace 会增加意外退出。需要看继续沿 trace 的预测准确率、退出后重新取指的次数，以及两类访问的表项竞争。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -185,6 +189,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250021337a1-fig-4-entry" data-reading-target="us20250021337a1-fig-4-entry">缓存条目保存内部 CTI 的位置</a><p>LBE 字段表示 trace 包含这种较不稳定的内部控制转移，位置字段给出可复用普通 lane 对应的原位置。</p></li><li><a href="#us20250021337a1-fig-4-ordinary" data-reading-target="us20250021337a1-fig-4-ordinary">普通 lane 的条目可被共享</a><p>内部非终结 CTI 仍可用同一组预测表项。方向读取后由位置信息选择合适的 lane。</p></li><li><a href="#us20250021337a1-fig-4-pick" data-reading-target="us20250021337a1-fig-4-pick">一个选择器夹在已有方向与 trace 处理之间</a><p>原图 12 的选择器用内部位置选已计算的普通方向，不要求为每个内部转移另建相同宽度的预测路径。</p></li><li><a href="#us20250021337a1-fig-4-final" data-reading-target="us20250021337a1-fig-4-final">尾部 CTI 继续走独立预测输出</a><p>内部转移选择和尾部方向可同时存在。发现内部意外退出时需丢弃该点之后的已取得指令并修复历史。</p></li></ul>
   <p class="figure-evidence">原图 9、10B、12；说明书归档段 0110、0111、0112、0113、0121、0122、0123、0132、0133、0134、0135、0164、0169；权利要求 8、9、16、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>内部 CTI 标志</dt><dd>原图 10B：1010</dd></div><div><dt>内部位置</dt><dd>原图 10B：1020</dd></div><div><dt>普通 lane 输出</dt><dd>原图 8：850</dd></div><div><dt>位置选择器</dt><dd>原图 12：1210</dd></div><div><dt>尾部方向</dt><dd>原图 8：855</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -242,7 +247,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#shared-lanes">普通取指组和 trace 末端分别接到同一预测表</a></li><li><a href="#tage-fields">TAGE 表在标签与位置字段处区分用途</a></li><li><a href="#next-fetch">区分末端方向、下一取指地址与历史更新</a></li><li><a href="#internal-cti">内部的较不稳定 CTI 可重用其原有 lane</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#shared-lanes">普通取指组和 trace 末端分别接到同一预测表</a></li><li><a href="#tage-fields">TAGE 表在标签与位置字段处区分用途</a></li><li><a href="#next-fetch">区分末端方向、下一取指地址与历史更新</a></li><li><a href="#internal-cti">内部的较不稳定 CTI 可重用其原有 lane</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20250315262A1 用执行路径签名提前取出 L2 trace cache 的指令与后继地址 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#signature">L1 缺失之后才读 L2，为什么赶不上当前取指</a></li><li><a href="#frontend">指令与后继地址提前到达，什么时候可以交付</a></li><li><a href="#metrics">如何计数才知道预取覆盖了等待</a></li><li><a href="#loop">同一循环的 trace 在三种查读时点下何时可用</a></li><li><a href="#maintenance">维护事件的页粒度如何与跨页 trace 对应</a></li><li><a href="#permissions">权限变化后，已经放在 L2 的 trace 怎样拦在前端之外</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#signature">L1 缺失之后才读 L2，为什么赶不上当前取指</a></li><li><a href="#frontend">指令与后继地址提前到达，什么时候可以交付</a></li><li><a href="#metrics">如何计数才知道预取覆盖了等待</a></li><li><a href="#loop">同一循环的 trace 在三种查读时点下何时可用</a></li><li><a href="#maintenance">维护事件的页粒度如何与跨页 trace 对应</a></li><li><a href="#permissions">权限变化后，已经放在 L2 的 trace 怎样拦在前端之外</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">由较早的取指 PC 生成执行路径签名。签名表命中且达到置信门槛时，控制器可提前读取 L2 trace cache，将指令送入快速指令阵列，也可将后继地址送入预测器。原图所示的实施例在预取前核对页权限，在交付时再核对需求命中和分支预测。说明书将实际使用作为提升到 L1 trace cache 的依据之一。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>前视预取器在路径签名匹配且置信度足够时，把二级 trace cache 的指令数据提前送往前端。<p class="xnu-citation"><a href="#us20250315262a1-fig-1-predict">图 1 · 前视签名表</a> · <a href="#claim-2">权利要求 2</a> · 说明书归档段 0175</p></dd></div><div><dt>XNU</dt><dd>XNU 在暂时屏蔽中断期间读取当前线程按 perflevel 归属的执行统计，再按请求返回计数。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/kern/sys_recount.c#L132"><code>recount_current_thread_perf_level_usage</code> · L132</a></p></dd></div><div><dt>关联</dt><dd>固定核型与路径指令数可将预热后周期变化与调度迁移分开。要证实快来自轨迹及时到达，需要路径签名、L2 命中和前端消费时序，周期汇总没有这些事件。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="signature" class="article-section reading-chapter" aria-labelledby="signature-title"><h2 id="signature-title">L1 缺失之后才读 L2，为什么赶不上当前取指</h2><p>trace cache 按一条预测控制流保存取指组，可跨越已预测采用跳转方向的内部控制转移指令（CTI）。这里的 L1/L2 都属于 CPU 前端的 trace cache。原图 11 的 L2 可以存更多或更长的 trace，访问也可能需要更久。若等 L1 缺失触发 L2 查读，L2 命中仍可能无法供给触发缺失的那次前端请求。</p><p>原图 12、19 把查找和训练画成两个方向。图 1 顶部从取指 PC 开始，查找流水线形成路径签名，可将当前地址与前一个签名作异或（XOR）。表项命中并到置信门槛才发起预取。图 1 底部把两类反馈分开。L1 缺失且 L2 命中用于训练 trace 指令预取，L1 命中且 trace 后继预测失误可用于训练目标预取。两类结果定位的分别是数据供给与下一取指地址，命中率应分别统计。</p><p>公开第 1、14、20 项均要求先预测再从第二级向第一级发起预取。签名、异或和多拍前视分别见第 2、3、4 项。两张签名表和历史队列是实施例，说明书也允许单表。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -88,6 +89,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250315262a1-fig-1-pc" data-reading-target="us20250315262a1-fig-1-pc">取指 PC</a><p>当前取指 PC 到达时，目标 trace 所在的动态路径还未被需求取指访问。</p></li><li><a href="#us20250315262a1-fig-1-signature" data-reading-target="us20250315262a1-fig-1-signature">路径签名生成</a><p>签名可由单个地址构成，也可融合当前地址和历史签名。异或是第 3 项所述实施方式。</p></li><li><a href="#us20250315262a1-fig-1-predict" data-reading-target="us20250315262a1-fig-1-predict">前视签名表</a><p>表项保存预取候选。说明书的实施例在命中、训练完成且置信度足够时才预取。</p></li><li><a href="#us20250315262a1-fig-1-issue" data-reading-target="us20250315262a1-fig-1-issue">L2 trace cache</a><p>预测命中后发起 L2 trace cache 查读；这里的 L2 不参与 CPU 数据缓存访问。</p></li><li><a href="#us20250315262a1-fig-1-datatrain" data-reading-target="us20250315262a1-fig-1-datatrain">trace 指令训练</a><p>L1 缺失且 L2 命中，说明这条已缓存 trace 有机会靠提前发出而及时到达。</p></li><li><a href="#us20250315262a1-fig-1-targettrain" data-reading-target="us20250315262a1-fig-1-targettrain">后继目标训练</a><p>L1 已命中但后继目标预测错误，说明指令已有供给，仍可训练后继目标预取。</p></li><li><a href="#us20250315262a1-fig-1-feedback" data-reading-target="us20250315262a1-fig-1-feedback">预取训练流水线</a><p>用执行或取指结果按签名更新各类置信度，避免把指令可用和地址正确当成同一件事。</p></li></ul>
   <p class="figure-evidence">原图 11、12、19、28；说明书归档段 0043、0044、0166、0167、0168、0169、0171、0175、0176、0177、0179、0180、0202、0204、0205、0213、0214、0255、0259、0260；权利要求 1、2、3、4、6、14、15、17、20</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>recount_current_thread_perf_level_usage</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>取指 PC 选择器</dt><dd>1902</dd></div><div><dt>查找流水线</dt><dd>1932</dd></div><div><dt>前视签名表</dt><dd>1230</dd></div><div><dt>预取训练流水线</dt><dd>1934</dd></div><div><dt>L2 trace cache</dt><dd>1120</dd></div></dl></details>
 </figure></section><section id="frontend" class="article-section reading-chapter" aria-labelledby="frontend-title"><h2 id="frontend-title">指令与后继地址提前到达，什么时候可以交付</h2><p>原图 19 有两条回填路径。L2 的指令数据进入快速指令阵列（fast array），关联的后继取指 PC 和预先散列的分支历史标记可进入快速 trace NFP（快速后继预测器）。前者提供指令，后者提供结束这条 trace 后的取指地址和相关预测状态。说明书允许两者同次预取，也允许只预取其一；对应条目一一配对属于实施例。</p><p>图 2 中当前取指 PC 命中快速指令阵列时，分支校验仍检查对应预测。在原图 12 的布置中，未提升的条目已能供给前端。确认使用有效后，控制器才可考虑提升至 L1。原图 14 的 L1 只容纳 N 条指令，更长条目在快速阵列可被使用，也可继续留在 L2，不能提升至这一级 L1。图示边界来自该实施例。</p><p>第 5、16 项分别要求缓冲区能提供预取 trace，并按执行指标提升。第 6、17 项将相关目标地址预取写入从属项。源说明书将快速阵列中的指令和快速 trace NFP中的目标明确分开。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -127,6 +129,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250315262a1-fig-2-start" data-reading-target="us20250315262a1-fig-2-start">发预取请求</a><p>签名表预测将会使用某条 trace，从二级发起预取。</p></li><li><a href="#us20250315262a1-fig-2-data" data-reading-target="us20250315262a1-fig-2-data">填入 trace 指令</a><p>快速指令阵列保存预取数据。原图 14 中，长度超过 N 时由 L2 主阵列和溢出缓冲区重建 N+M 宽度。</p></li><li><a href="#us20250315262a1-fig-2-target" data-reading-target="us20250315262a1-fig-2-target">可填目标与历史标记</a><p>快速 trace NFP 保存关联目标 PC 及预先散列的历史标记。数据线和目标线不要求固定先后。</p></li><li><a href="#us20250315262a1-fig-2-consume" data-reading-target="us20250315262a1-fig-2-consume">需求命中后供给指令</a><p>当前需求 PC 同条目比对，快速指令阵列命中时可以直接把指令送向分支校验。</p></li><li><a href="#us20250315262a1-fig-2-validate" data-reading-target="us20250315262a1-fig-2-validate">交付下一取指 PC</a><p>命中的快速目标提供下一取指 PC 与历史标记。校验得到的分支结果若与预期不符，可以丢弃指令并重新定向。</p></li></ul>
   <p class="figure-evidence">原图 12、13、14、19、28；说明书归档段 0044、0171、0172、0173、0174、0180、0183、0184、0185、0186、0187、0202、0206、0207、0208、0209、0210、0211、0212、0213、0261、0262；权利要求 5、6、16、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>L2 指令阵列／扩展位／溢出指针</dt><dd>1410/1420/1430</dd></div><div><dt>溢出缓冲区</dt><dd>1340</dd></div><div><dt>快速指令阵列</dt><dd>1240</dd></div><div><dt>快速 trace NFP</dt><dd>1914</dd></div><div><dt>分支校验</dt><dd>1922</dd></div></dl></details>
 </figure></section><section id="metrics" class="article-section reading-chapter" aria-labelledby="metrics-title"><h2 id="metrics-title">如何计数才知道预取覆盖了等待</h2><p>表 3 用前端需求到达作为同一个起点。仅当预取条目在需求到达时仍有效，并实际交付给前端，才应计入及时且有用的预取。签名预测命中、L2 查中、预取返回和前端消费应保留各自的计数。</p><p>无用查读也可能占用 L2 端口和快速阵列。过早返回时，条目可能在消费之前被替换。为了分清瓶颈，应按轨迹长度统计提前量、需求时命中比例、L2 读端口占用、快速阵列中未消费逐出的数量，以及 L1 提升后再次命中的数量。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -143,6 +146,7 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="L2 命中、及时返回与进入前端是三个观测点"><table class="comparison-table" aria-labelledby="fig-3-title"><thead><tr><th scope="col">结果</th><th scope="col">记录条件</th><th scope="col">可见影响</th></tr></thead><tbody><tr id="fig-3-use"><th scope="row">命中并消费</th><td>需求时快速指令阵列有对应有效条目</td><td>可直接供应当前取指</td></tr><tr id="fig-3-late"><th scope="row">L2 命中但迟到</th><td>数据在需求之后返回</td><td>当前取指仍需走其他来源或等待</td></tr><tr id="fig-3-early"><th scope="row">及时返回后被逐出</th><td>已到达但需求前失效或被替换</td><td>查读发生，当前请求用不到</td></tr><tr id="fig-3-wrong"><th scope="row">预测的路径未发生</th><td>预取后未观察到目标需求</td><td>占用 L2 读端口和可能的缓冲条目</td></tr></tbody></table></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#fig-3-use" data-reading-target="fig-3-use">命中并消费</a><p>只有在需求时仍然有效并被采用，才将这一次与前端供给联系起来。</p></li><li><a href="#fig-3-late" data-reading-target="fig-3-late">L2 命中但迟到</a><p>预取会占端口，即使没有及时覆盖这次查找。</p></li><li><a href="#fig-3-early" data-reading-target="fig-3-early">及时返回后被逐出</a><p>增加提前量同时拉长了阵列中等待被消费的时间。</p></li><li><a href="#fig-3-wrong" data-reading-target="fig-3-wrong">预测的路径未发生</a><p>一次错误签名可能启动实际 L2 读，但动态路径没有访问对应的目标。</p></li></ul>
   <p class="figure-evidence">原图 11、12、19；说明书归档段 0167、0168、0172、0175、0179、0204、0205、0210、0213、0214；权利要求 1、4、5、14、16</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>L1 trace cache</dt><dd>1110</dd></div><div><dt>L2 trace cache</dt><dd>1120</dd></div><div><dt>快速指令阵列</dt><dd>1240</dd></div></dl></details>
 </figure></section><section id="loop" class="article-section reading-chapter" aria-labelledby="loop-title"><h2 id="loop-title">同一循环的 trace 在三种查读时点下何时可用</h2><p>图 4 假设同一动态循环路径将于第 6 拍再次需要 trace，三种场景都命中 L2、服务为 4 拍。第 1 拍发起时第 5 拍到达，可赶上第 6 拍；第 4 拍发起时第 8 拍到达；第 6 拍缺失后才查读，第 10 拍到达。图中比较的是 trace 数据可用时间，并假定早到条目仍有效。</p><p>实际前端若转用 I-cache，trace 晚到 2 拍无法直接换算为 CPU 停顿 2 拍。要量化性能收益，应按动态执行区间测量取指缺泡、每次查读提供的指令数以及后续路径的重新定向，分别记录取指供应和前端等待。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -204,6 +208,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250315262a1-fig-4-early" data-reading-target="us20250315262a1-fig-4-early">早发预取</a><p>早预取从第 1 拍到第 5 拍，共 4 拍。条目仍在快速阵列时，第 6 拍需求可命中。</p></li><li><a href="#us20250315262a1-fig-4-late" data-reading-target="us20250315262a1-fig-4-late">晚发预取</a><p>晚预取从第 4 拍到第 8 拍，数据在需求之后 2 拍才可用。</p></li><li><a href="#us20250315262a1-fig-4-demand" data-reading-target="us20250315262a1-fig-4-demand">按需查读</a><p>不预取时，模型在第 6 拍检测到 L1 缺失才启动 L2 读，第 10 拍可用。</p></li><li><a href="#us20250315262a1-fig-4-need" data-reading-target="us20250315262a1-fig-4-need">前端需求</a><p>第 6 拍是对齐点。比较相同 trace 的可用时间差，CPU 是否停顿还取决于 I-cache 供给和后续仲裁。</p></li></ul>
   <p class="figure-evidence">原图 11、12、19、28；说明书归档段 0167、0168、0169、0171、0172、0175、0179、0205、0255、0259、0260；权利要求 1、4、5、14、16、20</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>前视签名表</dt><dd>1230</dd></div><div><dt>L2 trace cache</dt><dd>1120</dd></div><div><dt>快速指令阵列</dt><dd>1240</dd></div></dl></details>
 </figure></section><section id="maintenance" class="article-section reading-chapter" aria-labelledby="maintenance-title"><h2 id="maintenance-title">维护事件的页粒度如何与跨页 trace 对应</h2><p>一条 trace 里每个取指组可来自不同页。原图 21 中，写入 L2 时将所有相关虚拟页号（VPN）加入 Bloom 过滤器。收到 TLB 失效（TLBI）后，过滤器未命中时可跳过 L2 扫描，命中时查有效 trace 的虚拟页号，并重建过滤器。</p><p>原图 22 的指令缓存失效使用物理页号（PPN）。同物理页的多个缓存行失效可先合并；过滤器命中后，还要比较每个取指组保存在旁路表中的物理页哈希。图 5 把两条维护路径并排对照。Bloom 误命中会触发额外扫描，物理页号哈希碰撞也可能扩大实际清除范围。维护队列溢出时，实施例允许清空 L2。</p><p>第 8 项包含清除 L1 和过滤 L2，第 9–11 项依次覆盖虚拟页过滤、物理页过滤和同页事件合并，第 19 项覆盖使用 Bloom 过滤器的维护判断。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
@@ -248,6 +253,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250315262a1-fig-5-tlbi" data-reading-target="us20250315262a1-fig-5-tlbi">TLBI 缓冲</a><p>TLBI 按虚拟页定位。缓冲非空时可阻塞相关 L2 访问和前视预取，避免使用旧数据。</p></li><li><a href="#us20250315262a1-fig-5-vpn" data-reading-target="us20250315262a1-fig-5-vpn">虚拟页 Bloom 过滤器</a><p>写入 trace 时，每个相关取指组的 VPN 都参与过滤器更新。收到 TLBI 时用同一哈希查询。</p></li><li><a href="#us20250315262a1-fig-5-vwalk" data-reading-target="us20250315262a1-fig-5-vwalk">L2 虚拟页扫描</a><p>过滤命中后，扫描有效条目中的虚拟页号，清除匹配者并从保留者收集重建条目。</p></li><li><a href="#us20250315262a1-fig-5-merge" data-reading-target="us20250315262a1-fig-5-merge">I-cache 失效合并</a><p>指令缓存行失效用物理页号归并。几个缓存行落在同一物理页时可只发一次过滤查询。</p></li><li><a href="#us20250315262a1-fig-5-ppn" data-reading-target="us20250315262a1-fig-5-ppn">物理页 Bloom 过滤器</a><p>同一写入路径生成过滤置位信息和各取指组的物理页哈希记录。两者用途不同。</p></li><li><a href="#us20250315262a1-fig-5-pwalk" data-reading-target="us20250315262a1-fig-5-pwalk">L2 物理页扫描</a><p>过滤命中后，以旁路表中的物理页哈希比较，不要求从 trace 标签反推出物理地址。</p></li><li><a href="#us20250315262a1-fig-5-side" data-reading-target="us20250315262a1-fig-5-side">物理页哈希旁路表</a><p>旁路表按 trace 的取指组保留物理页哈希。扫描读取这些条目以决定失效和重建。</p></li></ul>
   <p class="figure-evidence">原图 20、21、22、28；说明书归档段 0215、0216、0217、0218、0219、0220、0221、0222、0223、0224、0226、0227、0228、0229、0230、0263、0264、0265；权利要求 7、8、9、10、11、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>TLBI 缓冲／虚拟页号哈希／虚拟页 Bloom 过滤器／L2 虚拟页扫描</dt><dd>2110/2120/2130/2140</dd></div><div><dt>指令缓存失效合并缓冲／物理页号哈希／物理页 Bloom 过滤器／L2 物理页扫描／物理页哈希旁路表</dt><dd>2210/2220/2230/2240/2250</dd></div></dl></details>
 </figure></section><section id="permissions" class="article-section reading-chapter" aria-labelledby="permissions-title"><h2 id="permissions-title">权限变化后，已经放在 L2 的 trace 怎样拦在前端之外</h2><p>原图 23 中，L2 条目保存各取指组对应的权限表索引。签名预取控制器按这些索引查当前权限，任何必要权限未满足，就应阻止此次向第一级的预取。检查对象是该 trace 涉及的整组页，跳转之后的目标页也在其中。</p><p>图 6 假设一个 trace 由两个页上的取指组组成，后页已撤销执行权限。仍可保留 L2 指令数据，下一次预取时重新核对权限。原图 23 给的是预取准入的实施方式。第 12 项描述执行前检查权限，第 13、18 项则把检查放在预取许可之前。部分权限事件对 L1 的清除仍可独立执行。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-6" aria-labelledby="fig-6-title">
   <figcaption class="exhibit-head">
@@ -288,6 +294,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us20250315262a1-fig-6-a" data-reading-target="us20250315262a1-fig-6-a">L2 取指组 A</a><p>起始取指组位于页 A。L2 条目记录对应权限表索引，预取时查表。</p></li><li><a href="#us20250315262a1-fig-6-b" data-reading-target="us20250315262a1-fig-6-b">L2 取指组 B</a><p>内部跳转后的目标取指组在页 B，并有自己的权限索引。示例假设 B 的执行权限刚被撤销。</p></li><li><a href="#us20250315262a1-fig-6-permission" data-reading-target="us20250315262a1-fig-6-permission">当前权限表</a><p>权限表给的是当前状态。操作系统或 JIT 可能更新覆盖权限。</p></li><li><a href="#us20250315262a1-fig-6-verify" data-reading-target="us20250315262a1-fig-6-verify">预取权限校验</a><p>预取控制取出索引，检查这条 trace 涉及的各页。第 13 项明确将检查安排在预取以前。</p></li><li><a href="#us20250315262a1-fig-6-allow" data-reading-target="us20250315262a1-fig-6-allow">允许向 L1 预取</a><p>各相关页都满足条件时，权限检查通过。后续仍要满足预取控制的其他条件。</p></li><li><a href="#us20250315262a1-fig-6-block" data-reading-target="us20250315262a1-fig-6-block">阻止此次预取</a><p>任一页必要权限不足就拦截这一次预取。仍可保留对应的 L2 指令数据。</p></li></ul>
   <p class="figure-evidence">原图 19、23、28；说明书归档段 0053、0054、0215、0231、0232、0233、0263、0266；权利要求 7、12、13、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>L2 指令阵列／各取指组的权限表索引</dt><dd>1410/2310</dd></div><div><dt>签名预取权限校验</dt><dd>2320</dd></div><div><dt>当前权限表</dt><dd>2330</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -354,7 +361,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#signature">L1 缺失之后才读 L2，为什么赶不上当前取指</a></li><li><a href="#frontend">指令与后继地址提前到达，什么时候可以交付</a></li><li><a href="#metrics">如何计数才知道预取覆盖了等待</a></li><li><a href="#loop">同一循环的 trace 在三种查读时点下何时可用</a></li><li><a href="#maintenance">维护事件的页粒度如何与跨页 trace 对应</a></li><li><a href="#permissions">权限变化后，已经放在 L2 的 trace 怎样拦在前端之外</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#signature">L1 缺失之后才读 L2，为什么赶不上当前取指</a></li><li><a href="#frontend">指令与后继地址提前到达，什么时候可以交付</a></li><li><a href="#metrics">如何计数才知道预取覆盖了等待</a></li><li><a href="#loop">同一循环的 trace 在三种查读时点下何时可用</a></li><li><a href="#maintenance">维护事件的页粒度如何与跨页 trace 对应</a></li><li><a href="#permissions">权限变化后，已经放在 L2 的 trace 怎样拦在前端之外</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

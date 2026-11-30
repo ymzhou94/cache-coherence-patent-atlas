@@ -101,6 +101,7 @@
     clpcCeDecayPct: 35,
     tgPowerLimitMw: 1400,
     biuSatThreshPct: 70,
+    biuPreferSameType: 0,
     biuHystSamples: 2,
     slcLatBoostThreshNs: 45,
     slcLatFilterShift: 0,
@@ -113,6 +114,9 @@
     eDramRdWrPj: 1200,
     eDirFullWayPj: 80
   };
+
+  // sim/ts/shared/trace-pairing.ts
+  var MAX_EXTERNAL_REQ_ID = 1073741823;
 
   // data/sim-registry.json
   var sim_registry_default = {
@@ -2073,10 +2077,236 @@
     SIM_REGISTRY.workloads.map((w) => [w.id, w])
   );
 
+  // sim/ts/shared/workbench-state.ts
+  function clampInt(v, lo, hi) {
+    const r = Number.isFinite(v) ? Math.round(v) : lo;
+    return r < lo ? lo : r > hi ? hi : r;
+  }
+  function getSweepParamBounds(paramKey, config = DEFAULT_SIM_CONFIG) {
+    const merged = { ...DEFAULT_SIM_CONFIG, ...config };
+    const slcWaysEff = clampInt(merged.slcWays, 2, 16);
+    const l2NearEff = clampInt(merged.l2NearLat, 1, 32);
+    const mcWrQEff = clampInt(merged.mcWriteQDepth, 2, 64);
+    const mcTotCredEff = clampInt(merged.mcTotalCredits, 2, 64);
+    switch (paramKey) {
+      case "pIssueWidth":
+        return { min: 1, max: 12 };
+      case "eIssueWidth":
+        return { min: 1, max: 8 };
+      case "robSize":
+        return { min: 8, max: 512 };
+      case "mshrCount":
+        return { min: 2, max: 64 };
+      case "l2Sets":
+        return { min: 4, max: 256 };
+      case "l2Ways":
+        return { min: 1, max: 16 };
+      case "l2NearLat":
+        return { min: 1, max: 32 };
+      case "l2FarLat":
+        return { min: l2NearEff, max: 64 };
+      case "l2SkidSize":
+        return { min: 1, max: 32 };
+      case "l2NearRatioPct":
+        return { min: 0, max: 100 };
+      case "prefetchDegree":
+        return { min: 0, max: 8 };
+      case "prefetchDenyThresh":
+        return { min: 1, max: 16 };
+      case "secPrefetchCovPct":
+        return { min: 0, max: 100 };
+      case "priPrefetchMinDeg":
+        return { min: 0, max: 8 };
+      case "clusterToMergeHops":
+        return { min: 1, max: 16 };
+      case "mergeToCpHops":
+        return { min: 0, max: 32 };
+      case "ticksPerHop":
+        return { min: 1, max: 8 };
+      case "mergeConvertLat":
+        return { min: 1, max: 32 };
+      case "mergeQueueDepth":
+        return { min: 1, max: 64 };
+      case "downlinkInterval":
+        return { min: 1, max: 16 };
+      case "snoopOrdinaryLimit":
+        return { min: 0, max: 32 };
+      case "snoopServiceLat":
+        return { min: 1, max: 32 };
+      case "rtSnoopLat":
+        return { min: 1, max: 32 };
+      case "snoopPendingSlots":
+        return { min: 1, max: 64 };
+      case "dirWays":
+        return { min: 1, max: 16 };
+      case "pageFilterEntries":
+        return { min: 4, max: 256 };
+      case "slcSets":
+        return { min: 4, max: 256 };
+      case "slcWays":
+        return { min: 2, max: 16 };
+      case "slcTagLat":
+        return { min: 1, max: 32 };
+      case "slcDataLat":
+        return { min: 1, max: 64 };
+      case "slcMissPrepLat":
+        return { min: 1, max: 32 };
+      case "slcFirstPoolSlots":
+        return { min: 2, max: 64 };
+      case "slcMissPoolSlots":
+        return { min: 1, max: 64 };
+      case "slcSnoopPoolSlots":
+        return { min: 1, max: 64 };
+      case "slcRetrySlots":
+        return { min: 1, max: 32 };
+      case "slcQuotaP":
+      case "slcQuotaE":
+      case "slcQuotaRT":
+      case "slcQuotaGPU":
+        return { min: 1, max: slcWaysEff };
+      case "slcCleanWatermarkPct":
+        return { min: 10, max: 100 };
+      case "slcSharedTagGroup":
+        return { min: 1, max: 8 };
+      case "slcWbBufCap":
+        return { min: 1, max: 128 };
+      case "dramBanks":
+        return { min: 2, max: 16 };
+      case "dramTRcd":
+      case "dramTRp":
+      case "dramTCas":
+        return { min: 1, max: 64 };
+      case "dramTWtr":
+      case "dramTRtw":
+        return { min: 1, max: 32 };
+      case "mcReadQDepth":
+      case "mcWriteQDepth":
+        return { min: 2, max: 64 };
+      case "mcWriteDrainBatch":
+        return { min: 1, max: 32 };
+      case "mcCritReadFreeMin":
+        return { min: 0, max: mcWrQEff };
+      case "mcTotalCredits":
+        return { min: 2, max: 64 };
+      case "mcRtReservedCredits": {
+        const masks = resolveAbBitMasks(merged);
+        const useRtPool = masks.treatBits.includes(17) || masks.baseBits.includes(17);
+        return { min: 0, max: useRtPool ? Math.max(0, mcTotCredEff - 1) : mcTotCredEff };
+      }
+      case "pInjectPct":
+      case "eInjectPct":
+      case "rtInjectPct":
+      case "gpuInjectPct":
+      case "writeRatioPct":
+      case "partialWritePct":
+      case "sharedDataPct":
+      case "critReadPct":
+        return { min: 0, max: 100 };
+      case "rtDeadlineCycles":
+        return { min: 8, max: 500 };
+      case "burstLength":
+        return { min: 1, max: 64 };
+      case "workingSetLines":
+        return { min: 16, max: 16384 };
+      case "pFreqMHz":
+        return { min: 500, max: 6e3 };
+      case "eFreqMHz":
+        return { min: 400, max: 4e3 };
+      case "fabricFreqMHz":
+        return { min: 400, max: 3e3 };
+      case "memDvfmLevel":
+        return { min: 0, max: 4 };
+      case "memPauseCycles":
+        return { min: 0, max: 1e3 };
+      case "voltRampNs":
+        return { min: 20, max: 5e4 };
+      case "pllLockNs":
+        return { min: 10, max: 2e4 };
+      case "timeQuantumPs":
+        return { min: 50, max: 250 };
+      case "schedQuantumNs":
+        return { min: 100, max: 1e6 };
+      case "migrationCostNs":
+        return { min: 10, max: 5e4 };
+      case "workArrivalRate":
+        return { min: 1, max: 100 };
+      case "workArriveWindowPct":
+        return { min: 10, max: 100 };
+      case "clpcPeriodNs":
+        return { min: 50, max: 5e6 };
+      case "thermalPowerCapMw":
+        return { min: 500, max: 15e3 };
+      case "thermalTempCapCx10":
+        return { min: 400, max: 1150 };
+      case "thermalTauNs":
+        return { min: 500, max: 1e7 };
+      case "clpcCeDecayPct":
+        return { min: 5, max: 95 };
+      case "tgPowerLimitMw":
+        return { min: 200, max: 1e4 };
+      case "biuSatThreshPct":
+        return { min: 20, max: 100 };
+      case "biuHystSamples":
+        return { min: 1, max: 16 };
+      case "slcLatBoostThreshNs":
+        return { min: 5, max: 500 };
+      case "mcIoTargetGbpsX10":
+        return { min: 5, max: 400 };
+      default:
+        return null;
+    }
+  }
+  function normalizeSweepValues(paramKey, rawValues, config = DEFAULT_SIM_CONFIG) {
+    const bounds = getSweepParamBounds(paramKey, config);
+    const seen = /* @__PURE__ */ new Set();
+    const values = [];
+    let clampedCount = 0;
+    let droppedDupCount = 0;
+    for (const raw of rawValues) {
+      if (!Number.isFinite(raw)) continue;
+      const rounded = Math.round(raw);
+      const eff = bounds ? clampInt(rounded, bounds.min, bounds.max) : rounded;
+      if (eff !== rounded) clampedCount++;
+      if (seen.has(eff)) {
+        droppedDupCount++;
+        continue;
+      }
+      seen.add(eff);
+      values.push(eff);
+    }
+    return { values, clampedCount, droppedDupCount, bounds };
+  }
+  function bitsToFlagsLoHi(bits) {
+    let lo = 0;
+    let hi = 0;
+    for (const bit of bits) {
+      if (bit >= 0 && bit < 32) {
+        lo = (lo | 1 << bit) >>> 0;
+      } else if (bit >= 32 && bit < 64) {
+        hi = (hi | 1 << bit - 32) >>> 0;
+      }
+    }
+    return { lo, hi };
+  }
+  function resolveAbBitMasks(cfg) {
+    const baseBits = [...new Set(cfg.baseFeatureBits ?? [])].sort((a, b2) => a - b2);
+    const treatBits = [.../* @__PURE__ */ new Set([...baseBits, ...cfg.featureBits])].sort((a, b2) => a - b2);
+    const b = bitsToFlagsLoHi(baseBits);
+    const t = bitsToFlagsLoHi(treatBits);
+    return {
+      baseBits,
+      treatBits,
+      baseFlagsLo: b.lo,
+      baseFlagsHi: b.hi,
+      treatFlagsLo: t.lo,
+      treatFlagsHi: t.hi
+    };
+  }
+
   // sim/ts/shared/abi.ts
-  var ABI_VERSION = 2;
-  var CONFIG_U32_COUNT = 128;
-  var METRICS_F64_COUNT = 272;
+  var ABI_VERSION = 7;
+  var CONFIG_U32_COUNT = 129;
+  var METRICS_F64_COUNT = 282;
   var MAX_TS_SAMPLES = 512;
   var TS_CHANNELS = 16;
   var TRACE_RING_CAP = 4096;
@@ -2087,7 +2317,9 @@
   var WORK_ITEM_CAP = 4096;
   var WORK_ITEM_U32S = 12;
   var JOB_TRACE_CAP = 1024;
-  var JOB_TRACE_U32S = 16;
+  var JOB_TRACE_U32S = 20;
+  var NUM_THREAD_GROUPS = 8;
+  var MAX_THREAD_GROUP_ID = NUM_THREAD_GROUPS - 1;
   var JOB_FLAGS = {
     FRAME_BOUND: 1 << 0,
     DISCARDABLE: 1 << 1,
@@ -2224,7 +2456,8 @@
     BIU_HYST_SAMPLES: 124,
     SLC_LAT_BOOST_THRESH_NS: 125,
     SLC_LAT_FILTER_SHIFT: 126,
-    MC_IO_TARGET_GBPS_X10: 127
+    MC_IO_TARGET_GBPS_X10: 127,
+    BIU_PREFER_SAME_TYPE: 128
   };
   var MET = {
     TOTAL_CYCLES: 0,
@@ -2339,7 +2572,7 @@
     PMC_CONFLICT_REPLANS: 120,
     DRAM_PHYSICAL_BW_GBPS: 121,
     TG_CLAMP_EVENTS: 122,
-    BIU_SAT_MIGRATIONS: 123,
+    BIU_RESOURCE_MARKS: 123,
     BIU_FULL_PCT_P: 124,
     ISLAND_REBALANCES: 125,
     SLC_LAT_BOOST_VOTES: 126,
@@ -2389,7 +2622,22 @@
     BG_DEADLINE_ARRIVED: 263,
     BG_DEADLINE_MISSED: 264,
     BG_DEADLINE_MET: 265,
-    FRAMES_DROPPED_DL_UNRESOLVED: 266
+    FRAMES_DROPPED_DL_UNRESOLVED: 266,
+    COMPLETED_JOB_MEAN_ENERGY_NJ: 267,
+    CLPC_POWER_DECISION_NS: 268,
+    CLPC_CANDIDATE_POWER_MW: 269,
+    CLPC_CANDIDATE_P_OPP: 270,
+    CLPC_CAPPED_P_OPP: 271,
+    CLPC_PEAK_TEMP_TIME_NS: 272,
+    CLPC_TAIL_WINDOW_STATUS: 273,
+    CLPC_REQUESTED_P_OPP: 274,
+    CLPC_P_OPP_CEILING: 275,
+    PMC_PLANNED_P_OPP: 276,
+    PMC_EFFECTIVE_P_OPP: 277,
+    PMC_HARDWARE_CLAMPS: 278,
+    PMC_CLPC_CLAMPS: 279,
+    BIU_SAT_MIGRATIONS: 280,
+    BIU_PEER_PLACEMENTS: 281
   };
   function packFeatureBits(bits) {
     let lo = 0;
@@ -2505,6 +2753,7 @@
     out[CFG.CLPC_CE_DECAY_PCT] = (config.clpcCeDecayPct ?? 35) >>> 0;
     out[CFG.TG_POWER_LIMIT_MW] = (config.tgPowerLimitMw ?? 1400) >>> 0;
     out[CFG.BIU_SAT_THRESH_PCT] = (config.biuSatThreshPct ?? 70) >>> 0;
+    out[CFG.BIU_PREFER_SAME_TYPE] = (config.biuPreferSameType ?? 0) >>> 0;
     out[CFG.BIU_HYST_SAMPLES] = (config.biuHystSamples ?? 2) >>> 0;
     out[CFG.SLC_LAT_BOOST_THRESH_NS] = (config.slcLatBoostThreshNs ?? 45) >>> 0;
     out[CFG.SLC_LAT_FILTER_SHIFT] = (config.slcLatFilterShift ?? 0) >>> 0;
@@ -2587,6 +2836,10 @@
         voteAcks: m(MET.PMC_VOTE_ACKS),
         oppTransitions: m(MET.PMC_OPP_TRANSITIONS),
         crossDomainClamps: m(MET.PMC_CROSS_DOMAIN_CLAMPS),
+        plannedPOpp: m(MET.PMC_PLANNED_P_OPP),
+        effectivePOpp: m(MET.PMC_EFFECTIVE_P_OPP),
+        hardwareClamps: m(MET.PMC_HARDWARE_CLAMPS),
+        clpcClamps: m(MET.PMC_CLPC_CLAMPS),
         avgAckToEffNs: m(MET.PMC_AVG_ACK_TO_EFF_NS),
         conflictReplans: m(MET.PMC_CONFLICT_REPLANS)
       },
@@ -2622,7 +2875,8 @@
         frameSlackMeanNs: m(MET.FRAME_SLACK_MEAN_NS),
         jobMigrations: m(MET.JOB_MIGRATIONS),
         realEnergyNj: m(MET.REAL_ENERGY_NJ),
-        energyPerJobNj: m(MET.ENERGY_PER_JOB_NJ)
+        energyPerJobNj: m(MET.ENERGY_PER_JOB_NJ),
+        completedJobMeanEnergyNj: m(MET.COMPLETED_JOB_MEAN_ENERGY_NJ)
       },
       clpc: {
         ticks: m(MET.CLPC_TICKS),
@@ -2630,6 +2884,14 @@
         peakPowerMw: m(MET.CLPC_PEAK_POWER_MW),
         peakTempC: m(MET.CLPC_PEAK_TEMP_C),
         endTempC: m(MET.CLPC_END_TEMP_C),
+        powerDecisionNs: m(MET.CLPC_POWER_DECISION_NS),
+        candidatePowerMw: m(MET.CLPC_CANDIDATE_POWER_MW),
+        candidatePOpp: m(MET.CLPC_CANDIDATE_P_OPP),
+        cappedPOpp: m(MET.CLPC_CAPPED_P_OPP),
+        peakTempTimeNs: m(MET.CLPC_PEAK_TEMP_TIME_NS),
+        tailWindowStatus: m(MET.CLPC_TAIL_WINDOW_STATUS),
+        requestedPOpp: m(MET.CLPC_REQUESTED_P_OPP),
+        pOppCeiling: m(MET.CLPC_P_OPP_CEILING),
         thermalThrottleTicks: m(MET.CLPC_THERMAL_THROTTLE_TICKS),
         thermalViolations: m(MET.CLPC_THERMAL_VIOLATIONS),
         highOppPctP: m(MET.CLPC_HIGH_OPP_PCT_P),
@@ -2637,7 +2899,9 @@
         coprocRestores: m(MET.CLPC_COPROC_RESTORES),
         avgControlEffort: m(MET.CLPC_AVG_CONTROL_EFFORT),
         tgClampEvents: m(MET.TG_CLAMP_EVENTS),
+        biuResourceMarks: m(MET.BIU_RESOURCE_MARKS),
         biuSatMigrations: m(MET.BIU_SAT_MIGRATIONS),
+        biuPeerPlacements: m(MET.BIU_PEER_PLACEMENTS),
         biuFullPctP: m(MET.BIU_FULL_PCT_P),
         islandRebalances: m(MET.ISLAND_REBALANCES),
         slcLatBoostVotes: m(MET.SLC_LAT_BOOST_VOTES),
@@ -2764,7 +3028,8 @@
         stallMask: buf[b + 14] ?? 0,
         totalLat: buf[b + 15] ?? 0,
         jobId: buf[b + 20] ?? 0,
-        memSeq: buf[b + 21] ?? 0
+        memSeq: buf[b + 21] ?? 0,
+        hasJobOrigin: (meta >>> 16 & 1) !== 0
       });
     }
     return entries;
@@ -2776,15 +3041,19 @@
     for (let i = 0; i < n; i++) {
       const idx = (start + i) % JOB_TRACE_CAP;
       const b = idx * JOB_TRACE_U32S;
+      const qPs = buf[b + 19] ?? 0;
+      const tWakeupNs = qPs > 0 ? (buf[b + 16] ?? 0) * qPs * 1e-3 : buf[b + 5] ?? 0;
+      const tDispatchNs = qPs > 0 ? (buf[b + 17] ?? 0) * qPs * 1e-3 : buf[b + 6] ?? 0;
+      const tCompleteNs = qPs > 0 ? (buf[b + 18] ?? 0) * qPs * 1e-3 : buf[b + 7] ?? 0;
       entries.push({
         jobId: buf[b] ?? 0,
         groupId: buf[b + 1] ?? 0,
         clusterMask: buf[b + 2] ?? 0,
         flags: buf[b + 3] ?? 0,
         tArriveNs: buf[b + 4] ?? 0,
-        tWakeupNs: buf[b + 5] ?? 0,
-        tDispatchNs: buf[b + 6] ?? 0,
-        tCompleteNs: buf[b + 7] ?? 0,
+        tWakeupNs,
+        tDispatchNs,
+        tCompleteNs,
         deadlineNs: buf[b + 8] ?? 0,
         startOpp: buf[b + 9] ?? 0,
         endOpp: buf[b + 10] ?? 0,
@@ -2929,6 +3198,27 @@
           `injectWorkItems received ${items.length} items, exceeding WORK_ITEM_CAP (${WORK_ITEM_CAP}); refusing silent truncation`
         );
       }
+      const seenJobIds = /* @__PURE__ */ new Set();
+      for (let i = 0; i < items.length; i++) {
+        const jobId = items[i].jobId;
+        if (!Number.isInteger(jobId) || jobId < 0 || jobId > 4294967295) {
+          throw new RangeError(
+            `injectWorkItems[${i}].jobId=${String(jobId)} is outside supported unsigned 32-bit jobId range 0..4294967295`
+          );
+        }
+        if (seenJobIds.has(jobId)) {
+          throw new RangeError(
+            `injectWorkItems[${i}].jobId=${jobId} duplicates an earlier work item ID; frozen work streams require unique jobId values for unambiguous (jobId, memSeq) A/B pairing`
+          );
+        }
+        seenJobIds.add(jobId);
+        const gid = items[i].groupId;
+        if (!Number.isInteger(gid) || gid < 0 || gid > MAX_THREAD_GROUP_ID) {
+          throw new RangeError(
+            `injectWorkItems[${i}].groupId=${String(gid)} is outside supported thread-group range 0..${MAX_THREAD_GROUP_ID} (NUM_THREAD_GROUPS=${NUM_THREAD_GROUPS})`
+          );
+        }
+      }
       const view = this.workItemView();
       const sorted = [...items].sort((a, b) => a.arriveNs - b.arriveNs || a.jobId - b.jobId);
       const n = sorted.length;
@@ -2982,6 +3272,21 @@
         throw new RangeError(
           `injectRequests received ${requests.length} requests, exceeding INPUT_REQ_CAP (${INPUT_REQ_CAP}); refusing silent truncation`
         );
+      }
+      const seenReqIds = /* @__PURE__ */ new Set();
+      for (let i = 0; i < requests.length; i++) {
+        const reqId = requests[i].reqId;
+        if (!Number.isInteger(reqId) || reqId < 0 || reqId > MAX_EXTERNAL_REQ_ID) {
+          throw new RangeError(
+            `injectRequests[${i}].reqId=${String(reqId)} is outside the allowed external request ID range 0x00000000..0x${MAX_EXTERNAL_REQ_ID.toString(16)} (0..${MAX_EXTERNAL_REQ_ID}); IDs >= 0x40000000 are reserved for job-demand and internal transactions`
+          );
+        }
+        if (seenReqIds.has(reqId)) {
+          throw new RangeError(
+            `injectRequests[${i}].reqId=${reqId} duplicates an earlier request ID; frozen open-loop requests require unique reqId values for unambiguous A/B Trace pairing`
+          );
+        }
+        seenReqIds.add(reqId);
       }
       const view = this.inputReqView();
       const sorted = [...requests].sort((a, b) => a.arriveCycle - b.arriveCycle || a.reqId - b.reqId);
@@ -3077,7 +3382,9 @@
   var stepConfig = null;
   async function getWasmModule() {
     if (!cachedModulePromise) {
-      const wasmUrl = new URL("sim-kernel.wasm", self.location.href);
+      const workerVer = new URL(self.location.href).searchParams.get("v");
+      if (!workerVer) throw new Error("Simulation Worker build ID is missing");
+      const wasmUrl = new URL(`sim-kernel.wasm?v=${encodeURIComponent(workerVer)}`, self.location.href);
       cachedModulePromise = fetch(wasmUrl).then((res) => {
         if (!res.ok) throw new Error(`Failed to fetch WASM (${res.status}): ${wasmUrl.href}`);
         return res.arrayBuffer();
@@ -3172,10 +3479,11 @@
         const merged = { ...DEFAULT_SIM_CONFIG, ...req.config };
         const commonBits = [...merged.baseFeatureBits ?? []];
         const treatBits = [.../* @__PURE__ */ new Set([...commonBits, ...merged.featureBits])].sort((a, b) => a - b);
+        const effectiveValues = normalizeSweepValues(req.paramKey, req.values, merged).values;
         const bridge = await createBridge();
         const points = [];
-        for (let i = 0; i < req.values.length; i++) {
-          const val = req.values[i];
+        for (let i = 0; i < effectiveValues.length; i++) {
+          const val = effectiveValues[i];
           const pointCfg = { ...merged, [req.paramKey]: val, featureBits: treatBits, baseFeatureBits: commonBits };
           const baseRun = bridge.runFull({ ...pointCfg, featureBits: commonBits });
           const treatRun = bridge.runFull(pointCfg);
@@ -3188,12 +3496,12 @@
             id: req.id,
             type: "sweep_progress",
             done: i + 1,
-            total: req.values.length
+            total: effectiveValues.length
           });
         }
         const result = {
           paramKey: req.paramKey,
-          values: req.values,
+          values: effectiveValues,
           points,
           elapsedMs: performance.now() - t0,
           maxCycles: merged.maxCycles,

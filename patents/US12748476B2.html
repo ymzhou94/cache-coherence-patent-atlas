@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12748476B2 供电异常如何触发 AP 降频、内存限速与预算重分配 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#trigger">电压异常到时钟降速有两条响应路径</a></li><li><a href="#memory">内存限速分别作用于查询、数据通路和响应</a></li><li><a href="#feedback">观察保护介入程度后再调整局部预算</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#trigger">电压异常到时钟降速有两条响应路径</a></li><li><a href="#memory">内存限速分别作用于查询、数据通路和响应</a></li><li><a href="#feedback">观察保护介入程度后再调整局部预算</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">PMU 把选定的触发直接送到异步速率控制。同步降功耗信号用于协调本地组件，也可以传给额外的 die。PMP 观察全局保护在一段时间内施加的程度，再调整各组件的功率预算。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>速率控制电路收到 PMU 硬线触发后可异步先降低芯片时钟，再与同步降功耗动作配合。<p class="xnu-citation"><a href="#us12748476b2-fig-1-rate">图 1 · 硬件速率控制直接接收选定的 PMU 触发</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0043</p></dd></div><div><dt>XNU</dt><dd>IOPMrootDomain 接收到已送达的软件供电紧急事件后选择系统级处理路径。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMrootDomain.cpp#L8695"><code>kIOPMPowerEmergency</code> · L8695</a></p></dd></div><div><dt>关联</dt><dd>若同一次供电异常也上报内核，可用该通知定位软件接收时间。验证保护反应速度仍需以硬线触发为起点，量测片上第一个变慢的时钟边沿。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="trigger" class="article-section reading-chapter" aria-labelledby="trigger-title"><h2 id="trigger-title">电压异常到时钟降速有两条响应路径</h2><p>说明书 0012–0013、0080–0084 明确描述运行 OS 与应用的 AP CPU cluster、互连、LPDDR 和 system cache，0117 起的原图 15 实施例列出手机。方案覆盖单 die 全局控制及可选的多 die 实施例。</p><p>PMU 可以配置硬线和串行触发。图 1 展开硬线部分。速率控制直接接收选定触发，先对时钟采取动作。触发逻辑则把异常转换为同步的降功耗信号，供本 die 的组件执行本地限制。</p><p>同一张图可读出两处权项边界。权 1 明确同步信号与异步降速。权 11 明确向额外 IC 发送信号。原图 4 的跨 die 路径是披露的实施方式，说明书的手机示例没有指定封装配置。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -85,6 +86,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12748476b2-fig-1-rate" data-reading-target="us12748476b2-fig-1-rate">硬件速率控制直接接收选定的 PMU 触发</a><p>可降低互连或所接组件的时钟速率。该异步响应与 CPU 软件调 DVFS 处在不同路径。</p></li><li><a href="#us12748476b2-fig-1-logic" data-reading-target="us12748476b2-fig-1-logic">触发逻辑生成同步的降功耗信号</a><p>SoC 内组件收到信号后执行各自的降功耗操作。同步信号也可驱动速率控制。原图 4 另画出从其他 SoC 或 die 接收信号的路径。</p></li><li><a href="#us12748476b2-fig-1-peer" data-reading-target="us12748476b2-fig-1-peer">共享 PMU 的其他 die 可接收降功耗信号</a><p>权 11 增加向至少一个额外 IC 发送此信号的限定，权 1 则明确两条响应路径的时钟关系。</p></li></ul>
   <p class="figure-evidence">原图 1、4；说明书归档段 0006、0008、0036、0037、0041、0042、0043、0045、0046；权利要求 1、2、3、7、11、12</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>kIOPMPowerEmergency</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>外部 PMU</dt><dd>140</dd></div><div><dt>触发逻辑</dt><dd>132</dd></div><div><dt>速率控制</dt><dd>134</dd></div><div><dt>互连</dt><dd>170</dd></div><div><dt>其他 SoC</dt><dd>110′ / 110″</dd></div></dl></details>
 </figure></section><section id="memory" class="article-section reading-chapter" aria-labelledby="memory-title"><h2 id="memory-title">内存限速分别作用于查询、数据通路和响应</h2><p>图 2 展开限速点 B、A、C 和 D 所在流水边界。给查询入口插入停顿会推迟 tag 与目录访问。给数据仲裁或返回处插入停顿，则改变相应流水级的局部事务速率。</p><p>图 3 说明同一限速点何时实际工作。先用局部有效信号、授权等形成活动统计，再与阈值比较。候选 stall 通过运行点对应的模式和模式使能后，才在所在的仲裁边界插入停顿。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -127,6 +129,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12748476b2-fig-2-tag" data-reading-target="us12748476b2-fig-2-tag">限速点 B 接近 tag 与目录路径</a><p>多个端口的请求经过仲裁后进入缓存查询。实施例在仲裁器和 tag/目录流水级的边界控制事务流量。</p></li><li><a href="#us12748476b2-fig-2-data" data-reading-target="us12748476b2-fig-2-data">限速点 A 接近读写数据仲裁</a><p>缓存命中时由数据队列和读写仲裁器访问缓存数据阵列。此处的 stall 与标签查询处作用的队列不同。</p></li><li><a href="#us12748476b2-fig-2-respond" data-reading-target="us12748476b2-fig-2-respond">返回方向还有 C、D 两组候选点</a><p>缓存和 DRAM 的数据或响应汇入内存输出缓冲。C 位于返回仲裁器与响应缓冲之间，D 位于响应缓冲与 SoC 接口之间。</p></li></ul>
   <p class="figure-evidence">原图 5；说明书归档段 0047、0048、0049、0050、0051、0052、0053、0054、0055、0056；权利要求 16、17、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>请求缓冲</dt><dd>540A / 540C</dd></div><div><dt>请求仲裁器</dt><dd>525</dd></div><div><dt>tag 与目录流水级</dt><dd>520</dd></div><div><dt>数据流水线队列</dt><dd>560</dd></div><div><dt>读写仲裁器</dt><dd>565A / 565B</dd></div><div><dt>内存队列</dt><dd>570</dd></div><div><dt>内存输出缓冲</dt><dd>580</dd></div><div><dt>响应缓冲</dt><dd>540B / 540D</dd></div><div><dt>限速点</dt><dd>510A–510D</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -167,6 +170,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12748476b2-fig-3-sample" data-reading-target="us12748476b2-fig-3-sample">局部活动指示来自流水级本身</a><p>如请求有效、读写使能或仲裁授权。说明书给出可配置移位寄存器和累计活动量的实现。</p></li><li><a href="#us12748476b2-fig-3-compare" data-reading-target="us12748476b2-fig-3-compare">累计活动超过阈值才生成候选 stall</a><p>当前存储器运行点选择周期模式。检测窗口与模式寄存器提供两个不同输入。</p></li><li><a href="#us12748476b2-fig-3-merge" data-reading-target="us12748476b2-fig-3-merge">模式控制决定是否输出 stall</a><p>原图 6 的门控使用模式选择和最短置位时间。最终的使能与模式位共同生成 stall。静态关闭可阻止高活动触发节流。</p></li></ul>
   <p class="figure-evidence">原图 6；说明书归档段 0056、0057、0058、0059、0060、0061；权利要求 16、17、18</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>模式仲裁器</dt><dd>612</dd></div><div><dt>模式寄存器</dt><dd>614</dd></div><div><dt>指针</dt><dd>616</dd></div><div><dt>移位寄存器</dt><dd>622</dd></div><div><dt>活动累计器</dt><dd>624</dd></div><div><dt>活动阈值比较器</dt><dd>626</dd></div><div><dt>使能仲裁器</dt><dd>632</dd></div><div><dt>门控逻辑</dt><dd>630</dd></div></dl></details>
 </figure></section><section id="feedback" class="article-section reading-chapter" aria-labelledby="feedback-title"><h2 id="feedback-title">观察保护介入程度后再调整局部预算</h2><p>图 4 的窗口结束后，PMP 读取保护次数或生效时间比例。超过阈值时缩紧后续窗口的一个或多个组件预算。局部控制器用减少发射、停用执行资源等动作落实预算。</p><p>原图 8–10 显示硬件、PMP 和 CPU 软件处于不同时间尺度。预算上调可受最大额度限制。说明书还给出滞回与不对称步长，用来减少在阈值附近频繁改变方向。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -205,6 +209,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12748476b2-fig-4-counter" data-reading-target="us12748476b2-fig-4-counter">先计数保护介入，保持观测量定义一致</a><p>实施例可按窗口统计触发次数，或记录快速全局保护实际生效的时间比例。权 8 特别限定百分比。</p></li><li><a href="#us12748476b2-fig-4-compare" data-reading-target="us12748476b2-fig-4-compare">PMP 比较观测值与阈值</a><p>超阈值时缩紧后续窗口的局部预算。滞回和不同升降步长是实施例选项。</p></li><li><a href="#us12748476b2-fig-4-apply" data-reading-target="us12748476b2-fig-4-apply">组件自行选择怎样遵守预算</a><p>CPU cluster 可以减少发射或停用部分执行资源。图示的 CPU DVFS 另有更长的观测周期。</p></li></ul>
   <p class="figure-evidence">原图 7、8、9、10；说明书归档段 0066、0067、0070、0071、0072、0073、0074、0075、0076、0088、0089、0090、0091、0092、0093、0094、0095、0097、0098、0099；权利要求 1、4、5、8、9、11、13、14、15、17</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>遥测表</dt><dd>702</dd></div><div><dt>PMP</dt><dd>704</dd></div><div><dt>预算控制代码</dt><dd>710</dd></div><div><dt>组件功率控制</dt><dd>720A–720C</dd></div><div><dt>组件功率预算</dt><dd>722A–722C</dd></div><div><dt>PMP 窗口</dt><dd>900A–900N</dd></div><div><dt>CPU 窗口</dt><dd>902</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -262,7 +267,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#trigger">电压异常到时钟降速有两条响应路径</a></li><li><a href="#memory">内存限速分别作用于查询、数据通路和响应</a></li><li><a href="#feedback">观察保护介入程度后再调整局部预算</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#trigger">电压异常到时钟降速有两条响应路径</a></li><li><a href="#memory">内存限速分别作用于查询、数据通路和响应</a></li><li><a href="#feedback">观察保护介入程度后再调整局部预算</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>

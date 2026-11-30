@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12481591B2 way 预测验证后，何时可以省去重复 tag 比较 · 芯片架构与功耗专利图谱</title>
 <link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=3">
+<link rel="stylesheet" href="../assets/redesign.css?v=4">
 <script defer src="../assets/redesign-reading.js?v=2"></script>
 </head>
 <body>
@@ -15,7 +15,7 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">原型实验室</a>
+    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
@@ -39,7 +39,7 @@
 </div>
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
-  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#datapath">验证一次，缓存控制器记住对应行和 way</a></li><li><a href="#comparison">重复访问省去比较，失配仍需搜索其余 ways</a></li><li><a href="#invalidations">逐出和地址转换无效都会结束确认状态</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
+  <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#datapath">验证一次，缓存控制器记住对应行和 way</a></li><li><a href="#comparison">重复访问省去比较，失配仍需搜索其余 ways</a></li><li><a href="#invalidations">逐出和地址转换无效都会结束确认状态</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
   <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
@@ -47,6 +47,7 @@
     </div>
     <p class="reading-answer">首次用请求 tag 与候选 way 的缓存 tag 核对，预测正确后置确认位。后续再次访问同一行且确认状态仍有效，可直接取数据。缓存行逐出或相应地址转换失效时，控制器复位确认位。</p>
   </section>
+  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1"><dl><div><dt>专利</dt><dd>同一缓存行的路已通过 tag 比较时，后续访问查确认位并可跳过重复比较。<p class="xnu-citation"><a href="#us12481591b2-fig-1-gate">图 1 · 已确认时抑制比较并提供数据</a> · <a href="#claim-1">权利要求 1</a> · 说明书归档段 0030</p></dd></div><div><dt>XNU</dt><dd>KPC 读取由掩码选中的当前 CPU 可配置计数器。<p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/kern/kpc_common.c#L316"><code>kpc_get_configurable_counters</code> · L316</a></p></dd></div><div><dt>关联</dt><dd>可比较行驻留期间的重复访问与替换后的重新访问。两组可能都表现为最终命中，验证是否跳过 tag 比较还需确认位或比较器活动信息。</dd></div></dl></li></ul><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
   <div id="mechanism"><section id="datapath" class="article-section reading-chapter" aria-labelledby="datapath-title"><h2 id="datapath-title">验证一次，缓存控制器记住对应行和 way</h2><p>归档 0014–0015、0033–0035 分别给出 CPU 取指和数据缓存路径。归档 0046–0049 与原图 7 把同一缓存子系统置于可用于手机的 SoC，权项覆盖该硬件中的 way 预测验证。</p><p>原图 2 的请求者是取指单元，原图 3 的请求者可以是 CPU 核。图 1 画数据缓存中的路径。预测电路给出 way，确认位为 0 时由比较电路核对请求 tag 和候选 way 的缓存 tag。两者相符后，控制器可给请求者返回缓存行。</p><p>图 2 把原图 4 的确认位矩阵和缓存位置对应起来。确认位按组索引和 way 寻址。一个坐标的置位只对应当前被验证的缓存行。后续复用仍以请求对应同一行为前提。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
@@ -90,6 +91,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12481591b2-fig-1-predict" data-reading-target="us12481591b2-fig-1-predict">way 预测为 tag 比较和确认查询提供候选</a><p>请求同时进入预测电路和缓存控制器。确认状态应与本次请求的目标行、所预测的 way 匹配。</p></li><li><a href="#us12481591b2-fig-1-compare" data-reading-target="us12481591b2-fig-1-compare">未确认时读取并比较请求及候选 way 的 tag</a><p>若两者一致，预测电路以组索引与 way 置确认位。若不一致，控制器搜索其余 ways。</p></li><li><a href="#us12481591b2-fig-1-gate" data-reading-target="us12481591b2-fig-1-gate">已确认时抑制比较并提供数据</a><p>控制器可断开候选 tag 读取与比较操作。数据仍从缓存阵列读取。</p></li></ul>
   <p class="figure-evidence">原图 2、3；说明书归档段 0022、0023、0025、0026、0027、0028、0030、0031、0032、0033、0034、0035；权利要求 1、2、9、10、18</p>
+  <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1"><code>kpc_get_configurable_counters</code></a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>请求方</dt><dd>原图 3 · 310</dd></div><div><dt>预测电路</dt><dd>原图 3 · 302</dd></div><div><dt>缓存控制器</dt><dd>原图 3 · 309</dd></div><div><dt>tag 比较电路</dt><dd>原图 3 · 308</dd></div><div><dt>确认位存储器</dt><dd>原图 3 · 312</dd></div><div><dt>数据缓存</dt><dd>原图 3 · 304</dd></div></dl></details>
 </figure><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
@@ -121,6 +123,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12481591b2-fig-2-coord" data-reading-target="us12481591b2-fig-2-coord">读确认位时按本次预测坐标</a><p>预测由当前请求决定。确认位不是整个组、整个 way 或某个访问模式的通用确认。</p></li><li><a href="#us12481591b2-fig-2-bit" data-reading-target="us12481591b2-fig-2-bit">C[A,2] 对应组 A 的 Way 2</a><p>说明书的例子以组 A、Way 2 说明首次 tag 相符后置位。相邻坐标的状态不受影响。</p></li><li><a href="#us12481591b2-fig-2-line" data-reading-target="us12481591b2-fig-2-line">缓存行更换后同一坐标不再代表旧行</a><p>控制器清除该坐标的确认状态，后续该坐标上的行需要重新验证。</p></li></ul>
   <p class="figure-evidence">原图 4；说明书归档段 0026、0028、0035、0036、0037、0038；权利要求 1、5、6</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>确认位矩阵</dt><dd>原图 4 · 412</dd></div><div><dt>组索引和 way 对应位</dt><dd>原图 4 · 411</dd></div></dl></details>
 </figure></section><section id="comparison" class="article-section reading-chapter" aria-labelledby="comparison-title"><h2 id="comparison-title">重复访问省去比较，失配仍需搜索其余 ways</h2><p>图 3 追踪同一有效行的两次访问。首次核对结果用于第二次访问。再次命中确认状态时，缓存控制器可抑制候选缓存 tag 读取和比较。权利要求 12、19 另写出两侧标签存储器的读省略条件。</p><p>候选 tag 不一致时，说明书让缓存控制器转入其他 ways 的搜索。找不到时可向下一级请求。绕开重复验证的收益取决于同一行在一个驻留周期内的重复访问次数。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
@@ -160,6 +163,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12481591b2-fig-3-verify" data-reading-target="us12481591b2-fig-3-verify">确认位为 0，先走 tag 比较</a><p>首次读取预测的 way 和请求标签。两值相符后才能给出已验证状态。</p></li><li><a href="#us12481591b2-fig-3-set" data-reading-target="us12481591b2-fig-3-set">核对成功后设置确认位</a><p>该状态供后续请求使用，不提前给当前未经核对的预测放行。</p></li><li><a href="#us12481591b2-fig-3-repeat" data-reading-target="us12481591b2-fig-3-repeat">第二次查到有效确认则抑制验证电路</a><p>可省略缓存 tag 读取及比较。权项 12、19 还明确省略相应 tag 存储器的读。</p></li></ul>
   <p class="figure-evidence">原图 5、6；说明书归档段 0038、0039、0040、0041、0043、0044、0045；权利要求 1、9、10、11、12、17、18、19</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>首次预测与确认</dt><dd>原图 5 · 515–525</dd></div><div><dt>第二次直接访问</dt><dd>原图 6 · 615、620</dd></div></dl></details>
 </figure></section><section id="invalidations" class="article-section reading-chapter" aria-labelledby="invalidations-title"><h2 id="invalidations-title">逐出和地址转换无效都会结束确认状态</h2><p>图 4 跟踪从已确认到未确认的状态变化。权利要求 7、15 规定逐出时清位，权利要求 8、16 给出该行对应地址转换无效时的清位。缓存行失效，以及带缓存刷新的上下文切换，也出现在说明书的实施例中。</p><p>可在相同访存序列下比较预选 way 的 tag 阵列读次数、比较次数和请求到数据返回的时间。需要另算确认位存储访问和复位开销。说明书没有给出具体功耗或延迟数值。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
@@ -198,6 +202,7 @@
 </svg></div>
   <ul class="figure-reading" aria-label="读图要点"><li><a href="#us12481591b2-fig-4-clear" data-reading-target="us12481591b2-fig-4-clear">控制器清除已失效的确认状态</a><p>逐出和对应地址转换失效是各自的从属权项。实施例还允许行 invalidation，以及引起缓存刷新的上下文切换。</p></li><li><a href="#us12481591b2-fig-4-verify" data-reading-target="us12481591b2-fig-4-verify">再次访问从未确认状态进入比对</a><p>若预选 way 的 tag 匹配，设置新确认。若不匹配，继续搜索其他 ways，而不能使用上一次的候选数据。</p></li></ul>
   <p class="figure-evidence">原图 2、3、6；说明书归档段 0010、0019、0020、0032、0033、0036、0042、0044、0045；权利要求 7、8、15、16</p>
+  
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>复位确认位</dt><dd>原图 3 · 309、312 及说明书</dd></div><div><dt>tag 对比与其他 way</dt><dd>原图 6 · 630、645</dd></div></dl></details>
 </figure></section></div>
   <section id="claims" class="claim-section" aria-labelledby="claims-title">
@@ -255,7 +260,7 @@
 <aside class="record-panel redesigned-sidebar" aria-label="本页导览与专利著录">
   <nav class="article-jump desktop-jump" aria-label="本页导览">
     <h2>本页导览</h2>
-    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#datapath">验证一次，缓存控制器记住对应行和 way</a></li><li><a href="#comparison">重复访问省去比较，失配仍需搜索其余 ways</a></li><li><a href="#invalidations">逐出和地址转换无效都会结束确认状态</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
+    <ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#datapath">验证一次，缓存控制器记住对应行和 way</a></li><li><a href="#comparison">重复访问省去比较，失配仍需搜索其余 ways</a></li><li><a href="#invalidations">逐出和地址转换无效都会结束确认状态</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul>
   </nav>
   <section class="sidebar-record">
     <h2>专利著录</h2>
