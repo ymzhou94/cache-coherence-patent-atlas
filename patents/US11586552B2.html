@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11586552B2 部分无效的缓存区段如何读出最新数据 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#data-sources">标签识别区段状态，掩码指定具体数据来源</a></li><li><a href="#completion">并行取数以后，合并才能让请求完成</a></li><li><a href="#updates">本地写和外部通知都会改变有效图样</a></li><li><a href="#claim-scope">权项聚焦数据选择，各种编码及粒度另作限定</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
-<div class="lab-cta-group"><a class="lab-link" href="../lab.html?patents=US11586552B2&basePatents=US12007901B2&preset=benefit">SoC 仿真验证 →</a><a class="lab-link lab-link-secondary" href="../lab.html?patents=US11586552B2&basePatents=US12007901B2&preset=counterexample">复现反例边界</a></div>
+
     </div>
     <p class="reading-answer">控制器从下层取数，并用有效掩码确定哪些位置需要更新。本地下层尚未见到的修改值从缓存读出并保留。更新后的区段可返回给处理器，接下来的读在仍有效时可直接命中缓存。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>缓存区段至少同时含一个无效槽和一个比下层更新的槽时，按 partial 状态维护有效掩码。</h3><p class="xnu-citation"><a href="#us11586552b2-fig-1-mask-edge" data-reading-target="us11586552b2-fig-1-mask-edge">图 1 · 区段有效掩码</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11586552B2/en">说明书</a>归档段 0044</p><p>写窄数据后再读只确定软件操作。通常的写分配也可得到相同读值。XNU 看不到被测行确实同时包含无效槽与修改槽。</p><p class="xnu-boundary">实验需先确认 partial tag、无效范围和修改值仍只在上层。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>回填覆盖内存取数范围但仅写无效槽。有效且修改的本地数据保留后再合并响应。</h3><p class="xnu-citation"><a href="#fig-6-preserve" data-reading-target="fig-6-preserve">图 6 · 有效而被修改的本地值绕过补齐</a> · <a href="#claim-9">权利要求 9</a> · <a href="https://patents.google.com/patent/US11586552B2/en">说明书</a>归档段 0071</p><p>不能用最终读值证明数据由两个物理来源合成。旧 pmap 设定映射属性不会参与控制器的按槽选择。</p><p class="xnu-boundary">需同时采回填 payload、本地保留槽与每槽写使能，核对下层旧值未覆盖新值。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>外部局部更新引入新的无效槽时，若剩余区段仍有修改值则保持 partial，并写入掩码。</h3><p class="xnu-citation"><a href="#fig-5-mixed" data-reading-target="fig-5-mixed">图 5 · 保留 partial，编码无效槽</a> · <a href="#claim-18">权利要求 18</a> · <a href="https://patents.google.com/patent/US11586552B2/en">说明书</a>归档段 0062</p><p>DMA 缓存维护可以指定范围，但公开接口没有看到控制器接到哪一条外部更新及其逻辑槽。</p><p class="xnu-boundary">区分正常脏行逐出与本处保留部分已修改值，需要更新通知、压入掩码和该处未写回的状态。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 WIMG 按页返回内存类型，未包含区段的有效/修改位。未在 XNU 定位到部分命中的补齐、逐槽写使能或通知到达记录。</p><p class="xnu-citation"><code>partial state</code> · <code>valid mask</code> · <code>read-modify-write</code> · <code>PP_ATTR_WIMG_MASK</code> · <code>bcopy_phys</code> · <code>partial line</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/loose_ends.c</code> · <code>osfmk/arm64</code> · <code>iokit/Kernel</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="data-sources" class="article-section reading-chapter" aria-labelledby="data-sources-title"><h2 id="data-sources-title">标签识别区段状态，掩码指定具体数据来源</h2><p>原图 2 为缓存行的各区段保留独立状态。读命中 partial 区段时，区段标签（tag）指出有无效项也有修改项，但不能说明具体位置。有效掩码补上这一层信息。披露的实现可把掩码放在一个无效数据槽里。</p><p>在原图 3 的被访问区段中，d、g、h 槽缺少有效数据，c、e 槽本地更新过。下层取数可以返回整区段，合并时只把 d、g、h 从下层写回。c、e 保留新值。其余未改的有效项和下层一致，可直接采用缓存值。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>缓存区段至少同时含一个无效槽和一个比下层更新的槽时，按 partial 状态维护有效掩码。</h3><p class="xnu-citation"><a href="#us11586552b2-fig-1-mask-edge" data-reading-target="us11586552b2-fig-1-mask-edge">图 1 · 区段有效掩码</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11586552B2/en">说明书</a>归档段 0044</p><p>写窄数据后再读只确定软件操作。通常的写分配也可得到相同读值。XNU 看不到被测行确实同时包含无效槽与修改槽。</p><p class="xnu-boundary">实验需先确认 partial tag、无效范围和修改值仍只在上层。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>回填覆盖内存取数范围但仅写无效槽。有效且修改的本地数据保留后再合并响应。</h3><p class="xnu-citation"><a href="#fig-6-preserve" data-reading-target="fig-6-preserve">图 6 · 有效而被修改的本地值绕过补齐</a> · <a href="#claim-9">权利要求 9</a> · <a href="https://patents.google.com/patent/US11586552B2/en">说明书</a>归档段 0071</p><p>不能用最终读值证明数据由两个物理来源合成。旧 pmap 设定映射属性不会参与控制器的按槽选择。</p><p class="xnu-boundary">需同时采回填 payload、本地保留槽与每槽写使能，核对下层旧值未覆盖新值。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>外部局部更新引入新的无效槽时，若剩余区段仍有修改值则保持 partial，并写入掩码。</h3><p class="xnu-citation"><a href="#fig-5-mixed" data-reading-target="fig-5-mixed">图 5 · 保留 partial，编码无效槽</a> · <a href="#claim-18">权利要求 18</a> · <a href="https://patents.google.com/patent/US11586552B2/en">说明书</a>归档段 0062</p><p>DMA 缓存维护可以指定范围，但公开接口没有看到控制器接到哪一条外部更新及其逻辑槽。</p><p class="xnu-boundary">区分正常脏行逐出与本处保留部分已修改值，需要更新通知、压入掩码和该处未写回的状态。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 WIMG 按页返回内存类型，未包含区段的有效/修改位。未在 XNU 定位到部分命中的补齐、逐槽写使能或通知到达记录。</p><p class="xnu-citation"><code>partial state</code> · <code>valid mask</code> · <code>read-modify-write</code> · <code>PP_ATTR_WIMG_MASK</code> · <code>bcopy_phys</code> · <code>partial line</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/loose_ends.c</code> · <code>osfmk/arm64</code> · <code>iokit/Kernel</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="data-sources" tabindex="-1" class="article-section reading-chapter" aria-labelledby="data-sources-title"><h2 id="data-sources-title">标签识别区段状态，掩码指定具体数据来源</h2><p>原图 2 为缓存行的各区段保留独立状态。读命中 partial 区段时，区段标签（tag）指出有无效项也有修改项，但不能说明具体位置。有效掩码补上这一层信息。披露的实现可把掩码放在一个无效数据槽里。</p><p>在原图 3 的被访问区段中，d、g、h 槽缺少有效数据，c、e 槽本地更新过。下层取数可以返回整区段，合并时只把 d、g、h 从下层写回。c、e 保留新值。其余未改的有效项和下层一致，可直接采用缓存值。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -109,7 +109,7 @@
   <p class="figure-evidence">原图 3、6；说明书归档段 0051、0052、0053、0068、0070、0071、0072；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11586552B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586552B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586552B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">1 项</span></summary><dl><div><dt>区段有效掩码</dt><dd>365</dd></div></dl></details>
-</figure></section><section id="completion" class="article-section reading-chapter" aria-labelledby="completion-title"><h2 id="completion-title">并行取数以后，合并才能让请求完成</h2><p>原图 3 的内存取数与片内区段读取可以并行。内存返回后，控制器按掩码补齐无效槽，并用补来的数据覆盖原先保存掩码的槽。区段现在全有效，原修改项依然比内存副本新，因此标签可以转为 modified/full。</p><p>下次读取若仍命中有效区段，可以直接从缓存响应。若初始区段有无效项但没有修改项，说明书举例按缺失从内存取数并置为 clean，可省掉保留修改值所需的两路合并。</p><p>图 6 展开补齐时的按槽选择。按原图 6 的四槽实例，内存返回值只补原先无效的 a、d，缓存中尚未回填的 b 继续从本地数据路径进入读响应。有效且干净的 c 允许保留或替换成相同的内存值。区段变为全有效之后，b 的数据仍可能比内存新。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="completion" tabindex="-1" class="article-section reading-chapter" aria-labelledby="completion-title"><h2 id="completion-title">并行取数以后，合并才能让请求完成</h2><p>原图 3 的内存取数与片内区段读取可以并行。内存返回后，控制器按掩码补齐无效槽，并用补来的数据覆盖原先保存掩码的槽。区段现在全有效，原修改项依然比内存副本新，因此标签可以转为 modified/full。</p><p>下次读取若仍命中有效区段，可以直接从缓存响应。若初始区段有无效项但没有修改项，说明书举例按缺失从内存取数并置为 clean，可省掉保留修改值所需的两路合并。</p><p>图 6 展开补齐时的按槽选择。按原图 6 的四槽实例，内存返回值只补原先无效的 a、d，缓存中尚未回填的 b 继续从本地数据路径进入读响应。有效且干净的 c 允许保留或替换成相同的内存值。区段变为全有效之后，b 的数据仍可能比内存新。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -189,7 +189,7 @@
   <p class="figure-evidence">原图 1、3、6；说明书归档段 0051、0052、0053、0068、0070、0071、0072；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11586552B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586552B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586552B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586552B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11586552B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">有效而被修改的本地值绕过补齐</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>原先无效、由内存补齐的槽</dt><dd>132a、132d</dd></div><div><dt>保留本地修改值的槽</dt><dd>132b</dd></div><div><dt>本地干净有效的槽</dt><dd>132c</dd></div><div><dt>发给处理器的响应</dt><dd>175</dd></div><div><dt>按有效性更新缓存槽</dt><dd>640（原图 6）</dd></div></dl></details>
-</figure></section><section id="updates" class="article-section reading-chapter" aria-labelledby="updates-title"><h2 id="updates-title">本地写和外部通知都会改变有效图样</h2><p>部分写可以用新值覆盖无效位置。若覆盖后没有无效项，控制器可以弃用这一掩码并以全有效状态返回读请求。保留未回写的修改值时，全部有效仍和干净不同。</p><p>外部修改通知让对应的旧值失效。控制器检查余下的有效项是否含修改值。存在修改值则用 partial 保留它们；没有修改值时可用 partial clean 或按缺失处理。是否锁住整个缓存行等待逐出，取决于其他区段也可安全逐出的条件。</p><p>图 5 将同一条外部写通知下的两种结果放在一起。原图 5 的 p 仍存修改值，j、k、l 失效后须保留 p 和有效掩码。若 p 原先已经是干净值，说明书的另一分支可按区段缺失处理，从内存重新取数。在决定逐出整行前还需检查其他区段。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="updates" tabindex="-1" class="article-section reading-chapter" aria-labelledby="updates-title"><h2 id="updates-title">本地写和外部通知都会改变有效图样</h2><p>部分写可以用新值覆盖无效位置。若覆盖后没有无效项，控制器可以弃用这一掩码并以全有效状态返回读请求。保留未回写的修改值时，全部有效仍和干净不同。</p><p>外部修改通知让对应的旧值失效。控制器检查余下的有效项是否含修改值。存在修改值则用 partial 保留它们；没有修改值时可用 partial clean 或按缺失处理。是否锁住整个缓存行等待逐出，取决于其他区段也可安全逐出的条件。</p><p>图 5 将同一条外部写通知下的两种结果放在一起。原图 5 的 p 仍存修改值，j、k、l 失效后须保留 p 和有效掩码。若 p 原先已经是干净值，说明书的另一分支可按区段缺失处理，从内存重新取数。在决定逐出整行前还需检查其他区段。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -246,8 +246,8 @@
   <p class="figure-evidence">原图 5、8；说明书归档段 0060、0061、0062、0063、0064、0085、0086；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11586552B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-3">保留 partial，编码无效槽</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>外部修改通知</dt><dd>570</dd></div><div><dt>区段有效掩码</dt><dd>565</dd></div><div><dt>区段标签状态</dt><dd>246</dd></div><div><dt>收到外部通知的区段</dt><dd>120b</dd></div></dl></details>
-</figure></section><section id="claim-scope" class="article-section reading-chapter" aria-labelledby="claim-scope-title"><h2 id="claim-scope-title">权项聚焦数据选择，各种编码及粒度另作限定</h2><p>独立权利要求 1、9 与 15 共同限定在无效和修改部分混存时，只用下层值更新无效部分，并返回合并结果。权利要求 8 与 16 写明可细至字节，有区段标签；权利要求 12 写明有效条目信息占用无效槽。</p><p>权利要求 11、17 用 modified 描述读补齐后仍有修改值的区段。权利要求 14 另有回写后 no-invalid、no-modified 的 full 表述。图 3 的状态编码 010 与权利要求 14 的 full 分别按各自定义解读。</p><p class="cross-ref"><a href="#fig-1">对照图 1 · 合并器按有效掩码选择区段内各槽数据</a></p><p class="cross-ref"><a href="#fig-3">对照表 3 · 局部写入、读补齐和外部通知的区段状态</a></p><p class="cross-ref"><a href="#fig-4">对照表 4 · 四个槽中每个返回值来自哪一路</a></p></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+</figure></section><section id="claim-scope" tabindex="-1" class="article-section reading-chapter" aria-labelledby="claim-scope-title"><h2 id="claim-scope-title">权项聚焦数据选择，各种编码及粒度另作限定</h2><p>独立权利要求 1、9 与 15 共同限定在无效和修改部分混存时，只用下层值更新无效部分，并返回合并结果。权利要求 8 与 16 写明可细至字节，有区段标签；权利要求 12 写明有效条目信息占用无效槽。</p><p>权利要求 11、17 用 modified 描述读补齐后仍有修改值的区段。权利要求 14 另有回写后 no-invalid、no-modified 的 full 表述。图 3 的状态编码 010 与权利要求 14 的 full 分别按各自定义解读。</p><p class="cross-ref"><a href="#fig-1">对照图 1 · 合并器按有效掩码选择区段内各槽数据</a></p><p class="cross-ref"><a href="#fig-3">对照表 3 · 局部写入、读补齐和外部通知的区段状态</a></p><p class="cross-ref"><a href="#fig-4">对照表 4 · 四个槽中每个返回值来自哪一路</a></p></section></div>
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、9、15 项；全文核对覆盖 123 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -282,7 +282,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11586552B2#knowledge">在关系图谱中定位 US11586552B2 →</a>
@@ -351,7 +351,7 @@
       <div class="meta-stack"><dt>分类号</dt><dd>G06F12/0895、G06F12/0238、G06F12/0646 <details class="inline-more"><summary>其余 7 项</summary><span>G06F12/0862、G06F12/0864、G06F12/0888、G06F12/0846、G06F12/0879、G06F12/0891、G06F2212/1016</span></details></dd></div>
       <div class="meta-stack"><dt>发明人</dt><dd>Ilya Granovsky、Tom Greenshtein</dd></div>
     </dl>
-    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US11586552B2/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US11586552B2#knowledge">关系图谱定位</a><a class="sidebar-btn sidebar-btn-accent" href="../lab.html?patents=US11586552B2&basePatents=US12007901B2&preset=benefit">SoC 仿真台验证</a><a class="sidebar-btn" href="../lab.html?patents=US11586552B2&basePatents=US12007901B2&preset=counterexample">仿真反例边界</a></div>
+    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US11586552B2/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US11586552B2#knowledge">关系图谱定位</a></div>
   </section>
 <section class="sidebar-family"><h2>同族对照</h2><ul class="sidebar-family-list"><li><a href="US12007901B2.html"><code>US12007901B2</code><span>局部写入后，如何更新有效掩码并写同一子集</span></a></li></ul></section>
 </aside>

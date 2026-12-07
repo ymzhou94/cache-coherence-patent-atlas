@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US9454486B2 需求读如何接入同一缓存行的在途预取 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#buffers">地址 PRB 跟踪哪笔请求，数据 PRB 暂存哪一行</a></li><li><a href="#merge">同一条目怎样从预取转为等待 CPU 的需求读</a></li><li><a href="#match">哪些地址能够用一个条目，哪些需要各自排队</a></li><li><a href="#timing">合并后仍等数据，节省来自提前发出的读取</a></li><li><a href="#reply">数据返回后，CPU 交付和写入缓存经过哪些动作</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">缓存控制器用地址待处理请求缓冲区（地址 PRB）查同一缓存行。命中预取条目时，需求读可改写该条目的请求类型与来源。内存数据到达数据 PRB 后，控制器用同一返回行完成响应，也可通过重放将其写入缓存。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>需求读与在途预取指向同一缓存行时复用原地址槽。实施例将来源改为该处理器请求，并保留同一笔返回数据。</h3><p class="xnu-citation"><a href="#us9454486b2-fig-2-replace" data-reading-target="us9454486b2-fig-2-replace">图 2 · 命中同一行，改写来源</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US9454486B2/en">说明书</a>归档段 0072</p><p>控制两次访问的地址偏移可比较是否同一行，但旧预取也可能已完成并命中，造成和在途合并相似的延迟。</p><p class="xnu-boundary">需要原始请求标识、返回时点和被覆写的地址槽。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>回到数据缓冲的行可用于原请求重放并回填缓存，需求响应与缓存回填可分别安排。</h3><p class="xnu-citation"><a href="#us9454486b2-fig-5-replay" data-reading-target="us9454486b2-fig-5-replay">图 5 · 缓存仲裁器的重放入口</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US9454486B2/en">说明书</a>归档段 0067</p><p>同一最终缓存命中无法确定请求之前是否在数据 PRB 短暂停留，或直接由另一填充通路完成。</p><p class="xnu-boundary">没有公开的请求重放原因、数据缓冲状态或核响应与缓存写入的相对顺序。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到地址请求槽的来源变更、数据缓冲编号或内部重放接口。</p><p class="xnu-citation"><code>pending request buffer</code> · <code>address PRB</code> · <code>data PRB</code> · <code>source tag</code> · <code>prefetch replay</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>osfmk/kern</code></p></li><li><p>知道缓存行大小可构造同一行和相邻行访问，但没有同一预取槽被需求命中的交接证据。</p><p class="xnu-citation"><code>cache_line_size</code> · <code>kpc_get_curcpu_counters</code> · <code>sptm_prefetch_fte</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="buffers" class="article-section reading-chapter" aria-labelledby="buffers-title"><h2 id="buffers-title">地址 PRB 跟踪哪笔请求，数据 PRB 暂存哪一行</h2><p>原图 2 的缓存单元连接处理器核及总线接口。图 1 将原图 5 的入口分开：缓存仲裁器选择核发出的需求读、预取引擎的请求、来自总线一致性代理的 snoop，以及地址 PRB 发来的重放请求。缓存级别由具体实现决定，原图没有固定写作 LLC 或 SLC。</p><p>地址待处理请求缓冲区（地址 PRB）存行地址和请求状态，例如来源、预取标志、依赖关系。数据待处理请求缓冲区（数据 PRB）暂存总线返回的缓存行。图示实施例可让地址和数据条目一一对应，缓冲数据等待写入缓存。地址命中只说明交易在跟踪，数据 PRB 就绪才说明本次数据已回来。</p><p>授权第 1、7、13 项都包含双缓冲和对已有预取地址条目的复用。原图 5 另画来自总线的 snoop 到仲裁器。此处的复用条件是需求读命中在途预取的行，权项没有给 snoop 加入需求读的规则。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>需求读与在途预取指向同一缓存行时复用原地址槽。实施例将来源改为该处理器请求，并保留同一笔返回数据。</h3><p class="xnu-citation"><a href="#us9454486b2-fig-2-replace" data-reading-target="us9454486b2-fig-2-replace">图 2 · 命中同一行，改写来源</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US9454486B2/en">说明书</a>归档段 0072</p><p>控制两次访问的地址偏移可比较是否同一行，但旧预取也可能已完成并命中，造成和在途合并相似的延迟。</p><p class="xnu-boundary">需要原始请求标识、返回时点和被覆写的地址槽。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>回到数据缓冲的行可用于原请求重放并回填缓存，需求响应与缓存回填可分别安排。</h3><p class="xnu-citation"><a href="#us9454486b2-fig-5-replay" data-reading-target="us9454486b2-fig-5-replay">图 5 · 缓存仲裁器的重放入口</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US9454486B2/en">说明书</a>归档段 0067</p><p>同一最终缓存命中无法确定请求之前是否在数据 PRB 短暂停留，或直接由另一填充通路完成。</p><p class="xnu-boundary">没有公开的请求重放原因、数据缓冲状态或核响应与缓存写入的相对顺序。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到地址请求槽的来源变更、数据缓冲编号或内部重放接口。</p><p class="xnu-citation"><code>pending request buffer</code> · <code>address PRB</code> · <code>data PRB</code> · <code>source tag</code> · <code>prefetch replay</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>osfmk/kern</code></p></li><li><p>知道缓存行大小可构造同一行和相邻行访问，但没有同一预取槽被需求命中的交接证据。</p><p class="xnu-citation"><code>cache_line_size</code> · <code>kpc_get_curcpu_counters</code> · <code>sptm_prefetch_fte</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="buffers" tabindex="-1" class="article-section reading-chapter" aria-labelledby="buffers-title"><h2 id="buffers-title">地址 PRB 跟踪哪笔请求，数据 PRB 暂存哪一行</h2><p>原图 2 的缓存单元连接处理器核及总线接口。图 1 将原图 5 的入口分开：缓存仲裁器选择核发出的需求读、预取引擎的请求、来自总线一致性代理的 snoop，以及地址 PRB 发来的重放请求。缓存级别由具体实现决定，原图没有固定写作 LLC 或 SLC。</p><p>地址待处理请求缓冲区（地址 PRB）存行地址和请求状态，例如来源、预取标志、依赖关系。数据待处理请求缓冲区（数据 PRB）暂存总线返回的缓存行。图示实施例可让地址和数据条目一一对应，缓冲数据等待写入缓存。地址命中只说明交易在跟踪，数据 PRB 就绪才说明本次数据已回来。</p><p>授权第 1、7、13 项都包含双缓冲和对已有预取地址条目的复用。原图 5 另画来自总线的 snoop 到仲裁器。此处的复用条件是需求读命中在途预取的行，权项没有给 snoop 加入需求读的规则。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -95,7 +95,7 @@
   <p class="figure-evidence">原图 2、4、5、6、7；说明书归档段 0022、0030、0031、0032、0033、0034、0050、0051、0052、0053、0054、0056、0057、0058、0059、0060、0061、0063、0064、0065、0066、0067、0069、0070、0071、0072、0073；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   
 
-</figure></section><section id="merge" class="article-section reading-chapter" aria-labelledby="merge-title"><h2 id="merge-title">同一条目怎样从预取转为等待 CPU 的需求读</h2><p>图 2 从预取行 X 的缓存探测缺失开始。控制器分配地址 PRB 条目，标注来源为预取引擎，并发起下层读取。请求尚在途时，CPU 向同一缓存行 X 发需求读，地址 PRB 返回匹配。此时保留原行地址，条目状态改为需求，来源改为请求核。原图 7 的命中分支覆盖这一改写。</p><p>数据最后抵达并送给 CPU。数据可以先入数据 PRB，再由重放把行写入缓存。因为等待的是已经发出的预取事务，动作发生在未完成窗口内。图中同一行的两次地址入口得到一个下层结果。不同缓存行的读取依自己的请求等待。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="merge" tabindex="-1" class="article-section reading-chapter" aria-labelledby="merge-title"><h2 id="merge-title">同一条目怎样从预取转为等待 CPU 的需求读</h2><p>图 2 从预取行 X 的缓存探测缺失开始。控制器分配地址 PRB 条目，标注来源为预取引擎，并发起下层读取。请求尚在途时，CPU 向同一缓存行 X 发需求读，地址 PRB 返回匹配。此时保留原行地址，条目状态改为需求，来源改为请求核。原图 7 的命中分支覆盖这一改写。</p><p>数据最后抵达并送给 CPU。数据可以先入数据 PRB，再由重放把行写入缓存。因为等待的是已经发出的预取事务，动作发生在未完成窗口内。图中同一行的两次地址入口得到一个下层结果。不同缓存行的读取依自己的请求等待。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -136,7 +136,7 @@
   <p class="figure-evidence">原图 5、6、7；说明书归档段 0022、0056、0058、0059、0060、0061、0063、0064、0065、0066、0067、0069、0070、0071、0072、0073；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">命中同一行，改写来源</a></p>
 
-</figure></section><section id="match" class="article-section reading-chapter" aria-labelledby="match-title"><h2 id="match-title">哪些地址能够用一个条目，哪些需要各自排队</h2><p>图 3 把匹配地址拆成行地址与行内偏移。假设模型中一行 64 B，0x1000 与 0x1038 同属 0x1000 行，0x1040 已进入下一行。按缓存行比较决定可否查到预取条目，便于解释为何行内偏移不同仍能共用完整的数据行。</p><p>原图 7 的需求读查找有效的预取条目。命中原条目执行改写，未命中另存需求请求，请求类型和来源各自记录。如果有另一个需求读也等同一行，说明书允许用依赖位指向已改写条目。第 3–6 项覆盖地址字段与可选内容可寻址存储（CAM），第 11、12 项描述改写来源标签。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="match" tabindex="-1" class="article-section reading-chapter" aria-labelledby="match-title"><h2 id="match-title">哪些地址能够用一个条目，哪些需要各自排队</h2><p>图 3 把匹配地址拆成行地址与行内偏移。假设模型中一行 64 B，0x1000 与 0x1038 同属 0x1000 行，0x1040 已进入下一行。按缓存行比较决定可否查到预取条目，便于解释为何行内偏移不同仍能共用完整的数据行。</p><p>原图 7 的需求读查找有效的预取条目。命中原条目执行改写，未命中另存需求请求，请求类型和来源各自记录。如果有另一个需求读也等同一行，说明书允许用依赖位指向已改写条目。第 3–6 项覆盖地址字段与可选内容可寻址存储（CAM），第 11、12 项描述改写来源标签。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -173,7 +173,7 @@
   <p class="figure-evidence">原图 5、7；说明书归档段 0022、0039、0053、0058、0060、0061、0065、0066、0069、0070、0071、0072、0073；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00013" aria-label="原文权利要求 13">13</a></p>
   
 
-</figure></section><section id="timing" class="article-section reading-chapter" aria-labelledby="timing-title"><h2 id="timing-title">合并后仍等数据，节省来自提前发出的读取</h2><p>图 4 设预取第 0 拍发出并固定 8 拍返回，需求第 3 拍到达，收到结果后加 1 拍交付。合并时 CPU 等原事务，在第 9 拍得到数据，从需求开始算 6 拍。作为对照，若对同一需求另发一次读且下层没有再次合并，需求第 11 拍返回、第 12 拍交付，等待 9 拍。</p><p>在这组假设下少发一笔下层读，需求等待从 9 拍降到 6 拍。预取若已回填且行仍驻留，需求可直接缓存命中。需求早于预取建立在途条目，或者请求的是不同缓存行，也无法按图复用。下层重复合并、排队、仲裁、回填端口和数据交接会改变模型结果。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="timing" tabindex="-1" class="article-section reading-chapter" aria-labelledby="timing-title"><h2 id="timing-title">合并后仍等数据，节省来自提前发出的读取</h2><p>图 4 设预取第 0 拍发出并固定 8 拍返回，需求第 3 拍到达，收到结果后加 1 拍交付。合并时 CPU 等原事务，在第 9 拍得到数据，从需求开始算 6 拍。作为对照，若对同一需求另发一次读且下层没有再次合并，需求第 11 拍返回、第 12 拍交付，等待 9 拍。</p><p>在这组假设下少发一笔下层读，需求等待从 9 拍降到 6 拍。预取若已回填且行仍驻留，需求可直接缓存命中。需求早于预取建立在途条目，或者请求的是不同缓存行，也无法按图复用。下层重复合并、排队、仲裁、回填端口和数据交接会改变模型结果。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -244,7 +244,7 @@
   <p class="figure-evidence">原图 5、6、7；说明书归档段 0022、0053、0058、0060、0061、0065、0066、0067、0069、0070、0071、0072、0073；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9454486B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   
 
-</figure></section><section id="reply" class="article-section reading-chapter" aria-labelledby="reply-title"><h2 id="reply-title">数据返回后，CPU 交付和写入缓存经过哪些动作</h2><p>图 5 对照原图 6 和 7。预取最初探测已命中时，不需因这次预取另读下层。预取缺失且还没有需求读时，数据响应填入数据 PRB，重放原条目写缓存。若条目已由需求读改写，回包处理按请求来源向 CPU 返回数据，说明书允许同时按重放路径写缓存。</p><p>这两个出口从相同的返回行开始。原图 6 写明用数据 PRB 的数据进行重放；原图 7 写明按已登记的处理器需求返回。第 15 项另外限定将返回数据存入缓存。观察 CPU 唤醒或完成时延时应以 CPU 数据交付为端点，缓存数据阵列写入可另计。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="reply" tabindex="-1" class="article-section reading-chapter" aria-labelledby="reply-title"><h2 id="reply-title">数据返回后，CPU 交付和写入缓存经过哪些动作</h2><p>图 5 对照原图 6 和 7。预取最初探测已命中时，不需因这次预取另读下层。预取缺失且还没有需求读时，数据响应填入数据 PRB，重放原条目写缓存。若条目已由需求读改写，回包处理按请求来源向 CPU 返回数据，说明书允许同时按重放路径写缓存。</p><p>这两个出口从相同的返回行开始。原图 6 写明用数据 PRB 的数据进行重放；原图 7 写明按已登记的处理器需求返回。第 15 项另外限定将返回数据存入缓存。观察 CPU 唤醒或完成时延时应以 CPU 数据交付为端点，缓存数据阵列写入可另计。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -284,7 +284,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">缓存仲裁器的重放入口</a></p>
 
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、7、13 项；全文核对覆盖 75 个说明书归档段与 15 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -319,7 +319,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US9454486B2#knowledge">在关系图谱中定位 US9454486B2 →</a>

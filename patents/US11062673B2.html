@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11062673B2 CPU 闭环调频如何使用内存控制器吞吐量 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#observation">四路吞吐量各有阈值与积分状态</a></li><li><a href="#integration">比较的是积累后的控制量</a></li><li><a href="#ui">另一个实施例怎样抑制按 CPU 利用率升频</a></li><li><a href="#frame-feedback">帧率反馈如何区分相邻帧抖动和长期变化</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
-<div class="lab-cta-group"><a class="lab-link" href="../lab.html?patents=US11062673B2&preset=benefit">SoC 仿真验证 →</a><a class="lab-link lab-link-secondary" href="../lab.html?patents=US11062673B2&preset=counterexample">复现反例边界</a></div>
+
     </div>
     <p class="reading-answer">内存控制器分别采样 CPU 和闪存的入向、出向吞吐量。监视器独立比较各路阈值并积累吞吐量偏差，按原图 5A 可采用最大的控制量。功率管理器依据选中值更新 CPU 的运行点。原图 6 的界面帧率条件作用于另一组 CPU 利用率反馈。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>本实施例在内存控制器按 CPU 和闪存端分别采样入向、出向吞吐量。</h3><p class="xnu-citation"><a href="#us11062673b2-fig-1-mctrl" data-reading-target="us11062673b2-fig-1-mctrl">图 1 · 内存控制器</a> · <a href="https://patents.google.com/patent/US11062673B2/en">说明书</a>归档段 0079</p><p>专利采样处在内存控制器事务路径。XNU 的 I/O 完成量位于软件侧，受缓存、排队和合并影响，不等于内存控制器实际完成的每方向吞吐量。</p><p class="xnu-boundary">需要四路同时采样的内存控制器计数，以及专利条件下待识别进程的活动时序。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>根据内存控制器采样吞吐量识别进程，并判断它是否属于待调节工作负载。</h3><p class="xnu-citation"><a href="#us11062673b2-fig-2-sample" data-reading-target="us11062673b2-fig-2-sample">图 2 · 读取各路吞吐量</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11062673B2/en">说明书</a>归档段 0079</p><p>独立权项在调节前限定这一识别和门控。说明书原图 5B 展示多路采样及后续阈值；公开 XNU 的 I/O 统计回调只接收读写增量，不补全从样本到进程的识别。</p><p class="xnu-boundary">验证应让两个进程产生接近的吞吐量，分开记录控制器选择的进程及其工作负载匹配结果。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>将不同吞吐量偏差分别累积到各自的控制量。</h3><p class="xnu-citation"><a href="#us11062673b2-fig-2-integrate" data-reading-target="us11062673b2-fig-2-integrate">图 2 · 分别更新积分</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11062673B2/en">说明书</a>归档段 0080</p><p>独立权项的两路控制量各使用本路当前偏差及先前输出的偏差。原图 5B 实施例将这一操作扩展到四路。XNU io_rate_update 的读写增量也没有这些历史积分状态。</p><p class="xnu-boundary">需要记录每路采样结果、参考值和历史状态，才能确定某次频点变化是否来自持续偏差。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>比较各方向的控制量，选择较大的值并据此调整 CPU 运行状态。</h3><p class="xnu-citation"><a href="#us11062673b2-fig-2-select" data-reading-target="us11062673b2-fig-2-select">图 2 · 取最大控制量</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US11062673B2/en">说明书</a>归档段 0081</p><p>同一当前吞吐量可能因先前偏差不同而得出不同请求，CPU 流量相同也可能由闪存方向决定最终请求。公开 XNU 回调边界不包含每路积分值或者最终比较结果。</p><p class="xnu-boundary">需记录每个方向的参考吞吐量、带符号误差、积分历史和 CPU 实际运行点，才能核实选中哪一路。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>io_rate_update 把调用方给出的读写操作及字节增量转交回调，默认实现只记 kdebug。公开代码没有把内存控制器每个方向的吞吐量或对应设备事件送入此接口的策略，也未见由样本识别工作负载的代码。</p><p class="xnu-citation"><code>memory controller throughput</code> · <code>perfcontrol processor counters</code> · <code>IOPerfControlClient</code> · <code>bytesread</code> · <code>flash throughput</code> · <code>integrator</code> · <code>io_rate_update</code> · <code>io_rate_update_register</code><br><code>osfmk/kern/kern_monotonic.c</code> · <code>osfmk/arm/machine_routines_common.c</code> · <code>iokit/Kernel/IOPerfControl.cpp</code> · <code>bsd/vfs</code> · <code>iokit/Kernel</code> · <code>osfmk/kern/energy_perf.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="observation" class="article-section reading-chapter" aria-labelledby="observation-title"><h2 id="observation-title">四路吞吐量各有阈值与积分状态</h2><p>原图 5A 将吞吐量按两个端点、两个方向采样。监视器将每一路与自己的阈值比较，根据吞吐量偏差更新本路积分状态。闪存活动也可以参与 CPU 运行点选择，例如闪存设备驱动的 CPU 执行速度影响端到端读写。</p><p>图 1 将内存控制器的采样点与 CPU 的执行点分开。调高 CPU 运行点能改善 CPU 发起事务或处理数据的速度，前提是性能瓶颈确实在 CPU。若 DRAM 接口已饱和或延迟受其他主设备争用主导，单凭高吞吐量无法判断升频收益。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>本实施例在内存控制器按 CPU 和闪存端分别采样入向、出向吞吐量。</h3><p class="xnu-citation"><a href="#us11062673b2-fig-1-mctrl" data-reading-target="us11062673b2-fig-1-mctrl">图 1 · 内存控制器</a> · <a href="https://patents.google.com/patent/US11062673B2/en">说明书</a>归档段 0079</p><p>专利采样处在内存控制器事务路径。XNU 的 I/O 完成量位于软件侧，受缓存、排队和合并影响，不等于内存控制器实际完成的每方向吞吐量。</p><p class="xnu-boundary">需要四路同时采样的内存控制器计数，以及专利条件下待识别进程的活动时序。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>根据内存控制器采样吞吐量识别进程，并判断它是否属于待调节工作负载。</h3><p class="xnu-citation"><a href="#us11062673b2-fig-2-sample" data-reading-target="us11062673b2-fig-2-sample">图 2 · 读取各路吞吐量</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11062673B2/en">说明书</a>归档段 0079</p><p>独立权项在调节前限定这一识别和门控。说明书原图 5B 展示多路采样及后续阈值；公开 XNU 的 I/O 统计回调只接收读写增量，不补全从样本到进程的识别。</p><p class="xnu-boundary">验证应让两个进程产生接近的吞吐量，分开记录控制器选择的进程及其工作负载匹配结果。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>将不同吞吐量偏差分别累积到各自的控制量。</h3><p class="xnu-citation"><a href="#us11062673b2-fig-2-integrate" data-reading-target="us11062673b2-fig-2-integrate">图 2 · 分别更新积分</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11062673B2/en">说明书</a>归档段 0080</p><p>独立权项的两路控制量各使用本路当前偏差及先前输出的偏差。原图 5B 实施例将这一操作扩展到四路。XNU io_rate_update 的读写增量也没有这些历史积分状态。</p><p class="xnu-boundary">需要记录每路采样结果、参考值和历史状态，才能确定某次频点变化是否来自持续偏差。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>比较各方向的控制量，选择较大的值并据此调整 CPU 运行状态。</h3><p class="xnu-citation"><a href="#us11062673b2-fig-2-select" data-reading-target="us11062673b2-fig-2-select">图 2 · 取最大控制量</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US11062673B2/en">说明书</a>归档段 0081</p><p>同一当前吞吐量可能因先前偏差不同而得出不同请求，CPU 流量相同也可能由闪存方向决定最终请求。公开 XNU 回调边界不包含每路积分值或者最终比较结果。</p><p class="xnu-boundary">需记录每个方向的参考吞吐量、带符号误差、积分历史和 CPU 实际运行点，才能核实选中哪一路。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>io_rate_update 把调用方给出的读写操作及字节增量转交回调，默认实现只记 kdebug。公开代码没有把内存控制器每个方向的吞吐量或对应设备事件送入此接口的策略，也未见由样本识别工作负载的代码。</p><p class="xnu-citation"><code>memory controller throughput</code> · <code>perfcontrol processor counters</code> · <code>IOPerfControlClient</code> · <code>bytesread</code> · <code>flash throughput</code> · <code>integrator</code> · <code>io_rate_update</code> · <code>io_rate_update_register</code><br><code>osfmk/kern/kern_monotonic.c</code> · <code>osfmk/arm/machine_routines_common.c</code> · <code>iokit/Kernel/IOPerfControl.cpp</code> · <code>bsd/vfs</code> · <code>iokit/Kernel</code> · <code>osfmk/kern/energy_perf.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="observation" tabindex="-1" class="article-section reading-chapter" aria-labelledby="observation-title"><h2 id="observation-title">四路吞吐量各有阈值与积分状态</h2><p>原图 5A 将吞吐量按两个端点、两个方向采样。监视器将每一路与自己的阈值比较，根据吞吐量偏差更新本路积分状态。闪存活动也可以参与 CPU 运行点选择，例如闪存设备驱动的 CPU 执行速度影响端到端读写。</p><p>图 1 将内存控制器的采样点与 CPU 的执行点分开。调高 CPU 运行点能改善 CPU 发起事务或处理数据的速度，前提是性能瓶颈确实在 CPU。若 DRAM 接口已饱和或延迟受其他主设备争用主导，单凭高吞吐量无法判断升频收益。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -113,7 +113,7 @@
   <p class="figure-evidence">原图 1、5A、5B；说明书归档段 0033、0037、0038、0039、0072、0073、0074、0075、0076、0077、0078、0079、0080、0081；权利要求 1、6、7、8、12、13、14、17</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">内存控制器</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">15 项</span></summary><dl><div><dt>CPU</dt><dd>102</dd></div><div><dt>内存控制器</dt><dd>103</dd></div><div><dt>反馈监视器</dt><dd>112</dd></div><div><dt>功率管理器</dt><dd>114</dd></div><div><dt>闪存出向吞吐量</dt><dd>502</dd></div><div><dt>闪存入向吞吐量</dt><dd>514</dd></div><div><dt>CPU 出向吞吐量</dt><dd>526</dd></div><div><dt>CPU 入向吞吐量</dt><dd>538</dd></div><div><dt>各路吞吐量阈值</dt><dd>506/518/528/539</dd></div><div><dt>各路吞吐量比较器</dt><dd>504/516/530/542</dd></div><div><dt>各路吞吐量偏差</dt><dd>508/520/532/544</dd></div><div><dt>各路吞吐量积分器</dt><dd>510/522/534/546</dd></div><div><dt>各路积分控制量</dt><dd>512/524/536/548</dd></div><div><dt>控制量选择器</dt><dd>549</dd></div><div><dt>选中控制量</dt><dd>540</dd></div></dl></details>
-</figure></section><section id="integration" class="article-section reading-chapter" aria-labelledby="integration-title"><h2 id="integration-title">比较的是积累后的控制量</h2><p>图 2 中，原图 5B 的采样、偏差计算、独立积分和取大依次结束，再把控制量映射为 CPU 电压、频率或其他处理器运行配置。独立权利要求第 1、8、14 项写明至少两路吞吐量偏差按各自历史积分，取大见第 6、12、17 项，按较大值调整见第 7、13 项。</p><p>图表 3 采用同一无量纲控制量刻度，展示一次更新后最大值如何由 CPU 方向切换到闪存方向。说明书描述的一个实现将控制量表示为 0–255，可以线性映射至合格的频率或电压。表中的数既没有量化吞吐量，也没有指定实际 DVFS 运行点。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="integration" tabindex="-1" class="article-section reading-chapter" aria-labelledby="integration-title"><h2 id="integration-title">比较的是积累后的控制量</h2><p>图 2 中，原图 5B 的采样、偏差计算、独立积分和取大依次结束，再把控制量映射为 CPU 电压、频率或其他处理器运行配置。独立权利要求第 1、8、14 项写明至少两路吞吐量偏差按各自历史积分，取大见第 6、12、17 项，按较大值调整见第 7、13 项。</p><p>图表 3 采用同一无量纲控制量刻度，展示一次更新后最大值如何由 CPU 方向切换到闪存方向。说明书描述的一个实现将控制量表示为 0–255，可以线性映射至合格的频率或电压。表中的数既没有量化吞吐量，也没有指定实际 DVFS 运行点。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -167,7 +167,7 @@
   <p class="figure-evidence">原图 5B；说明书归档段 0039、0079、0080、0081；权利要求 1、6、7</p>
   
 
-</figure></section><section id="ui" class="article-section reading-chapter" aria-labelledby="ui-title"><h2 id="ui-title">另一个实施例怎样抑制按 CPU 利用率升频</h2><p>原图 6A 中，一路统计采样窗内至少一颗核心活跃的时间占比，另一路对各核心活跃时间求和并按核心数量和窗口长度归一。两路分别比较目标值并积分，取大后由界面帧率门控。图 4 将门控前的控制源和门控后的运行请求放在同一图中。</p><p>界面活动满足门槛时，原图 6A 将这一对利用率控制的输出置零，原图 6B 对应终止该次调整。这样可以避免仅因界面密集任务的 CPU 忙等而升频。独立权利要求保护的吞吐量路径与这个界面门控是不同实施路径。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="ui" tabindex="-1" class="article-section reading-chapter" aria-labelledby="ui-title"><h2 id="ui-title">另一个实施例怎样抑制按 CPU 利用率升频</h2><p>原图 6A 中，一路统计采样窗内至少一颗核心活跃的时间占比，另一路对各核心活跃时间求和并按核心数量和窗口长度归一。两路分别比较目标值并积分，取大后由界面帧率门控。图 4 将门控前的控制源和门控后的运行请求放在同一图中。</p><p>界面活动满足门槛时，原图 6A 将这一对利用率控制的输出置零，原图 6B 对应终止该次调整。这样可以避免仅因界面密集任务的 CPU 忙等而升频。独立权利要求保护的吞吐量路径与这个界面门控是不同实施路径。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -215,7 +215,7 @@
   <p class="figure-evidence">原图 6A、6B；说明书归档段 0035、0082、0083、0084、0085、0086</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>CPU 复合体利用率</dt><dd>601</dd></div><div><dt>CPU 复合体利用率目标</dt><dd>603</dd></div><div><dt>复合体利用率积分</dt><dd>605</dd></div><div><dt>按核心归一利用率</dt><dd>613</dd></div><div><dt>按核心利用率目标</dt><dd>615</dd></div><div><dt>按核心利用率积分</dt><dd>624</dd></div><div><dt>利用率控制量选择器</dt><dd>628</dd></div><div><dt>界面帧率门控</dt><dd>630</dd></div></dl></details>
-</figure></section><section id="frame-feedback" class="article-section reading-chapter" aria-labelledby="frame-feedback-title"><h2 id="frame-feedback-title">帧率反馈如何区分相邻帧抖动和长期变化</h2><p>原图 2A 以帧缓冲更新时刻为输入。短环使用连续三次更新的两个帧间隔，分别取倒数得到瞬时帧率，取二者差的绝对值。长环使用间隔较长的两次帧率样本。两个变化量有各自的阈值和积分状态，原文的示例阈值分别为 3 FPS 和 1 FPS。</p><p>动画即使长期平稳，帧定时不精确也会给出较大的相邻样本差。原文允许在长环控制量低于很小的 ε 时给短环的偏差比较输入 0，负偏差使短环控制量下降。若距上次帧缓冲更新已超过设定时限，可清除两路积分。图 5 展示这条帧率控制路径。图 4 中的帧率门槛决定另一条 CPU 利用率反馈是否递交请求。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="frame-feedback" tabindex="-1" class="article-section reading-chapter" aria-labelledby="frame-feedback-title"><h2 id="frame-feedback-title">帧率反馈如何区分相邻帧抖动和长期变化</h2><p>原图 2A 以帧缓冲更新时刻为输入。短环使用连续三次更新的两个帧间隔，分别取倒数得到瞬时帧率，取二者差的绝对值。长环使用间隔较长的两次帧率样本。两个变化量有各自的阈值和积分状态，原文的示例阈值分别为 3 FPS 和 1 FPS。</p><p>动画即使长期平稳，帧定时不精确也会给出较大的相邻样本差。原文允许在长环控制量低于很小的 ε 时给短环的偏差比较输入 0，负偏差使短环控制量下降。若距上次帧缓冲更新已超过设定时限，可清除两路积分。图 5 展示这条帧率控制路径。图 4 中的帧率门槛决定另一条 CPU 利用率反馈是否递交请求。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -267,7 +267,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>帧缓冲／新帧更新速率</dt><dd>108/202</dd></div><div><dt>相邻帧抖动计算</dt><dd>204</dd></div><div><dt>抖动比较器／阈值／短环积分</dt><dd>206/208/212</dd></div><div><dt>两个长期帧率样本</dt><dd>216/218</dd></div><div><dt>长期变化计算／偏差比较／阈值／长环积分</dt><dd>220/222/224/228</dd></div><div><dt>较大控制量选择器／功率管理控制量</dt><dd>232/234</dd></div><div><dt>功率管理器／CPU</dt><dd>114/102</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、14 项；全文核对覆盖 87 个说明书归档段与 17 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -302,7 +302,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11062673B2#knowledge">在关系图谱中定位 US11062673B2 →</a>
@@ -335,7 +335,7 @@
       <div class="meta-stack"><dt>分类号</dt><dd>G06F1/324、G09G5/003、G06F1/26 <details class="inline-more"><summary>其余 11 项</summary><span>G06F1/3296、G06T1/20、G06T1/60、G09G5/18、G06F1/20、G06T13/80、G06T2200/28、G09G2354/00、G09G2360/08、G09G2360/127、Y02D10/00</span></details></dd></div>
       <div class="meta-stack"><dt>发明人</dt><dd>John G. Dorsey、James S. ISMAIL、Keith Cox、Gaurav Kapoor</dd></div>
     </dl>
-    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US11062673B2/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US11062673B2#knowledge">关系图谱定位</a><a class="sidebar-btn sidebar-btn-accent" href="../lab.html?patents=US11062673B2&preset=benefit">SoC 仿真台验证</a><a class="sidebar-btn" href="../lab.html?patents=US11062673B2&preset=counterexample">仿真反例边界</a></div>
+    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US11062673B2/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US11062673B2#knowledge">关系图谱定位</a></div>
   </section>
 
 </aside>

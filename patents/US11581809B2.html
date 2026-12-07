@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11581809B2 把 AP 多相调节器的相控制与功率 driver 分到两片 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#chip-boundaries">相控制与功率 driver 的芯片边界</a></li><li><a href="#extra-phase">何时从内部相扩展到外部相</a></li><li><a href="#multiple-output">同一个外部相组可分别给两条输出轨供电</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">主控与各相控制可以保持同片，选定相的高低侧功率 driver 放到另一片。同片和跨片分支各经电感供给同一轨。外部 driver 可因制程与耐压不同补足电流。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>同片相控制器向另一裸片发送驱动控制，片内和片外功率级经各自电感汇到同一输出。</h3><p class="xnu-citation"><a href="#us11581809b2-fig-1-ext-phase" data-reading-target="us11581809b2-fig-1-ext-phase">图 1 · 相逻辑与 driver 的位置不同</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11581809B2/en">说明书</a>归档段 0035</p><p>在高需求段观察相时钟、跨片控制线与两条电感电流。确认驱动与控制分片需要封装连接，实际驱动先后需要两侧波形。</p><p class="xnu-boundary">缺跨片引脚配置、相使能、开关边沿和支路电流。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>复用端在外接 driver 时发送控制波形，在本地功率级配置时作为电感供电节点。</h3><p class="xnu-citation"><a href="#us11581809b2-fig-2-buffer" data-reading-target="us11581809b2-fig-2-buffer">图 2 · 外接时只跨片传控制</a> · <a href="https://patents.google.com/patent/US11581809B2/en">说明书</a>归档段 0046</p><p>对两种装配检查端口所接负载，并比较端口是否承担电感电流。仅从稳压输出无法反向判定这个引脚的用途。</p><p class="xnu-boundary">需要两版连线、driver enable 和复用端电压电流。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>没有找到跨片 driver 使能、相时钟或开关电流接口。软件线程的执行周期与功率开关的 on-time 使用不同计数。</p><p class="xnu-citation"><code>primary control circuit</code> · <code>phase clock signal</code> · <code>driver enable</code> · <code>second driver circuit</code> · <code>on-time period</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="chip-boundaries" class="article-section reading-chapter" aria-labelledby="chip-boundaries-title"><h2 id="chip-boundaries-title">相控制与功率 driver 的芯片边界</h2><p>原图 15 所示功率级给 AP 的 CPU、内存等负载节点供电。原图 16 明确将方案应用到手机。权项针对相控制、驱动和供电轨分工。</p><p>权项 1 把主控和两相控制逻辑放在一起。第一相的 driver 与控制逻辑同片，第二相的 driver 在另一片。两相各有自己的时钟和电感。控制位置决定时序归属，driver 的器件与封装位置决定热分布和可用电源电压。</p><p>原图 2 和 3 还让一个相控制选择片内 driver 或经缓冲控制片外 driver。输出节点可以直接接电感，也可以送控制波形到外部电路。选择片外路径时，部分实施例明确关闭片内 driver。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>同片相控制器向另一裸片发送驱动控制，片内和片外功率级经各自电感汇到同一输出。</h3><p class="xnu-citation"><a href="#us11581809b2-fig-1-ext-phase" data-reading-target="us11581809b2-fig-1-ext-phase">图 1 · 相逻辑与 driver 的位置不同</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11581809B2/en">说明书</a>归档段 0035</p><p>在高需求段观察相时钟、跨片控制线与两条电感电流。确认驱动与控制分片需要封装连接，实际驱动先后需要两侧波形。</p><p class="xnu-boundary">缺跨片引脚配置、相使能、开关边沿和支路电流。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>复用端在外接 driver 时发送控制波形，在本地功率级配置时作为电感供电节点。</h3><p class="xnu-citation"><a href="#us11581809b2-fig-2-buffer" data-reading-target="us11581809b2-fig-2-buffer">图 2 · 外接时只跨片传控制</a> · <a href="https://patents.google.com/patent/US11581809B2/en">说明书</a>归档段 0046</p><p>对两种装配检查端口所接负载，并比较端口是否承担电感电流。仅从稳压输出无法反向判定这个引脚的用途。</p><p class="xnu-boundary">需要两版连线、driver enable 和复用端电压电流。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>没有找到跨片 driver 使能、相时钟或开关电流接口。软件线程的执行周期与功率开关的 on-time 使用不同计数。</p><p class="xnu-citation"><code>primary control circuit</code> · <code>phase clock signal</code> · <code>driver enable</code> · <code>second driver circuit</code> · <code>on-time period</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="chip-boundaries" tabindex="-1" class="article-section reading-chapter" aria-labelledby="chip-boundaries-title"><h2 id="chip-boundaries-title">相控制与功率 driver 的芯片边界</h2><p>原图 15 所示功率级给 AP 的 CPU、内存等负载节点供电。原图 16 明确将方案应用到手机。权项针对相控制、驱动和供电轨分工。</p><p>权项 1 把主控和两相控制逻辑放在一起。第一相的 driver 与控制逻辑同片，第二相的 driver 在另一片。两相各有自己的时钟和电感。控制位置决定时序归属，driver 的器件与封装位置决定热分布和可用电源电压。</p><p>原图 2 和 3 还让一个相控制选择片内 driver 或经缓冲控制片外 driver。输出节点可以直接接电感，也可以送控制波形到外部电路。选择片外路径时，部分实施例明确关闭片内 driver。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -128,7 +128,7 @@
   <p class="figure-evidence">原图 2、3、4、5、6；说明书归档段 0035、0036、0037、0039、0040、0041、0042、0043、0045、0046、0047、0048、0049、0050、0051、0052、0053、0054、0055、0058、0059、0060、0061、0062、0063、0064；权利要求 1、2、4、5、7、11、12、14、15、17、18</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">外接时只跨片传控制</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>相控制与使能</dt><dd>原图 3：301、307、308、309</dd></div><div><dt>内部 driver</dt><dd>原图 3：302</dd></div><div><dt>片内功率 slices</dt><dd>原图 4：414A–C</dd></div><div><dt>外接缓冲</dt><dd>原图 3：303</dd></div><div><dt>复用输出节点</dt><dd>原图 3：304</dd></div><div><dt>外部 driver 输入</dt><dd>原图 6：607</dd></div></dl></details>
-</figure></section><section id="extra-phase" class="article-section reading-chapter" aria-labelledby="extra-phase-title"><h2 id="extra-phase-title">何时从内部相扩展到外部相</h2><p>原图 9 中一个控制器将公共轨反馈变成两路电流命令。内部相可以用更高的开关频率以便较早响应，外部相随后提高可用电流。原图 11 的一类实现比较各相电感电流和阈值，已有相达到限值时再启新相。</p><p>前述增相属于具体实施例。基本权项给出控制和 driver 在两片上的布置与共享输出，并未固定电流阈值或两相的开通先后。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="extra-phase" tabindex="-1" class="article-section reading-chapter" aria-labelledby="extra-phase-title"><h2 id="extra-phase-title">何时从内部相扩展到外部相</h2><p>原图 9 中一个控制器将公共轨反馈变成两路电流命令。内部相可以用更高的开关频率以便较早响应，外部相随后提高可用电流。原图 11 的一类实现比较各相电感电流和阈值，已有相达到限值时再启新相。</p><p>前述增相属于具体实施例。基本权项给出控制和 driver 在两片上的布置与共享输出，并未固定电流阈值或两相的开通先后。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -165,7 +165,7 @@
   <p class="figure-evidence">原图 7、9、10、11、14；说明书归档段 0065、0066、0067、0068、0069、0075、0076、0077、0078、0089、0090、0091、0092、0094、0111、0112、0113、0115；权利要求 1、6、7、12、13、14、20</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>主控和需求分配</dt><dd>原图 9、11：901、1102</dd></div><div><dt>内部相</dt><dd>原图 9：902</dd></div><div><dt>外部相</dt><dd>原图 9：903</dd></div><div><dt>增相比较与逻辑</dt><dd>原图 11：1103、1111</dd></div></dl></details>
-</figure></section><section id="multiple-output" class="article-section reading-chapter" aria-labelledby="multiple-output-title"><h2 id="multiple-output-title">同一个外部相组可分别给两条输出轨供电</h2><p>有多组 AP 功能负载时，原图 12 把共享的外部相组中不同相分给两个控制器。它们仍经不同电感接到各自调节轨。轨 A 还可有单独的外挂相，使用高于共享相组的输入电压。</p><p>量化收益要分别观测高负载时各相电流、两片的温升、负载端最低电压和相接入后的恢复时间。说明书里的相容量、基板与电感位置都是可选配置。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="multiple-output" tabindex="-1" class="article-section reading-chapter" aria-labelledby="multiple-output-title"><h2 id="multiple-output-title">同一个外部相组可分别给两条输出轨供电</h2><p>有多组 AP 功能负载时，原图 12 把共享的外部相组中不同相分给两个控制器。它们仍经不同电感接到各自调节轨。轨 A 还可有单独的外挂相，使用高于共享相组的输入电压。</p><p>量化收益要分别观测高负载时各相电流、两片的温升、负载端最低电压和相接入后的恢复时间。说明书里的相容量、基板与电感位置都是可选配置。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -207,7 +207,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>轨 A/B 主控</dt><dd>原图 12：1201、1202</dd></div><div><dt>共享外部相组</dt><dd>原图 12：1206</dd></div><div><dt>分别去轨 A/B 的电感</dt><dd>原图 12：1210、1211</dd></div><div><dt>额外相</dt><dd>原图 12：1205</dd></div><div><dt>两条调节轨</dt><dd>原图 12：1213、1214</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、7、14 项；全文核对覆盖 148 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -242,7 +242,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11581809B2#knowledge">在关系图谱中定位 US11581809B2 →</a>

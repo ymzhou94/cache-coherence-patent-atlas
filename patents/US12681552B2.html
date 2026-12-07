@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12681552B2 多电源域的性能状态选择与转换顺序 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#roles">管理处理器给目标，性能管理电路选择转换路径</a></li><li><a href="#paths">起点和目标固定时，其他域可以否决一个中间状态</a></li><li><a href="#signals">沿路径执行时，频率、供电和稳定条件继续限制次序</a></li><li><a href="#acks">请求所需状态实际到达后，才能返回对应确认</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">OS 控制循环提供每域目标；SoC 专用固件检查单域转换边和跨域状态组合，再安排时钟、稳压与完成确认。显式中间状态既可能用于改道，也可能控制实际电压和频率的稳定顺序。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>上层 OS 控制环监测活动并为各电源域提交期望性能状态。</h3><p class="xnu-citation"><a href="#us12681552b2-fig-1-target" data-reading-target="us12681552b2-fig-1-target">图 1 · 每域抽象目标状态</a> · <a href="#claim-16">权利要求 16</a> · <a href="https://patents.google.com/patent/US12681552B2/en">说明书</a>归档段 0022</p><p>识别设备是否真的提出专利所需的目标，须定位控制输出以及目标属于哪个电源域。调度上下文回调在控制输出之前，只能说明控制层可能获取什么输入。</p><p class="xnu-boundary">缺逐域目标描述、OS 至 PM 固件的请求载荷和时间。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>硬件或固件发现其他域当前状态与某个中间态不相容时，改走仍能达到同目标的路径。</h3><p class="xnu-citation"><a href="#us12681552b2-fig-2-routegood" data-reading-target="us12681552b2-fig-2-routegood">图 2 · 改走支持的转换边</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12681552B2/en">说明书</a>归档段 0073</p><p>对同一目标分别保持另一域活动、停止活动，核对过渡路径是否跳过冲突态，以及电压时钟顺序是否改变。</p><p class="xnu-boundary">需要固件过渡表、其他域实际状态、中间档与轨压、时钟就绪边沿。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>XNU PerfControl 的上下文回调传执行数据，返回值结构不包含逐电源域的请求状态或合法中间路径。未找到 SoC 固件启动选路的公开执行链。</p><p class="xnu-citation"><code>requested performance states</code> · <code>illegal performance state</code> · <code>transition path</code> · <code>sched_perfcontrol_csw</code> · <code>power domains</code><br><code>osfmk/arm</code> · <code>osfmk/arm64</code> · <code>iokit/Kernel</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="roles" class="article-section reading-chapter" aria-labelledby="roles-title"><h2 id="roles-title">管理处理器给目标，性能管理电路选择转换路径</h2><p>图 1 顺着请求读。电源管理处理器运行 OS 控制循环，根据活动和客户端提交的请求为各电源域选抽象性能状态。性能状态由平台映射到一组实际参数，可包括一个或多个频率与电压。带宽请求可以单独提交；说明书举例让性能管理电路用它分配互连事务能力，也可结合其他请求决定支持互连的电源域状态。</p><p>性能管理电路的第二处理器执行针对具体 SoC 的固件。它查各域当前状态、允许的中间状态及电压／频率映射，再交控制电路执行。正常控制路径可以隐藏实际频率和电压；评估模式可以把转换细节回传，便于量到每一步的等待。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>上层 OS 控制环监测活动并为各电源域提交期望性能状态。</h3><p class="xnu-citation"><a href="#us12681552b2-fig-1-target" data-reading-target="us12681552b2-fig-1-target">图 1 · 每域抽象目标状态</a> · <a href="#claim-16">权利要求 16</a> · <a href="https://patents.google.com/patent/US12681552B2/en">说明书</a>归档段 0022</p><p>识别设备是否真的提出专利所需的目标，须定位控制输出以及目标属于哪个电源域。调度上下文回调在控制输出之前，只能说明控制层可能获取什么输入。</p><p class="xnu-boundary">缺逐域目标描述、OS 至 PM 固件的请求载荷和时间。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>硬件或固件发现其他域当前状态与某个中间态不相容时，改走仍能达到同目标的路径。</h3><p class="xnu-citation"><a href="#us12681552b2-fig-2-routegood" data-reading-target="us12681552b2-fig-2-routegood">图 2 · 改走支持的转换边</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12681552B2/en">说明书</a>归档段 0073</p><p>对同一目标分别保持另一域活动、停止活动，核对过渡路径是否跳过冲突态，以及电压时钟顺序是否改变。</p><p class="xnu-boundary">需要固件过渡表、其他域实际状态、中间档与轨压、时钟就绪边沿。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>XNU PerfControl 的上下文回调传执行数据，返回值结构不包含逐电源域的请求状态或合法中间路径。未找到 SoC 固件启动选路的公开执行链。</p><p class="xnu-citation"><code>requested performance states</code> · <code>illegal performance state</code> · <code>transition path</code> · <code>sched_perfcontrol_csw</code> · <code>power domains</code><br><code>osfmk/arm</code> · <code>osfmk/arm64</code> · <code>iokit/Kernel</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="roles" tabindex="-1" class="article-section reading-chapter" aria-labelledby="roles-title"><h2 id="roles-title">管理处理器给目标，性能管理电路选择转换路径</h2><p>图 1 顺着请求读。电源管理处理器运行 OS 控制循环，根据活动和客户端提交的请求为各电源域选抽象性能状态。性能状态由平台映射到一组实际参数，可包括一个或多个频率与电压。带宽请求可以单独提交；说明书举例让性能管理电路用它分配互连事务能力，也可结合其他请求决定支持互连的电源域状态。</p><p>性能管理电路的第二处理器执行针对具体 SoC 的固件。它查各域当前状态、允许的中间状态及电压／频率映射，再交控制电路执行。正常控制路径可以隐藏实际频率和电压；评估模式可以把转换细节回传，便于量到每一步的等待。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -93,7 +93,7 @@
   <p class="figure-evidence">原图 1、5、6、7、8；说明书归档段 0021、0022、0023、0024、0027、0028、0029、0030、0031、0032、0033、0069、0072、0073、0074、0075、0078、0079、0080、0081、0085、0101、0103、0104、0105、0106；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">每域抽象目标状态</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>受管电路</dt><dd>FIG. 1 · 120a–120c</dd></div><div><dt>电源管理处理器 / OS 控制循环</dt><dd>FIG. 1 · 110 / 116</dd></div><div><dt>性能管理电路 / SoC 专用固件</dt><dd>FIG. 1 · 101 / 106</dd></div><div><dt>合法转换路径</dt><dd>FIG. 1 · 145</dd></div><div><dt>硬件控制电路</dt><dd>FIG. 1 · 130</dd></div><div><dt>时钟源 / 稳压器</dt><dd>FIG. 7 · 710 / 720</dd></div><div><dt>性能状态请求寄存器 / 带宽请求寄存器</dt><dd>FIG. 6 · 610a–610c / 610m–610o</dd></div></dl></details>
-</figure></section><section id="paths" class="article-section reading-chapter" aria-labelledby="paths-title"><h2 id="paths-title">起点和目标固定时，其他域可以否决一个中间状态</h2><p>图 2 的 A 域已经选到目标，仍要逐步检查到达目标的路线。在示例约束下，B 域当前状态与 A 的某个中间状态不兼容。性能管理电路不用先试这一步，直接走另一条合法转换边，经过可以与 B 同时运行的中间状态再进目标。</p><p>表 3 用原图 3 指出另一种限制。有向状态图已允许较高状态直降到某个较低状态，低到高却需要通过中间状态。固件既要检查单域转换边，也要检查每个中间状态与其他域的组合。只检查起点和终点会漏掉后者。</p><p>独立权利要求 1 对应当前其他域使中间状态不兼容时的改道。独立权利要求 10 与 16 则从两处理器职责出发，第二个处理器运行专用固件来避开非法中间状态。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="paths" tabindex="-1" class="article-section reading-chapter" aria-labelledby="paths-title"><h2 id="paths-title">起点和目标固定时，其他域可以否决一个中间状态</h2><p>图 2 的 A 域已经选到目标，仍要逐步检查到达目标的路线。在示例约束下，B 域当前状态与 A 的某个中间状态不兼容。性能管理电路不用先试这一步，直接走另一条合法转换边，经过可以与 B 同时运行的中间状态再进目标。</p><p>表 3 用原图 3 指出另一种限制。有向状态图已允许较高状态直降到某个较低状态，低到高却需要通过中间状态。固件既要检查单域转换边，也要检查每个中间状态与其他域的组合。只检查起点和终点会漏掉后者。</p><p>独立权利要求 1 对应当前其他域使中间状态不兼容时的改道。独立权利要求 10 与 16 则从两处理器职责出发，第二个处理器运行专用固件来避开非法中间状态。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -150,7 +150,7 @@
   <p class="figure-evidence">原图 2、3、7；说明书归档段 0045、0046、0050、0051、0052、0053、0086、0087、0088、0089；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>B 域有向转换图</dt><dd>FIG. 3 · 300b</dd></div><div><dt>B 域允许直接返回的边</dt><dd>FIG. 3 · PS 356b → PS 352b</dd></div><div><dt>A 域候选与 B／C 状态冲突示例</dt><dd>FIG. 2 · PS 252a / PS 253b / PS 252c</dd></div><div><dt>B 域时钟及供电轨</dt><dd>FIG. 7 · 715b / 725b</dd></div></dl></details>
-</figure></section><section id="signals" class="article-section reading-chapter" aria-labelledby="signals-title"><h2 id="signals-title">沿路径执行时，频率、供电和稳定条件继续限制次序</h2><p>图 4 上半是 C 域，先改变频率，确认时钟转换完成后才改变供电。图下半是 B 域，t2 先进入过渡频率，t3 和 t4 分两步调电压，t5 才恢复起始频率。若性能计数器只记录最终频率，会漏掉 B 域这次临时改频和由此产生的等待。</p><p>原图 7 画的是信号设定值的时序。工程测量应分别取控制电路下发转换、时钟就绪、供电稳定和收到请求确认的时点。图上时间轴只用于解释动作顺序。一般的升频前先建立足够供电电压，说明书在原图 2 的讨论中另有披露。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="signals" tabindex="-1" class="article-section reading-chapter" aria-labelledby="signals-title"><h2 id="signals-title">沿路径执行时，频率、供电和稳定条件继续限制次序</h2><p>图 4 上半是 C 域，先改变频率，确认时钟转换完成后才改变供电。图下半是 B 域，t2 先进入过渡频率，t3 和 t4 分两步调电压，t5 才恢复起始频率。若性能计数器只记录最终频率，会漏掉 B 域这次临时改频和由此产生的等待。</p><p>原图 7 画的是信号设定值的时序。工程测量应分别取控制电路下发转换、时钟就绪、供电稳定和收到请求确认的时点。图上时间轴只用于解释动作顺序。一般的升频前先建立足够供电电压，说明书在原图 2 的讨论中另有披露。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -222,7 +222,7 @@
   <p class="figure-evidence">原图 7；说明书归档段 0046、0084、0085、0086、0087、0088、0089、0090、0091；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12681552B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>时钟源</dt><dd>FIG. 7 · 710</dd></div><div><dt>稳压器</dt><dd>FIG. 7 · 720</dd></div><div><dt>B 域时钟 / C 域时钟</dt><dd>FIG. 7 · 715b / 715c</dd></div><div><dt>B 域供电 / C 域供电</dt><dd>FIG. 7 · 725b / 725c</dd></div><div><dt>B 域过渡频率 / 起始及恢复频率</dt><dd>FIG. 7 · 716 / 718</dd></div><div><dt>B 域起始 / 过渡 / 目标电压（原图标签）</dt><dd>FIG. 7 · 728 / 726 / 729</dd></div><div><dt>C 域原频率 / 新频率</dt><dd>FIG. 7 · 718 / 717</dd></div><div><dt>C 域原电压 / 新电压</dt><dd>FIG. 7 · 727 / 726</dd></div></dl></details>
-</figure></section><section id="acks" class="article-section reading-chapter" aria-labelledby="acks-title"><h2 id="acks-title">请求所需状态实际到达后，才能返回对应确认</h2><p>图 5 按原图 4 对齐 A、B 两域与两个确认字段。请求方 1 的目标先达到，因此第一确认先发。请求方 2 的更高请求早已写入，仍要等待 A 的第一笔转换完成并继续切换。此例最高状态还有并发约束，B 要先退出最高状态，A 才能进入自己的最高状态。</p><p>确认字段对应请求方及其所需状态。说明书还示例通过中间状态时先确认只请求了该状态的一方。若固件因性能下限主动抬高 C 域，而任何请求方都没有请求这个状态，实施例不会为这个动作发请求确认。正文区分完成确认、转换是否允许和软硬件发起的政策下限。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="acks" tabindex="-1" class="article-section reading-chapter" aria-labelledby="acks-title"><h2 id="acks-title">请求所需状态实际到达后，才能返回对应确认</h2><p>图 5 按原图 4 对齐 A、B 两域与两个确认字段。请求方 1 的目标先达到，因此第一确认先发。请求方 2 的更高请求早已写入，仍要等待 A 的第一笔转换完成并继续切换。此例最高状态还有并发约束，B 要先退出最高状态，A 才能进入自己的最高状态。</p><p>确认字段对应请求方及其所需状态。说明书还示例通过中间状态时先确认只请求了该状态的一方。若固件因性能下限主动抬高 C 域，而任何请求方都没有请求这个状态，实施例不会为这个动作发请求确认。正文区分完成确认、转换是否允许和软硬件发起的政策下限。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -299,7 +299,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>请求方 1 / 请求方 2 的状态请求寄存器</dt><dd>FIG. 4 · 410a / 410b</dd></div><div><dt>请求方 1 / 请求方 2 的确认字段</dt><dd>FIG. 4 · 420a / 420b</dd></div><div><dt>A 域 / B 域实际状态</dt><dd>FIG. 4 · 240a / 240b</dd></div><div><dt>A 域起始状态 / 中间状态</dt><dd>FIG. 4 · PS 352a / PS 353a</dd></div><div><dt>A 域请求 1 目标 / 请求 2 目标</dt><dd>FIG. 4 · PS 355a / PS 356a</dd></div><div><dt>B 域最高状态 / 退出中的状态 / 低于最高状态</dt><dd>FIG. 4 · PS 356b / PS 353b / PS 355b</dd></div><div><dt>分别确认第一请求 / 第二请求</dt><dd>FIG. 12 · 1210 / 1220</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、10、16 项；全文核对覆盖 172 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -334,7 +334,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12681552B2#knowledge">在关系图谱中定位 US12681552B2 →</a>

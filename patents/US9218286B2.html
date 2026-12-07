@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US9218286B2 系统缓存怎样用部分脏状态推迟读取旧缓存行 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#allocate-partial">写缺失时分配行，旧行留在下游</a></li><li><a href="#per-word-mask">按字记录哪些位置已有最新数据</a></li><li><a href="#full-read">整行读先让新旧数据合并</a></li><li><a href="#when-to-stop">是否还要访问下游，取决于后续访问的范围</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">系统缓存先分配行，只写请求覆盖的字。标签把该行标成部分脏，关联的 ECC 位暂用来表示哪些字有效。以后需要完整行时，控制器先掩码写回有效字，再从下游取回已合并的整行。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>部分写 miss 先分配存储并记有效槽，不先读取旧行。ECC 位在 partial dirty 时用作逐字有效位。</h3><p class="xnu-citation"><a href="#fig-1-valid" data-reading-target="fig-1-valid">图 1 · 关联位按部分脏状态改作有效掩码</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US9218286B2/en">说明书</a>归档段 0078</p><p>在 XNU 看到窄拷贝并不等于缓存控制器收到同样粒度的写。若要证明 ECC 复用，单有未发 DRAM read 也不足。</p><p class="xnu-boundary">需要同一块的 SLC 写掩码、状态变化和 ECC 槽位解释。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>读命中部分脏行时，先掩码写回有效字，再取下层整行响应。</h3><p class="xnu-citation"><a href="#fig-4-order" data-reading-target="fig-4-order">图 4 · 先写回有效字，再发同址读</a> · <a href="#claim-14">权利要求 14</a> · <a href="https://patents.google.com/patent/US9218286B2/en">说明书</a>归档段 0093</p><p>正常 CPU 合并与协议的掩码 writeback 可以得到相同的最终值。XNU 不能观测这两笔下层事务或确定写先于读。</p><p class="xnu-boundary">需获取对同地址先带有效字的写、再整行读，并核对未写字仍保持旧数据。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>后续写覆盖所有无效字后可恢复 ECC 语义，退出 partial dirty。</h3><p class="xnu-citation"><a href="#fig-5-complete" data-reading-target="fig-5-complete">图 5 · 写到所有字都有效可恢复 ECC</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US9218286B2/en">说明书</a>归档段 0083</p><p>软件重复写同一范围只能生成条件输入，不能读出 ECC 比特用途变化。</p><p class="xnu-boundary">需核对最后一个有效位写入与重新生成 ECC 及行状态切换。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧物理页拷贝可固定 offset 与 length，但前级写分配可能让 SLC 根本收不到部分写。未找到行状态、ECC 复用或 SLC 写事务的公开操作。</p><p class="xnu-citation"><code>partial dirty</code> · <code>ECC bits</code> · <code>word mask</code> · <code>pmap_copy_part_page</code> · <code>partial write</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/loose_ends.c</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="allocate-partial" class="article-section reading-chapter" aria-labelledby="allocate-partial-title"><h2 id="allocate-partial-title">写缺失时分配行，旧行留在下游</h2><p>从图 1 的入口跟一笔部分写。内存控制器内的系统缓存查标签，发现本行缺失。只要选出可分配位置，控制器就能把这笔写的数据直接放入对应字，无须先取这次写没有覆盖的旧字。</p><p>控制器把标签设为部分脏（partial dirty）。在这个状态下，与该行关联的纠错码（ECC）位暂作有效掩码。后续路径先看行状态，再决定把这些位当成 ECC 还是掩码。说明书对这段时间的错误检测另无完整电路描述。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>部分写 miss 先分配存储并记有效槽，不先读取旧行。ECC 位在 partial dirty 时用作逐字有效位。</h3><p class="xnu-citation"><a href="#fig-1-valid" data-reading-target="fig-1-valid">图 1 · 关联位按部分脏状态改作有效掩码</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US9218286B2/en">说明书</a>归档段 0078</p><p>在 XNU 看到窄拷贝并不等于缓存控制器收到同样粒度的写。若要证明 ECC 复用，单有未发 DRAM read 也不足。</p><p class="xnu-boundary">需要同一块的 SLC 写掩码、状态变化和 ECC 槽位解释。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>读命中部分脏行时，先掩码写回有效字，再取下层整行响应。</h3><p class="xnu-citation"><a href="#fig-4-order" data-reading-target="fig-4-order">图 4 · 先写回有效字，再发同址读</a> · <a href="#claim-14">权利要求 14</a> · <a href="https://patents.google.com/patent/US9218286B2/en">说明书</a>归档段 0093</p><p>正常 CPU 合并与协议的掩码 writeback 可以得到相同的最终值。XNU 不能观测这两笔下层事务或确定写先于读。</p><p class="xnu-boundary">需获取对同地址先带有效字的写、再整行读，并核对未写字仍保持旧数据。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>后续写覆盖所有无效字后可恢复 ECC 语义，退出 partial dirty。</h3><p class="xnu-citation"><a href="#fig-5-complete" data-reading-target="fig-5-complete">图 5 · 写到所有字都有效可恢复 ECC</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US9218286B2/en">说明书</a>归档段 0083</p><p>软件重复写同一范围只能生成条件输入，不能读出 ECC 比特用途变化。</p><p class="xnu-boundary">需核对最后一个有效位写入与重新生成 ECC 及行状态切换。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧物理页拷贝可固定 offset 与 length，但前级写分配可能让 SLC 根本收不到部分写。未找到行状态、ECC 复用或 SLC 写事务的公开操作。</p><p class="xnu-citation"><code>partial dirty</code> · <code>ECC bits</code> · <code>word mask</code> · <code>pmap_copy_part_page</code> · <code>partial write</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/loose_ends.c</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="allocate-partial" tabindex="-1" class="article-section reading-chapter" aria-labelledby="allocate-partial-title"><h2 id="allocate-partial-title">写缺失时分配行，旧行留在下游</h2><p>从图 1 的入口跟一笔部分写。内存控制器内的系统缓存查标签，发现本行缺失。只要选出可分配位置，控制器就能把这笔写的数据直接放入对应字，无须先取这次写没有覆盖的旧字。</p><p>控制器把标签设为部分脏（partial dirty）。在这个状态下，与该行关联的纠错码（ECC）位暂作有效掩码。后续路径先看行状态，再决定把这些位当成 ECC 还是掩码。说明书对这段时间的错误检测另无完整电路描述。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -91,7 +91,7 @@
   <p class="figure-evidence">原图 1、3、4、6、10；说明书归档段 0009、0049、0050、0064、0077、0078、0088、0089；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">关联位按部分脏状态改作有效掩码</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>内存控制器内的系统缓存</dt><dd>16、60、120</dd></div><div><dt>Apple 原文的 coherence point，一致性点（CP）</dt><dd>18</dd></div><div><dt>决定分配并更新标签、数据和有效位的控制单元</dt><dd>66／125</dd></div><div><dt>数据阵列和标签阵列</dt><dd>124、126</dd></div><div><dt>复用为字掩码的 ECC 位与标签状态</dt><dd>128、132</dd></div></dl></details>
-</figure></section><section id="per-word-mask" class="article-section reading-chapter" aria-labelledby="per-word-mask-title"><h2 id="per-word-mask-title">按字记录哪些位置已有最新数据</h2><p>图 2 按原图 7、8 的 64 B 例子，把十六个 32 位字与十六个有效位对齐。第一笔写占头两字，第二笔覆盖尾字。其余 13 个字留空。标签可命中这一行，但读到未写位置仍不能从本行取数据。</p><p>继续命中同一行的部分写覆盖本次的位置，并合并有效位。原图没有假定 CPU 字节序。其他实施例可用字节掩码或不同粒度。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="per-word-mask" tabindex="-1" class="article-section reading-chapter" aria-labelledby="per-word-mask-title"><h2 id="per-word-mask-title">按字记录哪些位置已有最新数据</h2><p>图 2 按原图 7、8 的 64 B 例子，把十六个 32 位字与十六个有效位对齐。第一笔写占头两字，第二笔覆盖尾字。其余 13 个字留空。标签可命中这一行，但读到未写位置仍不能从本行取数据。</p><p>继续命中同一行的部分写覆盖本次的位置，并合并有效位。原图没有假定 CPU 字节序。其他实施例可用字节掩码或不同粒度。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -160,7 +160,7 @@
   <p class="figure-evidence">原图 6、7、8、10；说明书归档段 0077、0078、0079、0080、0081、0082、0083、0089、0090；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>与数据字逐位对应的掩码，原位置用于 ECC</dt><dd>128</dd></div><div><dt>含 16 个字的缓存行实例</dt><dd>130</dd></div><div><dt>第二笔写，数据为 0x230ABB4D</dt><dd>136</dd></div><div><dt>两次部分写后仍未写的字 2–14</dt><dd>138</dd></div></dl></details>
-</figure></section><section id="full-read" class="article-section reading-chapter" aria-labelledby="full-read-title"><h2 id="full-read-title">整行读先让新旧数据合并</h2><p>图 3 展开写回数据路径。掩码单元只给有效字打开下游写使能。没有写过的字保持下游旧值。内存得到的是缓存局部新字与未覆盖旧字的组合。</p><p>图 4 按请求时序铺开同一动作。标签命中部分脏行后，控制器先做带掩码的写回，随后才能读回合并过的完整行。写回和读之间要满足同址数据可见性。回填完整行后转为 clean，再交给请求方。该路径可能把首次写入省下的一次读移到之后的读请求上。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="full-read" tabindex="-1" class="article-section reading-chapter" aria-labelledby="full-read-title"><h2 id="full-read-title">整行读先让新旧数据合并</h2><p>图 3 展开写回数据路径。掩码单元只给有效字打开下游写使能。没有写过的字保持下游旧值。内存得到的是缓存局部新字与未覆盖旧字的组合。</p><p>图 4 按请求时序铺开同一动作。标签命中部分脏行后，控制器先做带掩码的写回，随后才能读回合并过的完整行。写回和读之间要满足同址数据可见性。回填完整行后转为 clean，再交给请求方。该路径可能把首次写入省下的一次读移到之后的读请求上。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -241,7 +241,7 @@
   <p class="figure-evidence">原图 9、11；说明书归档段 0084、0085、0086、0091、0092、0093、0094、0095；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00021" aria-label="原文权利要求 21">21</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00022" aria-label="原文权利要求 22">22</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9218286B2/en#CLM-00023" aria-label="原文权利要求 23">23</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">先写回有效字，再发同址读</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>读请求命中部分脏行</dt><dd>174</dd></div><div><dt>掩码写回后取回并填入完整行</dt><dd>176、178</dd></div><div><dt>更新 clean 状态并返回数据</dt><dd>180、182</dd></div></dl></details>
-</figure></section><section id="when-to-stop" class="article-section reading-chapter" aria-labelledby="when-to-stop-title"><h2 id="when-to-stop-title">是否还要访问下游，取决于后续访问的范围</h2><p>图 5 给出另外两个出口。如果连续写最终覆盖整行，说明书允许转为整行有效并恢复 ECC。支持带掩码返回的实施例还可以直接满足已有效的部分读。没有收齐全部字时，普通整行读仍走图 4。</p><p>用 16 字模型复算原图 7、8，两笔写之后有效字正好是 0、1、15；掩码写回保留其余 13 字。以首次写即读旧行的写分配作为对照，若工作负载随后要求整行，两种模型均读下游一次，时点不同。连续覆盖整行且此前没有整行读时，部分脏模型从分配到写满期间不必读旧行。计数只含目标行，不含逐出其他行。</p><p>独立权利要求 1 和 18 写明部分写缺失时不先取旧行，再将 ECC 位复用为有效位。方法权项 7 先写入状态和位复用，免读条件由从属权项 9 补充。独立权利要求 14 从读命中部分脏行开始，覆盖只写有效片段、读回整行并响应。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="when-to-stop" tabindex="-1" class="article-section reading-chapter" aria-labelledby="when-to-stop-title"><h2 id="when-to-stop-title">是否还要访问下游，取决于后续访问的范围</h2><p>图 5 给出另外两个出口。如果连续写最终覆盖整行，说明书允许转为整行有效并恢复 ECC。支持带掩码返回的实施例还可以直接满足已有效的部分读。没有收齐全部字时，普通整行读仍走图 4。</p><p>用 16 字模型复算原图 7、8，两笔写之后有效字正好是 0、1、15；掩码写回保留其余 13 字。以首次写即读旧行的写分配作为对照，若工作负载随后要求整行，两种模型均读下游一次，时点不同。连续覆盖整行且此前没有整行读时，部分脏模型从分配到写满期间不必读旧行。计数只含目标行，不含逐出其他行。</p><p>独立权利要求 1 和 18 写明部分写缺失时不先取旧行，再将 ECC 位复用为有效位。方法权项 7 先写入状态和位复用，免读条件由从属权项 9 补充。独立权利要求 14 从读命中部分脏行开始，覆盖只写有效片段、读回整行并响应。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -286,7 +286,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-3">写到所有字都有效可恢复 ECC</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>掩码存储字段与标签状态</dt><dd>128、132</dd></div><div><dt>整行回填与 clean 更新</dt><dd>178、180</dd></div><div><dt>读返回；对部分返回另见说明书 0095</dt><dd>182</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、7、14、18 项；全文核对覆盖 100 个说明书归档段与 23 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -328,7 +328,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US9218286B2#knowledge">在关系图谱中定位 US9218286B2 →</a>

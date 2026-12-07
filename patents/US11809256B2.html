@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11809256B2 按任务 QoS 层分配热约束下的 CPU 服务 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#control">两种热状态怎样成为同一层的功率上限</a></li><li><a href="#access">热预算怎样约束处理器访问</a></li><li><a href="#policy">同一次热事件，为什么各层可以采取不同动作</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">功率管理电路为各 QoS 层分别生成预算。原图 2 用外壳温度和风扇转速形成两路预算候选，再用实际功耗反馈校正层预算。独立权利要求将任务取得处理器服务的频度列为执行手段。各层可以使用不同阈值和控制参数。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>热状态达到条件时，控制器可单独收紧某个 QoS 层预算，影响该层任务取得处理器服务的频度。</h3><p class="xnu-citation"><a href="#us11809256b2-fig-2-manage" data-reading-target="us11809256b2-fig-2-manage">图 2 · 约束任务获得 CPU 执行机会的频度</a> · <a href="#claim-20">权利要求 20</a> · <a href="https://patents.google.com/patent/US11809256B2/en">说明书</a>归档段 0068</p><p>保持任务工作量一致，比较同一生效 QoS 在热条件前后的 on-core 服务频次和持续时间。XNU 能核对任务是否被 QoS clamp 或改成后台，避免把普通优先级变化误当热控制，按 QoS 的 CPU 时间可独立核对。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>分别应用 task 的 QoS clamp 与 ceiling 产生生效等级。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/kern/thread_policy.c#L1668-L1691"><code>tep_qos_clamp</code> · L1668-L1691</a></p></li><li><p>用相邻统计时间的差累加到当前生效 QoS 的 task 计数。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/kern/thread_policy.c#L990-L1010"><code>OSAddAtomic64</code> · L990-L1010</a></p></li></ol></details><p class="xnu-boundary">计数累加的是运行时间，频次仍需切换记录。确认专利热预算必须取得预算和温度反馈。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>找到了生效 QoS 以及归到各 QoS 的 CPU 执行时间更新。未找到由温度或风扇反馈算出逐层瓦数上限并调度的内核执行。</p><p class="xnu-citation"><code>quality of service tier</code> · <code>thermal state metrics</code> · <code>qos_pri</code> · <code>effective_policy</code> · <code>cpu_time_eqos_stats</code><br><code>osfmk/kern</code> · <code>osfmk/arm</code> · <code>iokit/Kernel</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="control" class="article-section reading-chapter" aria-labelledby="control-title"><h2 id="control-title">两种热状态怎样成为同一层的功率上限</h2><p>原图 2 的温度误差取温度阈值减外壳温度估计值，风扇误差取转速阈值减转速估计值。两个比例积分（PI）控制器将各自误差转换成候选功率预算，再取两路中较小的候选。图 1 中的 40 °C 和 3000 RPM 是说明书为一个实现画出的示例阈值。</p><p>取小以后的热约束功率预算继续进入功率反馈环。系统从该预算减去客户端回传的实际功耗，经过功率 PI 控制器和预算调整逻辑产生最终功率分配。说明书列出电池状态、瞬态功率或需求为预算调整逻辑可能接收的额外输入。图 1 保留这条反馈回边。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>热状态达到条件时，控制器可单独收紧某个 QoS 层预算，影响该层任务取得处理器服务的频度。</h3><p class="xnu-citation"><a href="#us11809256b2-fig-2-manage" data-reading-target="us11809256b2-fig-2-manage">图 2 · 约束任务获得 CPU 执行机会的频度</a> · <a href="#claim-20">权利要求 20</a> · <a href="https://patents.google.com/patent/US11809256B2/en">说明书</a>归档段 0068</p><p>保持任务工作量一致，比较同一生效 QoS 在热条件前后的 on-core 服务频次和持续时间。XNU 能核对任务是否被 QoS clamp 或改成后台，避免把普通优先级变化误当热控制，按 QoS 的 CPU 时间可独立核对。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>分别应用 task 的 QoS clamp 与 ceiling 产生生效等级。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/kern/thread_policy.c#L1668-L1691"><code>tep_qos_clamp</code> · L1668-L1691</a></p></li><li><p>用相邻统计时间的差累加到当前生效 QoS 的 task 计数。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/kern/thread_policy.c#L990-L1010"><code>OSAddAtomic64</code> · L990-L1010</a></p></li></ol></details><p class="xnu-boundary">计数累加的是运行时间，频次仍需切换记录。确认专利热预算必须取得预算和温度反馈。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>找到了生效 QoS 以及归到各 QoS 的 CPU 执行时间更新。未找到由温度或风扇反馈算出逐层瓦数上限并调度的内核执行。</p><p class="xnu-citation"><code>quality of service tier</code> · <code>thermal state metrics</code> · <code>qos_pri</code> · <code>effective_policy</code> · <code>cpu_time_eqos_stats</code><br><code>osfmk/kern</code> · <code>osfmk/arm</code> · <code>iokit/Kernel</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="control" tabindex="-1" class="article-section reading-chapter" aria-labelledby="control-title"><h2 id="control-title">两种热状态怎样成为同一层的功率上限</h2><p>原图 2 的温度误差取温度阈值减外壳温度估计值，风扇误差取转速阈值减转速估计值。两个比例积分（PI）控制器将各自误差转换成候选功率预算，再取两路中较小的候选。图 1 中的 40 °C 和 3000 RPM 是说明书为一个实现画出的示例阈值。</p><p>取小以后的热约束功率预算继续进入功率反馈环。系统从该预算减去客户端回传的实际功耗，经过功率 PI 控制器和预算调整逻辑产生最终功率分配。说明书列出电池状态、瞬态功率或需求为预算调整逻辑可能接收的额外输入。图 1 保留这条反馈回边。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -107,7 +107,7 @@
   <p class="figure-evidence">原图 1、2；说明书归档段 0041、0042、0049、0050、0054、0055、0056、0057、0058、0059、0060、0061、0062、0063、0064、0065、0066、0067；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">13 项</span></summary><dl><div><dt>功率管理单元</dt><dd>106</dd></div><div><dt>热管理单元</dt><dd>107</dd></div><div><dt>QoS 层任务（功率客户端）</dt><dd>202</dd></div><div><dt>温度阈值</dt><dd>204</dd></div><div><dt>外壳温度估计值</dt><dd>206</dd></div><div><dt>温度 PI 控制器</dt><dd>208</dd></div><div><dt>风扇转速阈值</dt><dd>210</dd></div><div><dt>风扇转速估计值</dt><dd>212</dd></div><div><dt>风扇 PI 控制器</dt><dd>214</dd></div><div><dt>候选选择器</dt><dd>216</dd></div><div><dt>实际功耗反馈</dt><dd>218</dd></div><div><dt>功率 PI 控制器</dt><dd>220</dd></div><div><dt>预算调整逻辑</dt><dd>222</dd></div></dl></details>
-</figure></section><section id="access" class="article-section reading-chapter" aria-labelledby="access-title"><h2 id="access-title">热预算怎样约束处理器访问</h2><p>第 1、9、20 项均涉及按 QoS 层约束任务取得处理器服务的频度。图 2 用逻辑参与方说明一轮控制，可由功率管理电路决定该层额度，资源分配端据此约束客户端获得服务的频度。原文还提到可搭配处理器选择、电压调节或图形更新频度调整。</p><p>这里的访问频度指任务获准取得处理器服务的频度。把它量成 CPU 核心的时钟频率会改变权项的资源分配含义。专利没有给出某一 OS 调度器的运行队列字段、时间片或实际的功率归因算法。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="access" tabindex="-1" class="article-section reading-chapter" aria-labelledby="access-title"><h2 id="access-title">热预算怎样约束处理器访问</h2><p>第 1、9、20 项均涉及按 QoS 层约束任务取得处理器服务的频度。图 2 用逻辑参与方说明一轮控制，可由功率管理电路决定该层额度，资源分配端据此约束客户端获得服务的频度。原文还提到可搭配处理器选择、电压调节或图形更新频度调整。</p><p>这里的访问频度指任务获准取得处理器服务的频度。把它量成 CPU 核心的时钟频率会改变权项的资源分配含义。专利没有给出某一 OS 调度器的运行队列字段、时间片或实际的功率归因算法。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -143,7 +143,7 @@
   <p class="figure-evidence">原图 2；说明书归档段 0042、0048、0055、0064、0067、0068、0069、0070；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11809256B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">约束任务获得 CPU 执行机会的频度</a></p>
 
-</figure></section><section id="policy" class="article-section reading-chapter" aria-labelledby="policy-title"><h2 id="policy-title">同一次热事件，为什么各层可以采取不同动作</h2><p>说明书可以为每个 QoS 层复制图 1 的反馈环。图 5 将其中的后台层和前台焦点层放在同一热测量下。后台层可以采用更低的热阈值或更强的控制响应，两层各自用本层实际功耗计算反馈误差。表 3 列出四个任务层对应的实施选项。</p><p>图 4 比较运行需求和预算。后台需求低于新上限时，任务仍能获得当前所需的 CPU 服务，预算下调本身不会降低该层实际功耗。新上限约束到需求后，还要观察执行端是否减少 CPU 服务机会，以及该层实际功耗是否随之下降。第 20 项要求可以独立调节不同层的处理器访问频度。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="policy" tabindex="-1" class="article-section reading-chapter" aria-labelledby="policy-title"><h2 id="policy-title">同一次热事件，为什么各层可以采取不同动作</h2><p>说明书可以为每个 QoS 层复制图 1 的反馈环。图 5 将其中的后台层和前台焦点层放在同一热测量下。后台层可以采用更低的热阈值或更强的控制响应，两层各自用本层实际功耗计算反馈误差。表 3 列出四个任务层对应的实施选项。</p><p>图 4 比较运行需求和预算。后台需求低于新上限时，任务仍能获得当前所需的 CPU 服务，预算下调本身不会降低该层实际功耗。新上限约束到需求后，还要观察执行端是否减少 CPU 服务机会，以及该层实际功耗是否随之下降。第 20 项要求可以独立调节不同层的处理器访问频度。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -234,7 +234,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>外壳温度估计值</dt><dd>206</dd></div><div><dt>风扇转速估计值</dt><dd>212</dd></div><div><dt>功率管理客户端（可为 QoS 层）</dt><dd>202</dd></div><div><dt>客户端功耗反馈</dt><dd>218</dd></div><div><dt>温度、风扇和功率 PI 控制器</dt><dd>208、214、220</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、9、20 项；全文核对覆盖 74 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -269,7 +269,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11809256B2#knowledge">在关系图谱中定位 US11809256B2 →</a>

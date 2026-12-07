@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12625810B2 操作数缓存何时可以取消向下一层发失效 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#fields">先设置待失效，保留独立的有效状态</a></li><li><a href="#overwrite">覆盖先到，为什么只需清标记</a></li><li><a href="#evict">逐出先到，失效才传播到 DL0</a></li><li><a href="#compiler">编译器怎样提高同位置覆盖机会</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">靠近执行单元的缓存先记录待失效。后续操作先覆盖同一位置时，只清标记，由写回缓存机制跟踪新值与旧副本。若替换先逐出仍带标记的条目，就让下一层对应条目失效。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>末次读取后置 NeedLU，后续在窗口内覆盖同一 operand 位置时清除该标记，省去对 DL0 的失效。</h3><p class="xnu-citation"><a href="#us12625810b2-fig-2-suppress" data-reading-target="us12625810b2-fig-2-suppress">图 2 · 只清近端标记</a> · <a href="#claim-12">权利要求 12</a> · <a href="https://patents.google.com/patent/US12625810B2/en">说明书</a>归档段 0045</p><p>工作完成回调没有指令、操作数位置或缓存失效字段。内核甚至无法用该回调固定两个微操作之间的距离。</p><p class="xnu-boundary">需要目标处理器的指令流、参与的 operand 位置和 DL0 失效事件。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>替换先挑中仍有 NeedLU 的条目时，向对应 DL0 条目传播失效。</h3><p class="xnu-citation"><a href="#us12625810b2-fig-3-propagate" data-reading-target="us12625810b2-fig-3-propagate">图 3 · 向 DL0 传播失效</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12625810B2/en">说明书</a>归档段 0047</p><p>XNU 的物理页回收和数据缓存维护针对系统内存，与此处 operand cache 的替换域不同。</p><p class="xnu-boundary">需观测替换时携带的 NeedLU 以及是否发出对应的下一级失效。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>编译器在无依赖冲突时重用已末次读取的操作数位置作为后续目的。</h3><p class="xnu-citation"><a href="#us12625810b2-fig-4-reuse" data-reading-target="us12625810b2-fig-4-reuse">图 4 · 重用目的操作数位置</a> · <a href="#claim-19">权利要求 19</a> · <a href="https://patents.google.com/patent/US12625810B2/en">说明书</a>归档段 0053</p><p>公开 XNU 不包含这一编译传递或目标 ISA 的分配逻辑。IOPerfControl 不向设备传递可用的目的寄存器方案。</p><p class="xnu-boundary">须比对目标设备生成的实际操作序列，验证普通代码、同位置覆盖和触发替换三种对照。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 workEnd 是任务级 CPU/驱动性能回调，不传末次使用的操作数位置或结果目标。未在 XNU 找到目标处理器操作数 ISA、编译器复用或内部失效状态。</p><p class="xnu-citation"><code>NeedLU</code> · <code>DL0</code> · <code>last-use operand</code> · <code>invalidate-pending</code> · <code>workEnd</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>iokit/Kernel/IOPerfControl.cpp</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="fields" class="article-section reading-chapter" aria-labelledby="fields-title"><h2 id="fields-title">先设置待失效，保留独立的有效状态</h2><p>图 1 采用原图 2 的两级边界。在原图 3 的 GPU 例里，靠近执行数据通路的是操作数缓存，下一层是 DL0。条目同时保存有效状态和待失效字段 Need LU。指令的 last-use 表示旧操作数之后不再读取。执行单元在返回旧值之后记录待失效，控制电路暂不向 DL0 发失效。</p><p>说明书允许标记为单独一位或其他编码，机制以已设／已清区分。操作数缓存可以按寄存器标识索引；包含性和写回属性在权利要求 10、12 有明确约束。GPU 是详细示例，权利要求 7、16 还写到按地址 load 的情况。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>末次读取后置 NeedLU，后续在窗口内覆盖同一 operand 位置时清除该标记，省去对 DL0 的失效。</h3><p class="xnu-citation"><a href="#us12625810b2-fig-2-suppress" data-reading-target="us12625810b2-fig-2-suppress">图 2 · 只清近端标记</a> · <a href="#claim-12">权利要求 12</a> · <a href="https://patents.google.com/patent/US12625810B2/en">说明书</a>归档段 0045</p><p>工作完成回调没有指令、操作数位置或缓存失效字段。内核甚至无法用该回调固定两个微操作之间的距离。</p><p class="xnu-boundary">需要目标处理器的指令流、参与的 operand 位置和 DL0 失效事件。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>替换先挑中仍有 NeedLU 的条目时，向对应 DL0 条目传播失效。</h3><p class="xnu-citation"><a href="#us12625810b2-fig-3-propagate" data-reading-target="us12625810b2-fig-3-propagate">图 3 · 向 DL0 传播失效</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12625810B2/en">说明书</a>归档段 0047</p><p>XNU 的物理页回收和数据缓存维护针对系统内存，与此处 operand cache 的替换域不同。</p><p class="xnu-boundary">需观测替换时携带的 NeedLU 以及是否发出对应的下一级失效。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>编译器在无依赖冲突时重用已末次读取的操作数位置作为后续目的。</h3><p class="xnu-citation"><a href="#us12625810b2-fig-4-reuse" data-reading-target="us12625810b2-fig-4-reuse">图 4 · 重用目的操作数位置</a> · <a href="#claim-19">权利要求 19</a> · <a href="https://patents.google.com/patent/US12625810B2/en">说明书</a>归档段 0053</p><p>公开 XNU 不包含这一编译传递或目标 ISA 的分配逻辑。IOPerfControl 不向设备传递可用的目的寄存器方案。</p><p class="xnu-boundary">须比对目标设备生成的实际操作序列，验证普通代码、同位置覆盖和触发替换三种对照。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 workEnd 是任务级 CPU/驱动性能回调，不传末次使用的操作数位置或结果目标。未在 XNU 找到目标处理器操作数 ISA、编译器复用或内部失效状态。</p><p class="xnu-citation"><code>NeedLU</code> · <code>DL0</code> · <code>last-use operand</code> · <code>invalidate-pending</code> · <code>workEnd</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>iokit/Kernel/IOPerfControl.cpp</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="fields" tabindex="-1" class="article-section reading-chapter" aria-labelledby="fields-title"><h2 id="fields-title">先设置待失效，保留独立的有效状态</h2><p>图 1 采用原图 2 的两级边界。在原图 3 的 GPU 例里，靠近执行数据通路的是操作数缓存，下一层是 DL0。条目同时保存有效状态和待失效字段 Need LU。指令的 last-use 表示旧操作数之后不再读取。执行单元在返回旧值之后记录待失效，控制电路暂不向 DL0 发失效。</p><p>说明书允许标记为单独一位或其他编码，机制以已设／已清区分。操作数缓存可以按寄存器标识索引；包含性和写回属性在权利要求 10、12 有明确约束。GPU 是详细示例，权利要求 7、16 还写到按地址 load 的情况。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -87,7 +87,7 @@
   <p class="figure-evidence">原图 2、3、5；说明书归档段 0033、0034、0035、0036、0037、0038、0039、0040、0044、0057、0058；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00011" aria-label="原文权利要求 11">11</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>执行数据通路</dt><dd>210/310</dd></div><div><dt>操作数缓存或近端缓存</dt><dd>220/320</dd></div><div><dt>近端缓存位置 A</dt><dd>225</dd></div><div><dt>下一层缓存（DL0 例）</dt><dd>230/330</dd></div><div><dt>下一层对应条目</dt><dd>235</dd></div><div><dt>缓存控制电路</dt><dd>240</dd></div><div><dt>替换控制和待失效条目专用逐出端口</dt><dd>520/530</dd></div></dl></details>
-</figure></section><section id="overwrite" class="article-section reading-chapter" aria-labelledby="overwrite-title"><h2 id="overwrite-title">覆盖先到，为什么只需清标记</h2><p>图 2 跟踪原图 3 的 r1。加法指令 i0 写 r1。i1 加 r1 和 r2，在 r1 的输入上带 lu。i2 在程序顺序中随后执行，将 r3 与 r4 的和写入同一个 r1 位置。</p><p>覆盖写使原位置驻留新结果并可标为修改。此后下一层旧副本按写回协议视为陈旧。权利要求 4、14 对紧接的覆盖提供保证。说明书 0045 还讨论实现可向编译器保证有限指令窗口内的覆盖；没有给出统一窗口大小。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="overwrite" tabindex="-1" class="article-section reading-chapter" aria-labelledby="overwrite-title"><h2 id="overwrite-title">覆盖先到，为什么只需清标记</h2><p>图 2 跟踪原图 3 的 r1。加法指令 i0 写 r1。i1 加 r1 和 r2，在 r1 的输入上带 lu。i2 在程序顺序中随后执行，将 r3 与 r4 的和写入同一个 r1 位置。</p><p>覆盖写使原位置驻留新结果并可标为修改。此后下一层旧副本按写回协议视为陈旧。权利要求 4、14 对紧接的覆盖提供保证。说明书 0045 还讨论实现可向编译器保证有限指令窗口内的覆盖；没有给出统一窗口大小。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -122,7 +122,7 @@
   <p class="figure-evidence">原图 3；说明书归档段 0041、0042、0043、0044、0045、0046、0048、0062、0064、0065；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">只清近端标记</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>执行数据通路</dt><dd>310</dd></div><div><dt>操作数缓存</dt><dd>320</dd></div><div><dt>DL0 缓存</dt><dd>330</dd></div><div><dt>待失效字段</dt><dd>Need LU</dd></div></dl></details>
-</figure></section><section id="evict" class="article-section reading-chapter" aria-labelledby="evict-title"><h2 id="evict-title">逐出先到，失效才传播到 DL0</h2><p>图 3 固定 r1 还带 Need LU，且 i2 尚未覆盖。替换控制可把待失效项列为优先逐出候选。若该项先被逐出，控制电路再使 DL0 对应条目失效。</p><p>原图 5 的可选实现为待失效项设置单独逐出端口，可和其他读端口并行。权利要求 9、11 分别覆盖候选优先级与专用端口。权利要求 1 写了逐出和覆盖两支，权利要求 12 只要求覆盖时取消失效及包含式写回的下一层。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="evict" tabindex="-1" class="article-section reading-chapter" aria-labelledby="evict-title"><h2 id="evict-title">逐出先到，失效才传播到 DL0</h2><p>图 3 固定 r1 还带 Need LU，且 i2 尚未覆盖。替换控制可把待失效项列为优先逐出候选。若该项先被逐出，控制电路再使 DL0 对应条目失效。</p><p>原图 5 的可选实现为待失效项设置单独逐出端口，可和其他读端口并行。权利要求 9、11 分别覆盖候选优先级与专用端口。权利要求 1 写了逐出和覆盖两支，权利要求 12 只要求覆盖时取消失效及包含式写回的下一层。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -158,7 +158,7 @@
   <p class="figure-evidence">原图 2、3、5、6；说明书归档段 0040、0047、0055、0056、0057、0058、0061、0062、0068；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625810B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">向 DL0 传播失效</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>替换控制</dt><dd>520</dd></div><div><dt>待失效项专用逐出端口</dt><dd>530</dd></div><div><dt>近端与下一层的对应条目</dt><dd>225/235</dd></div></dl></details>
-</figure></section><section id="compiler" class="article-section reading-chapter" aria-labelledby="compiler-title"><h2 id="compiler-title">编译器怎样提高同位置覆盖机会</h2><p>原图 4 在找到末次读取后，为指令设置 last-use。随后检查有没有合法的目的操作数能放回释放的位置。若有，选择重用该位置。若没有，继续默认编译。若重排微操作，会先检查依赖。</p><p>权利要求 19 把编译出的两条操作与硬件检测联结。工程上可以统计每次 last-use 触发后，覆盖和逐出谁先发生。相关失效消息减少量由先覆盖的次数决定，DL0 的队列等待还取决于其他事务。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="compiler" tabindex="-1" class="article-section reading-chapter" aria-labelledby="compiler-title"><h2 id="compiler-title">编译器怎样提高同位置覆盖机会</h2><p>原图 4 在找到末次读取后，为指令设置 last-use。随后检查有没有合法的目的操作数能放回释放的位置。若有，选择重用该位置。若没有，继续默认编译。若重排微操作，会先检查依赖。</p><p>权利要求 19 把编译出的两条操作与硬件检测联结。工程上可以统计每次 last-use 触发后，覆盖和逐出谁先发生。相关失效消息减少量由先覆盖的次数决定，DL0 的队列等待还取决于其他事务。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -196,7 +196,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-3">重用目的操作数位置</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>识别最后一次使用</dt><dd>410</dd></div><div><dt>加 last-use 指示</dt><dd>420</dd></div><div><dt>寻找可用的覆盖写</dt><dd>430</dd></div><div><dt>选择原位置为目的操作数</dt><dd>440</dd></div><div><dt>执行默认编译</dt><dd>450</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、12、19 项；全文核对覆盖 127 个说明书归档段与 19 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -231,7 +231,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12625810B2#knowledge">在关系图谱中定位 US12625810B2 →</a>

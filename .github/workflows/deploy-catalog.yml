@@ -1,0 +1,64 @@
+name: Deploy patent catalog
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+      - name: Check and stage catalog
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import os
+          import shutil
+
+          class Links(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key in ("href", "src") and value:
+                          path = value.split("#", 1)[0].split("?", 1)[0]
+                          if path.endswith("lab.html") or "assets/sim/" in path:
+                              raise SystemExit(f"Lab URL in catalog: {value}")
+
+          if Path("lab.html").exists() or Path("assets/sim").exists():
+              raise SystemExit("Catalog publication includes Lab artifacts")
+          patents = tuple(Path("patents").glob("*.html"))
+          if len(patents) != 200:
+              raise SystemExit(f"Expected 200 patent pages, found {len(patents)}")
+          if 'href="validation-status.html"' not in Path("index.html").read_text(encoding="utf-8"):
+              raise SystemExit("Validation status is missing from the catalog")
+          for page in (*patents, Path("index.html"), Path("validation-status.html")):
+              Links().feed(page.read_text(encoding="utf-8"))
+
+          target = Path(os.environ["RUNNER_TEMP"]) / "atlas-pages"
+          target.mkdir()
+          for directory in ("assets", "diagrams", "patents", "validation-evidence"):
+              shutil.copytree(directory, target / directory)
+          for name in (".nojekyll", "index.html", "validation-status.html"):
+              shutil.copyfile(name, target / name)
+          PY
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/atlas-pages
+      - id: deployment
+        uses: actions/deploy-pages@v4

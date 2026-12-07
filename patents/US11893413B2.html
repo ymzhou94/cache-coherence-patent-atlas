@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11893413B2 用写事务跟踪表提前释放待处理请求缓冲项 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#handoff">写数据和完成状态分别存在哪里</a></li><li><a href="#dependency">后续写在哪个比较点停下</a></li><li><a href="#response">写事务跟踪表满时，哪张表接收完成确认</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">处理端把写请求与数据交给桥接电路，并用写事务跟踪表保存地址标识值和有效状态。待处理请求缓冲项在交接完成、写事务跟踪项有效后即可重用。后续访问查找在途写，写完成确认按事务标签释放相应跟踪项。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>桥已接收写请求且精简写跟踪项已分配时，回收带数据的 PRB 槽。</h3><p class="xnu-citation"><a href="#us11893413b2-fig-2-recycle" data-reading-target="us11893413b2-fig-2-recycle">图 2 · 早期释放</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11893413B2/en">说明书</a>归档段 0048</p><p>要区分早回收与完整请求保留，需定住目标地址、payload 和桥侧背压，分别看桥接收、PRB 槽重新分配和完成回执三个时刻。XNU 计时围栏只能为发起核的总耗时划边界。</p><p class="xnu-boundary">缺 PRB 有效位和分配事件、WT 写入与带事务标签的完成回执。独立权项 8、15 同样规定两个前置条件。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>用写表内的地址哈希比较在途写。哈希碰撞时不同地址也可能被保守阻挡。</h3><p class="xnu-citation"><a href="#us11893413b2-fig-3-stage-2" data-reading-target="us11893413b2-fig-3-stage-2">图 3 · 比较已登记的在途写</a> · <a href="#claim-9">权利要求 9</a> · <a href="https://patents.google.com/patent/US11893413B2/en">说明书</a>归档段 0046</p><p>软件选地址只确定对照输入。未找到公开哈希、实际路由或硬件等待原因，不能把不同地址的写延迟差直接归给碰撞。</p><p class="xnu-boundary">需要地址到跟踪键的映射和依赖命中信号。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>写表满时，PRB 尚有足够空项的请求仍可发出，其回执继续按 PRB 标签匹配。</h3><p class="xnu-citation"><a href="#fig-5-launched" data-reading-target="fig-5-launched">图 5 · 先发出，标签继续指向 PRB</a> · <a href="#claim-20">权利要求 20</a> · <a href="https://patents.google.com/patent/US11893413B2/en">说明书</a>归档段 0063</p><p>软件队列深度与桥前 PRB 的可用项分属不同资源。出口收到写入不能辨识该请求使用 PRB 标签还是 WT 标签。</p><p class="xnu-boundary">检查实物需同时取得 WT 满、PRB 空项门槛和回执标签归属。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到写事务跟踪表或 PRB 的状态读写。旧落点是读时钟前的 DMB 和依赖链，既不更改 PRB 的释放条件，也不提供桥端接收或写完成时间。</p><p class="xnu-citation"><code>write table</code> · <code>pending request buffer</code> · <code>LLT</code> · <code>ml_memory_to_timebase_fence</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>iokit/Kernel</code> · <code>bsd/dev</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="handoff" class="article-section reading-chapter" aria-labelledby="handoff-title"><h2 id="handoff-title">写数据和完成状态分别存在哪里</h2><p>待处理请求缓冲区（Pending Request Buffer，PRB）先保存指令类型、目的地址、写数据和有效状态。图 1 把处理端画成两条路径。完整写事务进入桥接电路的虚拟通道队列，地址标识值进入写事务跟踪表。图 2 展开交接和复用的先后关系。写数据交给桥接电路之前，两个源端条目可以同时有效；交接完成且写事务跟踪项有效之后，待处理请求缓冲项就可用于另一项读写请求。</p><p>桥接电路可按虚拟通道信用和物理通道可用性仲裁。低延迟读即使优先级更高，如果依赖仍在途的批量写，也要等写完成后发出。原图 6 分别给出仅在读通道使用虚拟通道、在读写通道都使用虚拟通道的桥接实现。写事务跟踪表缩短的是完整请求槽的占用时间，内存服务时间及桥接排队时间仍由下游路径决定。</p><p>权利要求 1 要求写事务跟踪项的值不包含至少一部分写数据，并要求写事务跟踪项与向桥接电路发送这两个条件成立后再移除待处理请求缓冲项。权利要求 2 加入跟踪项的事务标签（tag），权利要求 3 加入按完成确认回收跟踪项，权利要求 4 再加入物理通道与虚拟通信通道的配置。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>桥已接收写请求且精简写跟踪项已分配时，回收带数据的 PRB 槽。</h3><p class="xnu-citation"><a href="#us11893413b2-fig-2-recycle" data-reading-target="us11893413b2-fig-2-recycle">图 2 · 早期释放</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11893413B2/en">说明书</a>归档段 0048</p><p>要区分早回收与完整请求保留，需定住目标地址、payload 和桥侧背压，分别看桥接收、PRB 槽重新分配和完成回执三个时刻。XNU 计时围栏只能为发起核的总耗时划边界。</p><p class="xnu-boundary">缺 PRB 有效位和分配事件、WT 写入与带事务标签的完成回执。独立权项 8、15 同样规定两个前置条件。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>用写表内的地址哈希比较在途写。哈希碰撞时不同地址也可能被保守阻挡。</h3><p class="xnu-citation"><a href="#us11893413b2-fig-3-stage-2" data-reading-target="us11893413b2-fig-3-stage-2">图 3 · 比较已登记的在途写</a> · <a href="#claim-9">权利要求 9</a> · <a href="https://patents.google.com/patent/US11893413B2/en">说明书</a>归档段 0046</p><p>软件选地址只确定对照输入。未找到公开哈希、实际路由或硬件等待原因，不能把不同地址的写延迟差直接归给碰撞。</p><p class="xnu-boundary">需要地址到跟踪键的映射和依赖命中信号。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>写表满时，PRB 尚有足够空项的请求仍可发出，其回执继续按 PRB 标签匹配。</h3><p class="xnu-citation"><a href="#fig-5-launched" data-reading-target="fig-5-launched">图 5 · 先发出，标签继续指向 PRB</a> · <a href="#claim-20">权利要求 20</a> · <a href="https://patents.google.com/patent/US11893413B2/en">说明书</a>归档段 0063</p><p>软件队列深度与桥前 PRB 的可用项分属不同资源。出口收到写入不能辨识该请求使用 PRB 标签还是 WT 标签。</p><p class="xnu-boundary">检查实物需同时取得 WT 满、PRB 空项门槛和回执标签归属。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到写事务跟踪表或 PRB 的状态读写。旧落点是读时钟前的 DMB 和依赖链，既不更改 PRB 的释放条件，也不提供桥端接收或写完成时间。</p><p class="xnu-citation"><code>write table</code> · <code>pending request buffer</code> · <code>LLT</code> · <code>ml_memory_to_timebase_fence</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>iokit/Kernel</code> · <code>bsd/dev</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="handoff" tabindex="-1" class="article-section reading-chapter" aria-labelledby="handoff-title"><h2 id="handoff-title">写数据和完成状态分别存在哪里</h2><p>待处理请求缓冲区（Pending Request Buffer，PRB）先保存指令类型、目的地址、写数据和有效状态。图 1 把处理端画成两条路径。完整写事务进入桥接电路的虚拟通道队列，地址标识值进入写事务跟踪表。图 2 展开交接和复用的先后关系。写数据交给桥接电路之前，两个源端条目可以同时有效；交接完成且写事务跟踪项有效之后，待处理请求缓冲项就可用于另一项读写请求。</p><p>桥接电路可按虚拟通道信用和物理通道可用性仲裁。低延迟读即使优先级更高，如果依赖仍在途的批量写，也要等写完成后发出。原图 6 分别给出仅在读通道使用虚拟通道、在读写通道都使用虚拟通道的桥接实现。写事务跟踪表缩短的是完整请求槽的占用时间，内存服务时间及桥接排队时间仍由下游路径决定。</p><p>权利要求 1 要求写事务跟踪项的值不包含至少一部分写数据，并要求写事务跟踪项与向桥接电路发送这两个条件成立后再移除待处理请求缓冲项。权利要求 2 加入跟踪项的事务标签（tag），权利要求 3 加入按完成确认回收跟踪项，权利要求 4 再加入物理通道与虚拟通信通道的配置。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -134,7 +134,7 @@
   <p class="figure-evidence">原图 3、4、5、7；说明书归档段 0032、0033、0034、0035、0047、0048、0050、0079、0080、0081、0082、0083；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11893413B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893413B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893413B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893413B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893413B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">早期释放</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>待处理请求缓冲项</dt><dd>141</dd></div><div><dt>写事务跟踪项</dt><dd>142</dd></div><div><dt>写完成确认</dt><dd>145</dd></div><div><dt>事务标签</dt><dd>248</dd></div><div><dt>分配待处理请求缓冲项</dt><dd>710</dd></div><div><dt>分配写事务跟踪项</dt><dd>720</dd></div><div><dt>交桥排队</dt><dd>730</dd></div><div><dt>释放待处理请求缓冲项</dt><dd>740</dd></div></dl></details>
-</figure></section><section id="dependency" class="article-section reading-chapter" aria-labelledby="dependency-title"><h2 id="dependency-title">后续写在哪个比较点停下</h2><p>图 3 对同一个候选写画出两种结果。处理端检查待处理请求缓冲区中的先到项，也用新地址的哈希查找写事务跟踪表中的有效项。两个比较点分别覆盖尚留在源端的较早请求，以及数据已经交给桥接电路的在途写。只要存在依赖，候选写保留在待处理请求缓冲区，等相应在途事务完成后重新仲裁。</p><p>哈希匹配可以来自同址，也可以来自不同地址的碰撞。原文允许用完整地址直接比较，或保存位数较短的地址哈希。短哈希节省单项存储位宽，但碰撞时要等待占用该哈希值的有效项释放，可能推迟本可发出的写。设计时可分别统计碰撞导致的等待与真实同址依赖导致的等待。</p><p>权利要求 6–7 给出检测已有同址写并等待该项释放后的处理，权利要求 9–12 分别覆盖同址延迟、释放后的接续分配、地址哈希计算和查表后的分配。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="dependency" tabindex="-1" class="article-section reading-chapter" aria-labelledby="dependency-title"><h2 id="dependency-title">后续写在哪个比较点停下</h2><p>图 3 对同一个候选写画出两种结果。处理端检查待处理请求缓冲区中的先到项，也用新地址的哈希查找写事务跟踪表中的有效项。两个比较点分别覆盖尚留在源端的较早请求，以及数据已经交给桥接电路的在途写。只要存在依赖，候选写保留在待处理请求缓冲区，等相应在途事务完成后重新仲裁。</p><p>哈希匹配可以来自同址，也可以来自不同地址的碰撞。原文允许用完整地址直接比较，或保存位数较短的地址哈希。短哈希节省单项存储位宽，但碰撞时要等待占用该哈希值的有效项释放，可能推迟本可发出的写。设计时可分别统计碰撞导致的等待与真实同址依赖导致的等待。</p><p>权利要求 6–7 给出检测已有同址写并等待该项释放后的处理，权利要求 9–12 分别覆盖同址延迟、释放后的接续分配、地址哈希计算和查表后的分配。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -178,7 +178,7 @@
   <p class="figure-evidence">原图 3；说明书归档段 0044、0045、0046、0054、0055、0056、0057、0058、0080；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11893413B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893413B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893413B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893413B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893413B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893413B2/en#CLM-00012" aria-label="原文权利要求 12">12</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">比较已登记的在途写</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>较早／候选待处理请求缓冲项</dt><dd>141c/141d</dd></div><div><dt>较早／候选写事务跟踪项</dt><dd>142c/142d</dd></div><div><dt>较早／候选写地址</dt><dd>242c/242d</dd></div><div><dt>较早／候选写地址哈希</dt><dd>246c/246d</dd></div></dl></details>
-</figure></section><section id="response" class="article-section reading-chapter" aria-labelledby="response-title"><h2 id="response-title">写事务跟踪表满时，哪张表接收完成确认</h2><p>表 4 按目标地址与容量条件确定标签。写事务跟踪表满且待处理请求缓冲区达到可用槽位阈值时，系统内存写仍可发出，自己的待处理请求缓冲项持续到完成。表满且缓冲可用槽位未达阈值时，候选写留在源端等写事务跟踪项释放。这个分支避免太多已发写长期占用完整请求槽，使新出现的写事务跟踪空项无法接管这些请求。</p><p>原图 5 的目标是写事务跟踪表服务范围之外的电路。即使其地址哈希与表内某项相同，处理端仍按该外设路径发出并使用待处理请求缓冲项标签。标签要能定位实际保存状态的条目。写事务已经发出后，即使对应哈希随后从写事务跟踪表消失，仍使用最初那张表内的条目处理完成确认。</p><p>权利要求 13 披露独立的非系统内存目标路径。权利要求 19–20 分别覆盖表满时保留待处理请求缓冲项，以及检查缓冲空项阈值并据此延迟。说明书只给出因减小跟踪结构可能带来的面积与功耗收益，没有量化表宽、等待时间和功耗。</p><p>图 5 从两个分支各追踪到完成确认。已经使用 PRB 标签发出的写继续占同一槽，后出现的写事务跟踪项无法接管它。仍留在 PRB 的待发写可以在空项出现后重新仲裁，使用新标签并提前释放完整请求槽。采用阈值能给后一种情况保留机会。写完成可以乱序，图中的判断只依赖该事务发出时的标签归属。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="response" tabindex="-1" class="article-section reading-chapter" aria-labelledby="response-title"><h2 id="response-title">写事务跟踪表满时，哪张表接收完成确认</h2><p>表 4 按目标地址与容量条件确定标签。写事务跟踪表满且待处理请求缓冲区达到可用槽位阈值时，系统内存写仍可发出，自己的待处理请求缓冲项持续到完成。表满且缓冲可用槽位未达阈值时，候选写留在源端等写事务跟踪项释放。这个分支避免太多已发写长期占用完整请求槽，使新出现的写事务跟踪空项无法接管这些请求。</p><p>原图 5 的目标是写事务跟踪表服务范围之外的电路。即使其地址哈希与表内某项相同，处理端仍按该外设路径发出并使用待处理请求缓冲项标签。标签要能定位实际保存状态的条目。写事务已经发出后，即使对应哈希随后从写事务跟踪表消失，仍使用最初那张表内的条目处理完成确认。</p><p>权利要求 13 披露独立的非系统内存目标路径。权利要求 19–20 分别覆盖表满时保留待处理请求缓冲项，以及检查缓冲空项阈值并据此延迟。说明书只给出因减小跟踪结构可能带来的面积与功耗收益，没有量化表宽、等待时间和功耗。</p><p>图 5 从两个分支各追踪到完成确认。已经使用 PRB 标签发出的写继续占同一槽，后出现的写事务跟踪项无法接管它。仍留在 PRB 的待发写可以在空项出现后重新仲裁，使用新标签并提前释放完整请求槽。采用阈值能给后一种情况保留机会。写完成可以乱序，图中的判断只依赖该事务发出时的标签归属。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -238,7 +238,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-3">先发出，标签继续指向 PRB</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>待处理请求缓冲区 PRB</dt><dd>112</dd></div><div><dt>写事务跟踪表 WT</dt><dd>114</dd></div><div><dt>本笔写的完整请求条目</dt><dd>141x</dd></div><div><dt>可接管本笔写的跟踪项</dt><dd>142x</dd></div><div><dt>地址哈希</dt><dd>246x</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、15 项；全文核对覆盖 136 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -273,7 +273,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11893413B2#knowledge">在关系图谱中定位 US11893413B2 →</a>

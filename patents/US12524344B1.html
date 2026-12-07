@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12524344B1 在读突发前写回脏行，保留缓存副本 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#detect">先找发生过争用的窗口，再判断现在能否扫查</a></li><li><a href="#control">暂停、恢复和复位怎样保存遍历进度</a></li><li><a href="#metadata">只清脏位，为什么后面的读还能命中</a></li><li><a href="#tradeoff">写回提前后，收益来自哪个时窗</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
-<div class="lab-cta-group"><a class="lab-link" href="../lab.html?patents=US12524344B1&preset=benefit">SoC 仿真验证 →</a><a class="lab-link lab-link-secondary" href="../lab.html?patents=US12524344B1&preset=counterexample">复现反例边界</a></div>
+
     </div>
     <p class="reading-answer">硬件可以先从最近的观测窗口发现读缺失与脏逐出争用。在当前内存通道有余量时，后台遍历会写回一部分有效且脏的缓存行，保留它们的有效位。下一轮读缺失需要替换这些行时，只要它们尚未被重新写脏，就能省下对应的突发内写回。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>主动维护可根据近期 miss/脏逐出关联、实时 credit 及当前内存状态决定启动。</h3><p class="xnu-citation"><a href="#fig-1-condition" data-reading-target="fig-1-condition">图 1 · 原图 4B 是五个条件并且</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12524344B1/en">说明书</a>归档段 0071</p><p>软件 Cache clean 由调用者传地址，不需要先看到读导致逐出写回。只看 DRAM 写流量不能把它和后台机制分开。</p><p class="xnu-boundary">应在没有显式 clean 的窗口，同时取得触发输入和 cache walk 启动事件。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>挂起时保留查找位置，随后可从原位置恢复；复位走另一状态分支。</h3><p class="xnu-citation"><a href="#fig-2-pause" data-reading-target="fig-2-pause">图 2 · 当前 credit 不足或来高优先级操作</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US12524344B1/en">说明书</a>归档段 0057</p><p>OS 暂停任务只影响外部注入。未找到对本硬件扫描的 set/way 指针或挂起事件的读取。</p><p class="xnu-boundary">需暂停前后对齐硬件扫描位置和第一个恢复写回。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>写回后不失效，并以提交确认驱动扫描继续。</h3><p class="xnu-citation"><a href="#fig-3-keep" data-reading-target="fig-3-keep">图 3 · 下层获得修改值，缓存保留本地副本</a> · <a href="#claim-15">权利要求 15</a> · <a href="https://patents.google.com/patent/US12524344B1/en">说明书</a>归档段 0112</p><p>用显式 clean 可在软件侧保留一个缓存副本，但不能观察系统缓存此索引是否被后台保留。</p><p class="xnu-boundary">需每行 dirty 变为 clean、valid 保留和写回确认。对照观察该行随后能否命中。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 flush_dcache 是软件显式范围维护。查到 SPTM 还可能发明确地址的 clean 指令；未找到读诱发逐出计数触发硬件 walk 或读出后台进度。</p><p class="xnu-citation"><code>cache scrubbing</code> · <code>cache walk</code> · <code>read induced writeback</code> · <code>dirty-eviction</code> · <code>flush_dcache</code> · <code>CleanPoC_DcacheRegion_Force</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/caches_asm.s</code> · <code>osfmk/arm/caches.c</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="detect" class="article-section reading-chapter" aria-labelledby="detect-title"><h2 id="detect-title">先找发生过争用的窗口，再判断现在能否扫查</h2><p>原图 1A 的问题发生在内存缓存与更下一级存储之间。一个 GPU 读突发到达，未命中的读取向 DRAM 发送读请求。新读占用缓存位置时，还可能逐出旧的脏行。两类请求都通过内存通道，数据方向不同，带宽却会彼此竞争。</p><p>图 1 追踪原图 4B–4G 的一个触发实现。两个滑动历史分别统计缺失访问与脏逐出。缺失比较器给每个窗产生一位，写回比较器只对缺失达到门槛的同一窗判断逐出量。之后还看当前 credit、剩余脏行数与内存性能状态。第 2、16 项明确要求在对应的历史窗口核对缺失与逐出。原图的其余门槛按具体权项或实施例分别核对。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>主动维护可根据近期 miss/脏逐出关联、实时 credit 及当前内存状态决定启动。</h3><p class="xnu-citation"><a href="#fig-1-condition" data-reading-target="fig-1-condition">图 1 · 原图 4B 是五个条件并且</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12524344B1/en">说明书</a>归档段 0071</p><p>软件 Cache clean 由调用者传地址，不需要先看到读导致逐出写回。只看 DRAM 写流量不能把它和后台机制分开。</p><p class="xnu-boundary">应在没有显式 clean 的窗口，同时取得触发输入和 cache walk 启动事件。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>挂起时保留查找位置，随后可从原位置恢复；复位走另一状态分支。</h3><p class="xnu-citation"><a href="#fig-2-pause" data-reading-target="fig-2-pause">图 2 · 当前 credit 不足或来高优先级操作</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US12524344B1/en">说明书</a>归档段 0057</p><p>OS 暂停任务只影响外部注入。未找到对本硬件扫描的 set/way 指针或挂起事件的读取。</p><p class="xnu-boundary">需暂停前后对齐硬件扫描位置和第一个恢复写回。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>写回后不失效，并以提交确认驱动扫描继续。</h3><p class="xnu-citation"><a href="#fig-3-keep" data-reading-target="fig-3-keep">图 3 · 下层获得修改值，缓存保留本地副本</a> · <a href="#claim-15">权利要求 15</a> · <a href="https://patents.google.com/patent/US12524344B1/en">说明书</a>归档段 0112</p><p>用显式 clean 可在软件侧保留一个缓存副本，但不能观察系统缓存此索引是否被后台保留。</p><p class="xnu-boundary">需每行 dirty 变为 clean、valid 保留和写回确认。对照观察该行随后能否命中。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 flush_dcache 是软件显式范围维护。查到 SPTM 还可能发明确地址的 clean 指令；未找到读诱发逐出计数触发硬件 walk 或读出后台进度。</p><p class="xnu-citation"><code>cache scrubbing</code> · <code>cache walk</code> · <code>read induced writeback</code> · <code>dirty-eviction</code> · <code>flush_dcache</code> · <code>CleanPoC_DcacheRegion_Force</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/caches_asm.s</code> · <code>osfmk/arm/caches.c</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="detect" tabindex="-1" class="article-section reading-chapter" aria-labelledby="detect-title"><h2 id="detect-title">先找发生过争用的窗口，再判断现在能否扫查</h2><p>原图 1A 的问题发生在内存缓存与更下一级存储之间。一个 GPU 读突发到达，未命中的读取向 DRAM 发送读请求。新读占用缓存位置时，还可能逐出旧的脏行。两类请求都通过内存通道，数据方向不同，带宽却会彼此竞争。</p><p>图 1 追踪原图 4B–4G 的一个触发实现。两个滑动历史分别统计缺失访问与脏逐出。缺失比较器给每个窗产生一位，写回比较器只对缺失达到门槛的同一窗判断逐出量。之后还看当前 credit、剩余脏行数与内存性能状态。第 2、16 项明确要求在对应的历史窗口核对缺失与逐出。原图的其余门槛按具体权项或实施例分别核对。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -92,7 +92,7 @@
   <p class="figure-evidence">原图 2、4B、4C、4D、4E、4F、4G；说明书归档段 0041、0047、0065、0066、0067、0068、0069、0070、0071、0072、0074、0075、0076、0078、0079、0080、0084；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">原图 4B 是五个条件并且</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>状态变更检测电路</dt><dd>220</dd></div><div><dt>缺失带宽和脏逐出写回观测</dt><dd>410、414</dd></div><div><dt>每个窗的缺失门槛命中位</dt><dd>440A–N</dd></div><div><dt>分别使能的写回比较器</dt><dd>449A–N</dd></div><div><dt>内存 credit 充足</dt><dd>420</dd></div><div><dt>脏行数条件</dt><dd>424</dd></div><div><dt>运行点条件</dt><dd>428</dd></div><div><dt>开始遍历触发信号</dt><dd>305A</dd></div></dl></details>
-</figure></section><section id="control" class="article-section reading-chapter" aria-labelledby="control-title"><h2 id="control-title">暂停、恢复和复位怎样保存遍历进度</h2><p>图 2 把暂停与复位放在状态机不同出口上。通道 credit 不足或高优先级维护请求到来时，扫描可以暂停在当前 set/way。解除后可从已保存位置续扫。遍历完成、运行点降到不再适合扫查，或缓存被 flush、disable 等操作改变时，控制器可以结束该轮并复位扫描位置。</p><p>扫描、正常缓存访问和写回请求会在缓存仲裁处竞争。即使启动条件成立，后台仍需随前台负载变化而暂停或限速。把空闲状态的启动门槛当作已运行阶段唯一的限制，会漏掉图 2 两条重要控制边。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="control" tabindex="-1" class="article-section reading-chapter" aria-labelledby="control-title"><h2 id="control-title">暂停、恢复和复位怎样保存遍历进度</h2><p>图 2 把暂停与复位放在状态机不同出口上。通道 credit 不足或高优先级维护请求到来时，扫描可以暂停在当前 set/way。解除后可从已保存位置续扫。遍历完成、运行点降到不再适合扫查，或缓存被 flush、disable 等操作改变时，控制器可以结束该轮并复位扫描位置。</p><p>扫描、正常缓存访问和写回请求会在缓存仲裁处竞争。即使启动条件成立，后台仍需随前台负载变化而暂停或限速。把空闲状态的启动门槛当作已运行阶段唯一的限制，会漏掉图 2 两条重要控制边。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -130,7 +130,7 @@
   <p class="figure-evidence">原图 3A、3B、4E、4H、4I、5B；说明书归档段 0051、0052、0053、0054、0055、0056、0057、0058、0059、0060、0098、0100、0103、0104、0105、0106；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">当前 credit 不足或来高优先级操作</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>空闲状态</dt><dd>340</dd></div><div><dt>活跃状态</dt><dd>350</dd></div><div><dt>暂停状态</dt><dd>360</dd></div><div><dt>暂停和恢复信号</dt><dd>310A、315A</dd></div><div><dt>高优先级维护与 credit 判定</dt><dd>485、487</dd></div><div><dt>复位条件组合</dt><dd>498</dd></div></dl></details>
-</figure></section><section id="metadata" class="article-section reading-chapter" aria-labelledby="metadata-title"><h2 id="metadata-title">只清脏位，为什么后面的读还能命中</h2><p>图 3 从 set/way 读出有效位和脏位。符合条件的行向下层写数据，缓存继续持有副本。写回后原行有效且干净，随后仍可命中。后来若选中该行做逐出，且期间没有再写，这次逐出只需失效本地行，免去新的写回。有效位、脏位和替换状态需要分别观察。</p><p>限速实施例在提交确认前只允许一笔后台写回在途。确认可以来自内存子系统的全局排序点（global ordering point）。专利还允许在确认之后插入间隔，或支持不止一笔写回。清除脏位的语义来自成功的写回，确认在图 3 中用于控制后续请求何时可以发出。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="metadata" tabindex="-1" class="article-section reading-chapter" aria-labelledby="metadata-title"><h2 id="metadata-title">只清脏位，为什么后面的读还能命中</h2><p>图 3 从 set/way 读出有效位和脏位。符合条件的行向下层写数据，缓存继续持有副本。写回后原行有效且干净，随后仍可命中。后来若选中该行做逐出，且期间没有再写，这次逐出只需失效本地行，免去新的写回。有效位、脏位和替换状态需要分别观察。</p><p>限速实施例在提交确认前只允许一笔后台写回在途。确认可以来自内存子系统的全局排序点（global ordering point）。专利还允许在确认之后插入间隔，或支持不止一笔写回。清除脏位的语义来自成功的写回，确认在图 3 中用于控制后续请求何时可以发出。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -169,7 +169,7 @@
   <p class="figure-evidence">原图 1B、5A、5B、5C、5D；说明书归档段 0039、0040、0108、0109、0110、0111、0112、0113、0119、0120、0122、0123、0124；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12524344B1/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-3">下层获得修改值，缓存保留本地副本</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>cache walk 电路</dt><dd>230</dd></div><div><dt>缓存访问电路</dt><dd>510</dd></div><div><dt>写回电路</dt><dd>520</dd></div><div><dt>缓存仲裁</dt><dd>530</dd></div><div><dt>遍历请求</dt><dd>512</dd></div><div><dt>写回请求</dt><dd>522</dd></div><div><dt>提交确认</dt><dd>524</dd></div><div><dt>限速控制</dt><dd>568</dd></div></dl></details>
-</figure></section><section id="tradeoff" class="article-section reading-chapter" aria-labelledby="tradeoff-title"><h2 id="tradeoff-title">写回提前后，收益来自哪个时窗</h2><p>图 4 固定六笔读的到达时间，只改变三笔写回被通道服务的时刻。就算总写回数相同，背景先完成的部分也不会在读突发期间争用通道。真实内存还受 bank 并行和读写切换影响，原图 1A、1C 主要用于定位争用窗口。</p><p>表 5 用同一模型复算提前完成和后来重写的区别。先写回三行后若有一行又被写脏，读突发仍会触发一笔写回，总写回数从三变四。工程上可以按受害行地址或流量类别统计提前清理后被重新写脏的比例，再结合读尾延迟、写入总字节数和能耗看适用边界。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="tradeoff" tabindex="-1" class="article-section reading-chapter" aria-labelledby="tradeoff-title"><h2 id="tradeoff-title">写回提前后，收益来自哪个时窗</h2><p>图 4 固定六笔读的到达时间，只改变三笔写回被通道服务的时刻。就算总写回数相同，背景先完成的部分也不会在读突发期间争用通道。真实内存还受 bank 并行和读写切换影响，原图 1A、1C 主要用于定位争用窗口。</p><p>表 5 用同一模型复算提前完成和后来重写的区别。先写回三行后若有一行又被写脏，读突发仍会触发一笔写回，总写回数从三变四。工程上可以按受害行地址或流量类别统计提前清理后被重新写脏的比例，再结合读尾延迟、写入总字节数和能耗看适用边界。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -265,7 +265,7 @@
   
 
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、5、15 项；全文核对覆盖 200 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -300,7 +300,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12524344B1#knowledge">在关系图谱中定位 US12524344B1 →</a>
@@ -333,7 +333,7 @@
       <div class="meta-stack"><dt>分类号</dt><dd>G06F12/0804、G06F12/0802、G06F12/0857 <details class="inline-more"><summary>其余 7 项</summary><span>G06F12/0895、G06F12/0811、G06F12/0879、G06F2212/1008、G06F2212/1024、G06F2212/502、G06F2212/60</span></details></dd></div>
       <div class="meta-stack"><dt>发明人</dt><dd>Alexander Gendler、Ilya Granovsky、Idan Mondjak Kedem、Or DAVIDI</dd></div>
     </dl>
-    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US12524344B1/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US12524344B1#knowledge">关系图谱定位</a><a class="sidebar-btn sidebar-btn-accent" href="../lab.html?patents=US12524344B1&preset=benefit">SoC 仿真台验证</a><a class="sidebar-btn" href="../lab.html?patents=US12524344B1&preset=counterexample">仿真反例边界</a></div>
+    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US12524344B1/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US12524344B1#knowledge">关系图谱定位</a></div>
   </section>
 
 </aside>

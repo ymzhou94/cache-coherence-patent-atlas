@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12424940B2 外部输入承担平均负载，储能支路怎样接管峰值和拔线 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#sources">从两个输入沿各自电感走到同一输出轨</a></li><li><a href="#peak">需求电流先分发，实际补流由各相内环执行</a></li><li><a href="#unplug">拔线接管与电池降级各自有条件</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">外部输入经直供变换器和电感提供第一路电流。储能变换器比较共同稳压轨与参考电压，生成共享需求电流并送回直供变换器。需求越过门槛时，储能变换器从局部储能节点取电，经本路电感补流。拔掉外部输入后，切换条件来自外源断开检测，储能变换器接管平均和峰值负载。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>需求电流超门槛后，储能转换器经独立电感给共享稳压轨补充峰值电流。</h3><p class="xnu-citation"><a href="#us12424940b2-fig-2-inject" data-reading-target="us12424940b2-fig-2-inject">图 2 · 经储能支路电感补流</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12424940B2/en">说明书</a>归档段 0046</p><p>相同系统负载峰值可以由第一转换器加电流或第二路补流形成。控制外源和储能初态，分别量两支路电感电流，才能检验份额及起点。</p><p class="xnu-boundary">电池属性不代表局部储能节点，公开 XNU 无共享需求、阈值位与两路电流。</p></li><li id="xnu-match-2" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>检测到外源断开后停止外源转换器，改由本地储能供电的支路承担负载。</h3><p class="xnu-citation"><a href="#us12424940b2-fig-4-disconnect" data-reading-target="us12424940b2-fig-4-disconnect">图 4 · 外源断开</a> · <a href="#claim-10">权利要求 10</a> · <a href="https://patents.google.com/patent/US12424940B2/en">说明书</a>归档段 0083</p><p>在同一外源、储能荷电状态和受控电流下做有外电和拔线两组。把外电属性翻转作为 OS 侧确认，用外部采样在拔线后比较两条转换支路的电流。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>驱动输入接入布尔值，软件写入这个电源对象。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L257-L263"><code>externalConnectedKey</code> · L257-L263</a></p></li><li><p>getter 读取外源属性用于核对测试阶段。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L412-L416"><code>externalConnectedKey</code> · L412-L416</a></p></li></ol></details><p class="xnu-boundary">XNU 记录的是设备所报告的外源状态。转换器控制和后备轨接管需用实际支路采样确认。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>能找到同一外源接入条件的设备属性入口。没有外源转换器停机、两个电感支路或需求电流信号。</p><p class="xnu-citation"><code>demand current</code> · <code>local supply voltage</code> · <code>input power source disconnected</code> · <code>externalConnectedKey</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/pwr_mgt</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="sources" class="article-section reading-chapter" aria-labelledby="sources-title"><h2 id="sources-title">从两个输入沿各自电感走到同一输出轨</h2><p>图 1 的上支路绕过充电和放电，直接从外部输入经直供变换器的开关节点和电感送电到共同稳压轨。下支路从局部储能节点进储能变换器，储能支路电感把电流送到相同的输出轨。两路电流可以在轨上叠加。</p><p>充电器使用外源给电池充电。图 5 的放电旁路二极管则给电池至局部储能节点保留独立导通方向，符合条件时可经储能变换器放电。权利要求 1 限定局部节点电压高于输入；说明书也披露等压和其他电压偏置。判断稳态外源效率时可比较直接路径与经两级变换的等温等负载路径，避免把输入电流上限或充电条件差异混入效率。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>需求电流超门槛后，储能转换器经独立电感给共享稳压轨补充峰值电流。</h3><p class="xnu-citation"><a href="#us12424940b2-fig-2-inject" data-reading-target="us12424940b2-fig-2-inject">图 2 · 经储能支路电感补流</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12424940B2/en">说明书</a>归档段 0046</p><p>相同系统负载峰值可以由第一转换器加电流或第二路补流形成。控制外源和储能初态，分别量两支路电感电流，才能检验份额及起点。</p><p class="xnu-boundary">电池属性不代表局部储能节点，公开 XNU 无共享需求、阈值位与两路电流。</p></li><li id="xnu-match-2" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>检测到外源断开后停止外源转换器，改由本地储能供电的支路承担负载。</h3><p class="xnu-citation"><a href="#us12424940b2-fig-4-disconnect" data-reading-target="us12424940b2-fig-4-disconnect">图 4 · 外源断开</a> · <a href="#claim-10">权利要求 10</a> · <a href="https://patents.google.com/patent/US12424940B2/en">说明书</a>归档段 0083</p><p>在同一外源、储能荷电状态和受控电流下做有外电和拔线两组。把外电属性翻转作为 OS 侧确认，用外部采样在拔线后比较两条转换支路的电流。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>驱动输入接入布尔值，软件写入这个电源对象。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L257-L263"><code>externalConnectedKey</code> · L257-L263</a></p></li><li><p>getter 读取外源属性用于核对测试阶段。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L412-L416"><code>externalConnectedKey</code> · L412-L416</a></p></li></ol></details><p class="xnu-boundary">XNU 记录的是设备所报告的外源状态。转换器控制和后备轨接管需用实际支路采样确认。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>能找到同一外源接入条件的设备属性入口。没有外源转换器停机、两个电感支路或需求电流信号。</p><p class="xnu-citation"><code>demand current</code> · <code>local supply voltage</code> · <code>input power source disconnected</code> · <code>externalConnectedKey</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/pwr_mgt</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="sources" tabindex="-1" class="article-section reading-chapter" aria-labelledby="sources-title"><h2 id="sources-title">从两个输入沿各自电感走到同一输出轨</h2><p>图 1 的上支路绕过充电和放电，直接从外部输入经直供变换器的开关节点和电感送电到共同稳压轨。下支路从局部储能节点进储能变换器，储能支路电感把电流送到相同的输出轨。两路电流可以在轨上叠加。</p><p>充电器使用外源给电池充电。图 5 的放电旁路二极管则给电池至局部储能节点保留独立导通方向，符合条件时可经储能变换器放电。权利要求 1 限定局部节点电压高于输入；说明书也披露等压和其他电压偏置。判断稳态外源效率时可比较直接路径与经两级变换的等温等负载路径，避免把输入电流上限或充电条件差异混入效率。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -114,7 +114,7 @@
   <p class="figure-evidence">原图 1、2、3、5；说明书归档段 0028、0029、0031、0032、0034、0035、0046、0057、0058、0059、0061；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00011" aria-label="原文权利要求 11">11</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>外部输入</dt><dd>107</dd></div><div><dt>直供变换器</dt><dd>101</dd></div><div><dt>直供支路电感</dt><dd>105</dd></div><div><dt>局部储能节点</dt><dd>109</dd></div><div><dt>储能变换器</dt><dd>102</dd></div><div><dt>储能支路电感</dt><dd>106</dd></div><div><dt>共同稳压轨</dt><dd>108</dd></div><div><dt>充电器</dt><dd>504</dd></div><div><dt>充电限流管</dt><dd>501</dd></div></dl></details>
-</figure></section><section id="peak" class="article-section reading-chapter" aria-labelledby="peak-title"><h2 id="peak-title">需求电流先分发，实际补流由各相内环执行</h2><p>图 2 的轨电压比较器比较共同稳压轨与参考电压，生成共享需求电流。直供变换器把需求值与本路实测电流比较。部分实现依据电流比较结果选择脉宽调制（PWM）或脉冲频率调制（PFM）。直供变换器也可测外部输入电流，对外源侧执行限流。</p><p>储能变换器用储能支路电流比较器对照共享需求电流与储能支路电流，调节储能支路功率开关。在平均负载阶段仍可生成共享需求电流，电池支路可以不提供补流。进入峰值后，储能支路电感的电流开始改变。段落 0038 的实现还可设置阈值持续时间，图 2 不把门槛越过和电流到达画成同一个事件。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="peak" tabindex="-1" class="article-section reading-chapter" aria-labelledby="peak-title"><h2 id="peak-title">需求电流先分发，实际补流由各相内环执行</h2><p>图 2 的轨电压比较器比较共同稳压轨与参考电压，生成共享需求电流。直供变换器把需求值与本路实测电流比较。部分实现依据电流比较结果选择脉宽调制（PWM）或脉冲频率调制（PFM）。直供变换器也可测外部输入电流，对外源侧执行限流。</p><p>储能变换器用储能支路电流比较器对照共享需求电流与储能支路电流，调节储能支路功率开关。在平均负载阶段仍可生成共享需求电流，电池支路可以不提供补流。进入峰值后，储能支路电感的电流开始改变。段落 0038 的实现还可设置阈值持续时间，图 2 不把门槛越过和电流到达画成同一个事件。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -150,7 +150,7 @@
   <p class="figure-evidence">原图 1、2、3、6；说明书归档段 0032、0034、0035、0037、0038、0040、0041、0042、0045、0046、0048、0049、0065、0066、0067；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12424940B2/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">经储能支路电感补流</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">16 项</span></summary><dl><div><dt>共同稳压轨</dt><dd>108</dd></div><div><dt>轨电压比较器</dt><dd>203</dd></div><div><dt>参考电压</dt><dd>205</dd></div><div><dt>共享需求电流</dt><dd>112</dd></div><div><dt>直供变换器</dt><dd>101</dd></div><div><dt>储能变换器</dt><dd>102</dd></div><div><dt>直供支路电流比较器</dt><dd>303</dd></div><div><dt>直供支路电流比较结果</dt><dd>309</dd></div><div><dt>外部输入电流</dt><dd>307</dd></div><div><dt>储能支路电流比较器</dt><dd>204</dd></div><div><dt>储能支路控制器</dt><dd>201</dd></div><div><dt>储能支路功率开关</dt><dd>202</dd></div><div><dt>储能支路开关控制</dt><dd>207</dd></div><div><dt>储能支路电感</dt><dd>106</dd></div><div><dt>直供支路电流</dt><dd>114</dd></div><div><dt>储能支路电流</dt><dd>115</dd></div></dl></details>
-</figure></section><section id="unplug" class="article-section reading-chapter" aria-labelledby="unplug-title"><h2 id="unplug-title">拔线接管与电池降级各自有条件</h2><p>端口控制器确认外部输入断开后，可停止充电、停用直供变换器并启用储能变换器。原图 9 的最后阶段才监控储能状态。图 4 把拔线引起的供电源切换，与随后防止电池深度放电的选择画成两个阶段。</p><p>权利要求 5、10 比较局部储能电压和第一阈值，低于该阈值进入低功耗模式。权利要求 8、13 再规定更低的第二阈值触发关机。原图 8 的示例以电池电量比较，说明书 0080 允许跟踪电压。验证切换时分别记录外源断开判定、两路电感电流、共同稳压轨的瞬态电压最低点，以及电池低功耗和关机阈值的判定结果。专利没有给出固定的接管时间或共同稳压轨允许的瞬态电压下探幅度。</p><p>图 5 画出与拔线不同的外源接入。端口控制器确认外源有效后，先可给电池充电，储能条件满足后启用第一台变换器。再看外源支持的最大电流或功率，决定能否启用较高功率模式及直供变换器。原图 7 才在后面安排完整启动。时间上应分开记录有效外源发现、电池达到门槛和外源开始承担平均负载。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="unplug" tabindex="-1" class="article-section reading-chapter" aria-labelledby="unplug-title"><h2 id="unplug-title">拔线接管与电池降级各自有条件</h2><p>端口控制器确认外部输入断开后，可停止充电、停用直供变换器并启用储能变换器。原图 9 的最后阶段才监控储能状态。图 4 把拔线引起的供电源切换，与随后防止电池深度放电的选择画成两个阶段。</p><p>权利要求 5、10 比较局部储能电压和第一阈值，低于该阈值进入低功耗模式。权利要求 8、13 再规定更低的第二阈值触发关机。原图 8 的示例以电池电量比较，说明书 0080 允许跟踪电压。验证切换时分别记录外源断开判定、两路电感电流、共同稳压轨的瞬态电压最低点，以及电池低功耗和关机阈值的判定结果。专利没有给出固定的接管时间或共同稳压轨允许的瞬态电压下探幅度。</p><p>图 5 画出与拔线不同的外源接入。端口控制器确认外源有效后，先可给电池充电，储能条件满足后启用第一台变换器。再看外源支持的最大电流或功率，决定能否启用较高功率模式及直供变换器。原图 7 才在后面安排完整启动。时间上应分开记录有效外源发现、电池达到门槛和外源开始承担平均负载。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -230,7 +230,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>检测有效外部电源</dt><dd>702</dd></div><div><dt>向电池充电</dt><dd>703</dd></div><div><dt>电池电量足够时启用变换器</dt><dd>704</dd></div><div><dt>按外源能力选择高功率模式</dt><dd>705</dd></div><div><dt>使能外源直供并启动系统</dt><dd>706、707</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、5、10 项；全文核对覆盖 119 个说明书归档段与 14 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -265,7 +265,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12424940B2#knowledge">在关系图谱中定位 US12424940B2 →</a>

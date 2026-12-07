@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12333339B2 GPU 先按共享缓存亲和性分派，再把未分派批次交给其他组 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#mapping">软件设置亲和区域，GPU 硬件选择实际执行资源</a></li><li><a href="#handoff">发完 B 组原份额以后，共享控制怎样接入 A 组</a></li><li><a href="#limits">分派状态、可用资源和执行结束观察什么</a></li><li><a href="#window">比较固定亲和与允许共享之间的批次窗口</a></li><li><a href="#workgroups">亲和子块怎样变为批次与目标子单元</a></li><li><a href="#states">共享状态何时扩展掩码，又何时撤回</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">GPU 从软件选定的亲和映射开始分派。只有在接收组已发完原分配工作等条件满足时，共享控制才更新硬件有限状态机并扩展可选的 GPU 子单元集合。供给组的遍历器继续生成批次，尚未分派的批次可交给接收组。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>主 kernel walker 用亲和映射切分计算网格并定向到不同共享缓存组。</h3><p class="xnu-citation"><a href="#us12333339b2-fig-1-walker" data-reading-target="us12333339b2-fig-1-walker">图 1 · 主 kernel 遍历器</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US12333339B2">说明书</a>归档段 0150</p><p>专利把子块的网格坐标和共享缓存位置一起用于 GPU 初始分派。同一任务 token 代表一次设备工作，缺少格点范围和组状态，不能判断分派是否保留复用。</p><p class="xnu-boundary">验证需看到 GPU 各 worker 的起止坐标和缓存组，以及同一范围的重访命中情况。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>接收组与供给组同步坐标后，重新派发尚未分发的批次。</h3><p class="xnu-citation"><a href="#us12333339b2-fig-6-expand" data-reading-target="us12333339b2-fig-6-expand">图 6 · 扩展目标 mGPU 掩码</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US12333339B2">说明书</a>归档段 0164</p><p>接收组在派发完自己的原份额后即可参与，不必等所有批次执行完。供给组同步游标，扩大目标位图后才向接收组发送后续批次。</p><p class="xnu-boundary">需同时采集两组遍历游标和目标位图，用于查重和确认没有重派已发出的工作。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开 WorkSubmitArgs 缺少 GPU kernel 的亲和映射。CPU affinity 和设备任务归属也不能表示 GPU 网格坐标与缓存组。未找到定向遍历和跨组坐标同步、掩码更新接口。</p><p class="xnu-citation"><code>affinity sub-kernel</code> · <code>kernel walker</code> · <code>mGPU</code> · <code>affinity map</code> · <code>thread affinity</code> · <code>WorkSubmitArgs</code><br><code>iokit/Kernel/IOPerfControl.cpp</code> · <code>iokit/IOKit</code> · <code>osfmk/kern</code> · <code>iokit/IOKit/perfcontrol/IOPerfControl.h</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="mapping" class="article-section reading-chapter" aria-labelledby="mapping-title"><h2 id="mapping-title">软件设置亲和区域，GPU 硬件选择实际执行资源</h2><p>计算 kernel 的工作组（workgroup）可按坐标切分为若干亲和子块。软件可从多张亲和映射中为本 kernel 指定一张。原图 15 的表项把第几个子块映射到哪个 GPU 子单元组，也允许先映射到亲和区域，再由硬件选目标组。</p><p>图 1 根据原图 3、15 展开两个组。每组下有多个 GPU 子单元，原文称 mGPU，多组分别共享不同的缓存。在原图 3 的一例中，子单元有私有 L1，组共享 L2。若同组的子块会复用同一片数据，在同组分发可减少跨组的重复回填。</p><p>第 1、8、14 项要求两组各有共享缓存，软件提供初始工作映射，硬件可在满足条件后覆盖映射。第 2、9 项限定用配置寄存器容纳多张映射。逻辑工作槽描述分派资源，OS 线程与 CPU cluster 的调度使用其他状态。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>主 kernel walker 用亲和映射切分计算网格并定向到不同共享缓存组。</h3><p class="xnu-citation"><a href="#us12333339b2-fig-1-walker" data-reading-target="us12333339b2-fig-1-walker">图 1 · 主 kernel 遍历器</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US12333339B2">说明书</a>归档段 0150</p><p>专利把子块的网格坐标和共享缓存位置一起用于 GPU 初始分派。同一任务 token 代表一次设备工作，缺少格点范围和组状态，不能判断分派是否保留复用。</p><p class="xnu-boundary">验证需看到 GPU 各 worker 的起止坐标和缓存组，以及同一范围的重访命中情况。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>接收组与供给组同步坐标后，重新派发尚未分发的批次。</h3><p class="xnu-citation"><a href="#us12333339b2-fig-6-expand" data-reading-target="us12333339b2-fig-6-expand">图 6 · 扩展目标 mGPU 掩码</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US12333339B2">说明书</a>归档段 0164</p><p>接收组在派发完自己的原份额后即可参与，不必等所有批次执行完。供给组同步游标，扩大目标位图后才向接收组发送后续批次。</p><p class="xnu-boundary">需同时采集两组遍历游标和目标位图，用于查重和确认没有重派已发出的工作。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开 WorkSubmitArgs 缺少 GPU kernel 的亲和映射。CPU affinity 和设备任务归属也不能表示 GPU 网格坐标与缓存组。未找到定向遍历和跨组坐标同步、掩码更新接口。</p><p class="xnu-citation"><code>affinity sub-kernel</code> · <code>kernel walker</code> · <code>mGPU</code> · <code>affinity map</code> · <code>thread affinity</code> · <code>WorkSubmitArgs</code><br><code>iokit/Kernel/IOPerfControl.cpp</code> · <code>iokit/IOKit</code> · <code>osfmk/kern</code> · <code>iokit/IOKit/perfcontrol/IOPerfControl.h</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="mapping" tabindex="-1" class="article-section reading-chapter" aria-labelledby="mapping-title"><h2 id="mapping-title">软件设置亲和区域，GPU 硬件选择实际执行资源</h2><p>计算 kernel 的工作组（workgroup）可按坐标切分为若干亲和子块。软件可从多张亲和映射中为本 kernel 指定一张。原图 15 的表项把第几个子块映射到哪个 GPU 子单元组，也允许先映射到亲和区域，再由硬件选目标组。</p><p>图 1 根据原图 3、15 展开两个组。每组下有多个 GPU 子单元，原文称 mGPU，多组分别共享不同的缓存。在原图 3 的一例中，子单元有私有 L1，组共享 L2。若同组的子块会复用同一片数据，在同组分发可减少跨组的重复回填。</p><p>第 1、8、14 项要求两组各有共享缓存，软件提供初始工作映射，硬件可在满足条件后覆盖映射。第 2、9 项限定用配置寄存器容纳多张映射。逻辑工作槽描述分派资源，OS 线程与 CPU cluster 的调度使用其他状态。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -90,7 +90,7 @@
   <p class="figure-evidence">原图 2、3、15、16、24；说明书归档段 0046、0047、0049、0050、0053、0054、0055、0143、0144、0145、0146、0147、0148、0149、0150、0151、0213、0214、0215、0216；权利要求 1、2、3、6、7、8、9、12、14、16</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">主 kernel 遍历器</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>亲和映射索引／亲和映射表</dt><dd>1515/1520</dd></div><div><dt>GPU 子单元组／mGPU／组内共享缓存</dt><dd>305/320/360</dd></div></dl></details>
-</figure></section><section id="handoff" class="article-section reading-chapter" aria-labelledby="handoff-title"><h2 id="handoff-title">发完 B 组原份额以后，共享控制怎样接入 A 组</h2><p>原图 18 的主遍历器按组追踪供给进度。例子中某组的七个子块已经给出四个，尚余三个。共享控制选择供给组与接收组。一个实施例优先选择剩余待分派部分最多的组；接收组须发完该 kernel 原始分配。部分实施例还要求接收组曾在亲和映射中。</p><p>图 2 展开授权主项强调的时点。B 发完原份额后，已发批次仍可能在执行队列或 shader 流水线。有限状态机能够依据分派进度更新目标，实际接收批次还要经过分配器与可用资源仲裁。</p><p>共享期间，供给组遍历器依然生成尚未分派的工作组批次。主遍历器向接收端同步起始坐标等状态，扩展的 mGPU 掩码允许把后续批次交给另一组。当前亲和子块派发完毕后，实施例可解锁接收组，重新选择供给组。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="handoff" tabindex="-1" class="article-section reading-chapter" aria-labelledby="handoff-title"><h2 id="handoff-title">发完 B 组原份额以后，共享控制怎样接入 A 组</h2><p>原图 18 的主遍历器按组追踪供给进度。例子中某组的七个子块已经给出四个，尚余三个。共享控制选择供给组与接收组。一个实施例优先选择剩余待分派部分最多的组；接收组须发完该 kernel 原始分配。部分实施例还要求接收组曾在亲和映射中。</p><p>图 2 展开授权主项强调的时点。B 发完原份额后，已发批次仍可能在执行队列或 shader 流水线。有限状态机能够依据分派进度更新目标，实际接收批次还要经过分配器与可用资源仲裁。</p><p>共享期间，供给组遍历器依然生成尚未分派的工作组批次。主遍历器向接收端同步起始坐标等状态，扩展的 mGPU 掩码允许把后续批次交给另一组。当前亲和子块派发完毕后，实施例可解锁接收组，重新选择供给组。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -130,7 +130,7 @@
   <p class="figure-evidence">原图 16、17、18、24；说明书归档段 0150、0152、0153、0154、0156、0158、0159、0160、0161、0162、0163、0164、0165、0218；权利要求 1、4、5、8、10、11、14</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>各组剩余待分派子块／共享控制</dt><dd>1810/1820</dd></div><div><dt>供给组／接收组</dt><dd>1830/1840</dd></div><div><dt>供给组遍历器</dt><dd>1620A</dd></div></dl></details>
-</figure></section><section id="limits" class="article-section reading-chapter" aria-labelledby="limits-title"><h2 id="limits-title">分派状态、可用资源和执行结束观察什么</h2><p>表 3 将软件亲和映射、分派进度、物理资源可用性和 kernel 完成分开。第 7、13、17、18 项涉及逻辑工作槽与分布式硬件槽（dSlot）的关联和软件可指定的掩码、范围、组或策略。硬件重分派依据授权主项的分派事件，发出目的地仍受实现的硬件资源控制。</p><p>评估时，可分别量化分派排空与实际执行结束之间的时间、原映射内重复利用共享缓存的数据比例、跨组回填流量、组内批次待调度时间。原文没有给出固定的负载均衡门槛或缓存层耗时。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="limits" tabindex="-1" class="article-section reading-chapter" aria-labelledby="limits-title"><h2 id="limits-title">分派状态、可用资源和执行结束观察什么</h2><p>表 3 将软件亲和映射、分派进度、物理资源可用性和 kernel 完成分开。第 7、13、17、18 项涉及逻辑工作槽与分布式硬件槽（dSlot）的关联和软件可指定的掩码、范围、组或策略。硬件重分派依据授权主项的分派事件，发出目的地仍受实现的硬件资源控制。</p><p>评估时，可分别量化分派排空与实际执行结束之间的时间、原映射内重复利用共享缓存的数据比例、跨组回填流量、组内批次待调度时间。原文没有给出固定的负载均衡门槛或缓存层耗时。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -147,7 +147,7 @@
   <p class="figure-evidence">原图 4、7、16、18；说明书归档段 0060、0061、0062、0072、0075、0076、0077、0082、0083、0084、0090、0153、0154、0156、0160、0161、0162、0164；权利要求 1、5、7、8、11、13、14、17、18</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>逻辑槽映射控制／分布式硬件槽</dt><dd>215/230</dd></div><div><dt>剩余待分派子块状态</dt><dd>1810</dd></div></dl></details>
-</figure></section><section id="window" class="article-section reading-chapter" aria-labelledby="window-title"><h2 id="window-title">比较固定亲和与允许共享之间的批次窗口</h2><p>图 4 的模型给 A 八批、B 三批。两组都能每拍开始向一个 dSlot 分派一个批次，第 t 拍开始分派，第 t＋1 拍进入执行，第 t＋2 拍完成。静态映射下 A 在第 8 拍发完，最后一批第 9 拍完成。</p><p>允许共享时，B 第 3 拍发完自己的批次，此时最后一批要到第 4 拍才完成。模型在第 3 拍起允许 B 接手 A 的两个未分派批次；A 继续发三批。最后一批在第 7 拍完成。真实收益还受可用槽、批次大小和迁入组的缓存缺失影响。若跨组产生 3 拍额外执行等待，本示例的收益可能消失。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="window" tabindex="-1" class="article-section reading-chapter" aria-labelledby="window-title"><h2 id="window-title">比较固定亲和与允许共享之间的批次窗口</h2><p>图 4 的模型给 A 八批、B 三批。两组都能每拍开始向一个 dSlot 分派一个批次，第 t 拍开始分派，第 t＋1 拍进入执行，第 t＋2 拍完成。静态映射下 A 在第 8 拍发完，最后一批第 9 拍完成。</p><p>允许共享时，B 第 3 拍发完自己的批次，此时最后一批要到第 4 拍才完成。模型在第 3 拍起允许 B 接手 A 的两个未分派批次；A 继续发三批。最后一批在第 7 拍完成。真实收益还受可用槽、批次大小和迁入组的缓存缺失影响。若跨组产生 3 拍额外执行等待，本示例的收益可能消失。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -219,7 +219,7 @@
   <p class="figure-evidence">原图 15、16、17、18；说明书归档段 0143、0144、0145、0148、0149、0152、0153、0154、0156、0158、0159、0160、0161、0162、0163、0164、0165；权利要求 1、4、5、8、14</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">1 项</span></summary><dl><div><dt>各组剩余待分派子块／共享控制</dt><dd>1810/1820</dd></div></dl></details>
-</figure></section><section id="workgroups" class="article-section reading-chapter" aria-labelledby="workgroups-title"><h2 id="workgroups-title">亲和子块怎样变为批次与目标子单元</h2><p>原图 16、17 把主遍历器、组遍历器与两级仲裁拆开。主遍历器按一维、二维、三维坐标决定亲和子块，传送初始工作组坐标。每组遍历器在它负责的子块中产生一批或多批工作组。原图 17 有受线程数约束的遍历区域，每个小格表示一个工作组。</p><p>组遍历仲裁器选择可发批次，mGPU 分配器结合当前允许掩码和负载来选择具体子单元。最后工作槽仲裁器在多个逻辑工作槽之间仲裁，再经互连将批次描述发送给目标 mGPU。第 4、5、10、11 项分别给出遍历、批次和仲裁方面的从属限制。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="workgroups" tabindex="-1" class="article-section reading-chapter" aria-labelledby="workgroups-title"><h2 id="workgroups-title">亲和子块怎样变为批次与目标子单元</h2><p>原图 16、17 把主遍历器、组遍历器与两级仲裁拆开。主遍历器按一维、二维、三维坐标决定亲和子块，传送初始工作组坐标。每组遍历器在它负责的子块中产生一批或多批工作组。原图 17 有受线程数约束的遍历区域，每个小格表示一个工作组。</p><p>组遍历仲裁器选择可发批次，mGPU 分配器结合当前允许掩码和负载来选择具体子单元。最后工作槽仲裁器在多个逻辑工作槽之间仲裁，再经互连将批次描述发送给目标 mGPU。第 4、5、10、11 项分别给出遍历、批次和仲裁方面的从属限制。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -266,7 +266,7 @@
   <p class="figure-evidence">原图 3、6、16、17、24；说明书归档段 0049、0050、0053、0054、0055、0071、0072、0073、0074、0075、0076、0077、0078、0149、0150、0151、0152、0153、0154、0155、0156、0157、0158、0217；权利要求 4、5、7、10、11、13、16、17、18</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>控制流处理器／主 kernel 遍历器／组遍历器</dt><dd>630/1610/1620</dd></div><div><dt>组遍历仲裁器／mGPU 分配器／工作槽仲裁器／分派互连</dt><dd>1630/650/660/1660</dd></div></dl></details>
-</figure></section><section id="states" class="article-section reading-chapter" aria-labelledby="states-title"><h2 id="states-title">共享状态何时扩展掩码，又何时撤回</h2><p>图 6 依授权第 1、8、14 项与原图 18，分开等待接收条件、锁定供给组、同步状态、允许跨组派发和子块派发完毕解锁。各状态表示控制职责。授权主项要求有限状态机由时序和组合电路实现，具体状态位编码由实现者决定。</p><p>覆盖软件映射只影响尚未交付的批次。供给组按同一个遍历状态推进，仲裁器依据扩展掩码把新批次发到供给组或接收组。子块发完就解除锁定。这样能把缓存亲和用于常态，把跨组执行限制到需要消化尾部不均衡的阶段。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-6" aria-labelledby="fig-6-title">
+</figure></section><section id="states" tabindex="-1" class="article-section reading-chapter" aria-labelledby="states-title"><h2 id="states-title">共享状态何时扩展掩码，又何时撤回</h2><p>图 6 依授权第 1、8、14 项与原图 18，分开等待接收条件、锁定供给组、同步状态、允许跨组派发和子块派发完毕解锁。各状态表示控制职责。授权主项要求有限状态机由时序和组合电路实现，具体状态位编码由实现者决定。</p><p>覆盖软件映射只影响尚未交付的批次。供给组按同一个遍历状态推进，仲裁器依据扩展掩码把新批次发到供给组或接收组。子块发完就解除锁定。这样能把缓存亲和用于常态，把跨组执行限制到需要消化尾部不均衡的阶段。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-6" aria-labelledby="fig-6-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -309,7 +309,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">扩展目标 mGPU 掩码</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>分派余量／共享控制／供给组／接收组</dt><dd>1810/1820/1830/1840</dd></div><div><dt>供给组遍历器及扩展 mGPU 掩码</dt><dd>1620A</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、14 项；全文核对覆盖 276 个说明书归档段与 18 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -344,7 +344,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12333339B2#knowledge">在关系图谱中定位 US12333339B2 →</a>

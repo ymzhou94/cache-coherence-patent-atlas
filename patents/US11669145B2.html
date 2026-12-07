@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11669145B2 多个 PMU 怎样共用资源地址并回传遥测 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#route">资源地址确定接收者，叶端稳压器执行操作</a></li><li><a href="#groups">子组只需解释统一空间里的一部分资源</a></li><li><a href="#telemetry">区分叶端何时采、分支何时存、主机何时读</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">主机使用统一的资源地址，分支根据映射查下一跳并重编码。叶端执行稳压操作。遥测向上汇集，主机可从分支缓冲或约定的内存地址范围取得样本。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>PMU 分支按统一资源地址解码所选叶节点，再把命令转发给叶端执行。</h3><p class="xnu-citation"><a href="#us11669145b2-fig-2-map" data-reading-target="us11669145b2-fig-2-map">图 2 · 解码，选择叶端</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11669145B2/en">说明书</a>归档段 0045</p><p>解码同一请求中的逻辑资源、下游总线端点和实际叶端操作。即使服务请求序号相同，仍可能映射到多个物理调压资源。</p><p class="xnu-boundary">缺资源映射表、主机命令和分支重发的下游帧。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>叶端样本由分支交给预定存储区，主机从该区读回。</h3><p class="xnu-citation"><a href="#us11669145b2-fig-4-write" data-reading-target="us11669145b2-fig-4-write">图 4 · 转送至指定地址范围</a> · <a href="#claim-11">权利要求 11</a> · <a href="https://patents.google.com/patent/US11669145B2/en">说明书</a>归档段 0074</p><p>在同一叶端调压动作之后同时确认采样时间和写入完成，再与主机读取序列比对。已发布的电池属性没有携带叶端来源和存储路径。</p><p class="xnu-boundary">缺遥测源 ID、样本时间、目标地址范围及写入事件。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>IOKit 服务序号及电源源属性属于独立对象。未找到分支 PMU 将统一逻辑地址路由到叶端的资源映射，或读这批遥测的内存结构。</p><p class="xnu-citation"><code>common address space</code> · <code>resource map</code> · <code>SPMI</code> · <code>physical resource</code> · <code>telemetry data</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="route" class="article-section reading-chapter" aria-labelledby="route-title"><h2 id="route-title">资源地址确定接收者，叶端稳压器执行操作</h2><p>沿图 1 的命令线走。主机发出的地址表示电源资源，例如稳压参考。分支电源电路把它映射成叶端地址和端内资源，再按下一跳能接收的形式转发。叶端校验目标并改变本地转换器的运行参数。图中橙色供电箭头从转换器回到主机侧稳压节点。</p><p>图 2 展开共用总线的另一实施方式。分支收到主机帧后可改写前导或地址字段，在同一物理总线上再次发送叶端帧。权利要求 1 对第一命令写有第一、第二总线，权利要求 3 增加某一命令由同一总线转发的情况。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>PMU 分支按统一资源地址解码所选叶节点，再把命令转发给叶端执行。</h3><p class="xnu-citation"><a href="#us11669145b2-fig-2-map" data-reading-target="us11669145b2-fig-2-map">图 2 · 解码，选择叶端</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11669145B2/en">说明书</a>归档段 0045</p><p>解码同一请求中的逻辑资源、下游总线端点和实际叶端操作。即使服务请求序号相同，仍可能映射到多个物理调压资源。</p><p class="xnu-boundary">缺资源映射表、主机命令和分支重发的下游帧。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>叶端样本由分支交给预定存储区，主机从该区读回。</h3><p class="xnu-citation"><a href="#us11669145b2-fig-4-write" data-reading-target="us11669145b2-fig-4-write">图 4 · 转送至指定地址范围</a> · <a href="#claim-11">权利要求 11</a> · <a href="https://patents.google.com/patent/US11669145B2/en">说明书</a>归档段 0074</p><p>在同一叶端调压动作之后同时确认采样时间和写入完成，再与主机读取序列比对。已发布的电池属性没有携带叶端来源和存储路径。</p><p class="xnu-boundary">缺遥测源 ID、样本时间、目标地址范围及写入事件。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>IOKit 服务序号及电源源属性属于独立对象。未找到分支 PMU 将统一逻辑地址路由到叶端的资源映射，或读这批遥测的内存结构。</p><p class="xnu-citation"><code>common address space</code> · <code>resource map</code> · <code>SPMI</code> · <code>physical resource</code> · <code>telemetry data</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="route" tabindex="-1" class="article-section reading-chapter" aria-labelledby="route-title"><h2 id="route-title">资源地址确定接收者，叶端稳压器执行操作</h2><p>沿图 1 的命令线走。主机发出的地址表示电源资源，例如稳压参考。分支电源电路把它映射成叶端地址和端内资源，再按下一跳能接收的形式转发。叶端校验目标并改变本地转换器的运行参数。图中橙色供电箭头从转换器回到主机侧稳压节点。</p><p>图 2 展开共用总线的另一实施方式。分支收到主机帧后可改写前导或地址字段，在同一物理总线上再次发送叶端帧。权利要求 1 对第一命令写有第一、第二总线，权利要求 3 增加某一命令由同一总线转发的情况。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -127,7 +127,7 @@
   <p class="figure-evidence">原图 4、5B、9；说明书归档段 0025、0027、0042、0043、0044、0045、0046、0053、0056、0057、0077、0078、0079、0080、0081；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00010" aria-label="原文权利要求 10">10</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">解码，选择叶端</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>分支电源电路 / 两个叶端电源电路 / 共用总线</dt><dd>FIG. 4 · 401 / 402–403 / 404</dd></div><div><dt>主机命令 / 分支重发的叶端命令</dt><dd>FIG. 4 · 405 / 406</dd></div><div><dt>叶端本地控制器 / 单通信接口</dt><dd>FIG. 5B · 511 / 514</dd></div></dl></details>
-</figure></section><section id="groups" class="article-section reading-chapter" aria-labelledby="groups-title"><h2 id="groups-title">子组只需解释统一空间里的一部分资源</h2><p>图 3 的根分支接入多个电源电路，也可以将指定资源转发给一个嵌套子组。示例让 0x31、0x37、0x39 同属一个子空间。子分支再选择本地执行、GPIO 下游叶端或 SPMI 下游叶端。地址属于同一个逻辑集合也允许离散、不连续。示例十六进制地址用于解释两次查表。两个叶端即使有相同的端内资源偏移，也可以由不同的端点地址分开。</p><p>叶端与资源字段可能同时编码才能定位一颗器件里的多个转换器。表 5 列出地址的用途。说明书允许地址映射在初始化时装入、后来移除失效器件的项。映射更新后能对某个地址采取哪些动作，取决于实现中的使能和命令处理。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="groups" tabindex="-1" class="article-section reading-chapter" aria-labelledby="groups-title"><h2 id="groups-title">子组只需解释统一空间里的一部分资源</h2><p>图 3 的根分支接入多个电源电路，也可以将指定资源转发给一个嵌套子组。示例让 0x31、0x37、0x39 同属一个子空间。子分支再选择本地执行、GPIO 下游叶端或 SPMI 下游叶端。地址属于同一个逻辑集合也允许离散、不连续。示例十六进制地址用于解释两次查表。两个叶端即使有相同的端内资源偏移，也可以由不同的端点地址分开。</p><p>叶端与资源字段可能同时编码才能定位一颗器件里的多个转换器。表 5 列出地址的用途。说明书允许地址映射在初始化时装入、后来移除失效器件的项。映射更新后能对某个地址采取哪些动作，取决于实现中的使能和命令处理。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -185,7 +185,7 @@
   <p class="figure-evidence">原图 1、5A、5B、6、8、9、11；说明书归档段 0025、0026、0027、0044、0045、0046、0050、0051、0056、0057、0059、0060、0061、0062、0068、0074、0075、0079、0080、0081、0087、0094；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11669145B2/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>统一电源资源地址 / 分支映射</dt><dd>FIG. 1 · 109 / 111</dd></div><div><dt>物理资源的地址</dt><dd>FIG. 6 · 105A–105C</dd></div><div><dt>遥测内存预留范围 / 主机读请求</dt><dd>FIG. 8 · 808 / 809</dd></div><div><dt>可存资源映射信息的 OTP</dt><dd>FIG. 11 · 1105</dd></div></dl></details>
-</figure></section><section id="telemetry" class="article-section reading-chapter" aria-labelledby="telemetry-title"><h2 id="telemetry-title">区分叶端何时采、分支何时存、主机何时读</h2><p>图 4 从叶端的传感电路开始。轨压、电流或温度等测量由分支接收，可能按周期产生，也可能由一次采集命令触发。分支有本地缓冲时，主机可直接询问已有记录。另一实施方式把记录存入约定的内存范围，主机随后读取。</p><p>权利要求 11 将叶端产生稳压和遥测、分支存取以及内存地址范围连在一起。权利要求 12–16 分别覆盖分支直接回复、分析后再配置、主机从内存读，以及命令触发或按时段采集。数据生成、转存和查询各有自己的先后。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="telemetry" tabindex="-1" class="article-section reading-chapter" aria-labelledby="telemetry-title"><h2 id="telemetry-title">区分叶端何时采、分支何时存、主机何时读</h2><p>图 4 从叶端的传感电路开始。轨压、电流或温度等测量由分支接收，可能按周期产生，也可能由一次采集命令触发。分支有本地缓冲时，主机可直接询问已有记录。另一实施方式把记录存入约定的内存范围，主机随后读取。</p><p>权利要求 11 将叶端产生稳压和遥测、分支存取以及内存地址范围连在一起。权利要求 12–16 分别覆盖分支直接回复、分析后再配置、主机从内存读，以及命令触发或按时段采集。数据生成、转存和查询各有自己的先后。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -229,7 +229,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">转送至指定地址范围</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>叶端传感 / 叶端接口</dt><dd>FIG. 5B · 513 / 514</dd></div><div><dt>分支 / 叶端 / 分支内部缓冲</dt><dd>FIG. 7 · 701 / 702 / 705</dd></div><div><dt>叶端遥测 / 主机请求 / 分支返回数据</dt><dd>FIG. 7 · 704 / 706 / 707</dd></div><div><dt>内存电路 / 已存遥测 / 预留地址范围</dt><dd>FIG. 8 · 802 / 807 / 808</dd></div><div><dt>叶端上送 / 主机地址请求 / 读回的数据 / 分支转存</dt><dd>FIG. 8 · 806 / 809 / 810 / 811</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、5、11 项；全文核对覆盖 121 个说明书归档段与 16 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -264,7 +264,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11669145B2#knowledge">在关系图谱中定位 US11669145B2 →</a>

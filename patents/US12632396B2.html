@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12632396B2 用启动密钥改变 AP 到 DRAM 的物理行映射 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#mapping">要隐藏的是逻辑地址与物理行之间的固定关系</a></li><li><a href="#where">映射放在 CPU cluster、控制器或 DRAM，接口代价不同</a></li><li><a href="#boot">密钥更换的已披露时机与数据持久边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">在地址生成和 DRAM 选行之间用启动密钥变换地址位，DRAM 直接从输出选择物理行。不同设备或后续启动可以采用不同映射。实现位置可在请求源、控制器或内存器件。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>DRAM 的行选择直接使用变换后地址，选行前不恢复原地址。</h3><p class="xnu-citation"><a href="#us12632396b2-fig-1-dram" data-reading-target="us12632396b2-fig-1-dram">图 1 · LPDDR 直接使用映射输出选行</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://www.lens.org/lens/patent/US_12632396_B2">说明书</a>归档段 0052</p><p>验证普通读写正确性时，记录 XNU 的架构物理地址以确认比较使用了相同输入地址。即使相同输入在不同初始化后都正常读回，也只能说明当前映射下读写一致。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>针对内核映射和当前线程的用户映射分别使用 mmu_kvtop、mmu_uvtop，读取处理器的架构翻译结果。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L6420-L6435"><code>pmap_find_pa_nofault</code> · L6420-L6435</a></p></li><li><p>快速路径得到非零 PA 即返回。需要时走软件页表查询，接口仍返回原有物理地址空间中的值。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L6438-L6453"><code>pmap_find_pa</code> · L6438-L6453</a></p></li></ol></details><p class="xnu-boundary">要确认选行机制需由平台或内存控制器给出地址重映射状态。内核页表的 PA、普通读写回读和 CPU 侧计时都无法确认加密地址抵达哪一级。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>密钥源可在初始化时随机化地址变换所用的密钥，使下一次冷启动使用不同的映射。</h3><p class="xnu-citation"><a href="#us12632396b2-fig-3-next" data-reading-target="us12632396b2-fig-3-next">图 3 · 后续冷启动可使用新密钥</a> · <a href="#claim-9">权利要求 9</a> · <a href="https://www.lens.org/lens/patent/US_12632396_B2">说明书</a>归档段 0027</p><p>XNU 的 SPTM 启动路径从 boot_args 取架构物理基址。软件 PRNG 也有独立的启动随机种子路径。两者都没有把状态交给本专利所说的选行地址变换电路。</p><p class="xnu-boundary">独权 1、10、15 还要求先前密钥已使用后依据另一密钥或秘密值重新映射。说明书给出冷启动的具体时机，公开证据未呈现保留活跃 DRAM 数据的热切换过程。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>找到 XNU 建立和查询架构物理地址的路径，以及独立的软件 PRNG 初始化。源码未展示用于 DRAM 选行的密钥源、地址加密状态或发给内存控制器的映射切换命令。</p><p class="xnu-citation"><code>row hammer</code> · <code>DRAM address encryption</code> · <code>address scrambling</code> · <code>pmap_find_pa</code> · <code>gPhysBase</code> · <code>bootseed_init</code><br><code>osfmk/arm64</code> · <code>osfmk/prng/prng_random.c</code> · <code>pexpert</code> · <code>iokit</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="mapping" class="article-section reading-chapter" aria-labelledby="mapping-title"><h2 id="mapping-title">要隐藏的是逻辑地址与物理行之间的固定关系</h2><p>0032–0039 将映射明确接到 application processors、CPU cluster LLC、AP 互连与 LPDDR 控制器。0056 和 0068 列出电池供电移动端及手机实施例。独权落在 DRAM 选行和带秘密值的地址变换。</p><p>DRAM 行受到相邻活动干扰时可能发生数据错误。专利的防护针对软件地址长期对应固定物理行所带来的可预测性。图 1 描出 CPU cluster 到 LPDDR 的地址通路。内存控制器中的变换把正常访存地址映射到实际存储行，同一阶段内的读写仍使用一致的映射。</p><p>如果变换后的地址用于选择 bank、rank 和 channel，映射还可能改变控制器的并行度和行缓冲命中率。权利要求 1、10 要求用输出选行而且不在选行前解密。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>DRAM 的行选择直接使用变换后地址，选行前不恢复原地址。</h3><p class="xnu-citation"><a href="#us12632396b2-fig-1-dram" data-reading-target="us12632396b2-fig-1-dram">图 1 · LPDDR 直接使用映射输出选行</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://www.lens.org/lens/patent/US_12632396_B2">说明书</a>归档段 0052</p><p>验证普通读写正确性时，记录 XNU 的架构物理地址以确认比较使用了相同输入地址。即使相同输入在不同初始化后都正常读回，也只能说明当前映射下读写一致。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>针对内核映射和当前线程的用户映射分别使用 mmu_kvtop、mmu_uvtop，读取处理器的架构翻译结果。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L6420-L6435"><code>pmap_find_pa_nofault</code> · L6420-L6435</a></p></li><li><p>快速路径得到非零 PA 即返回。需要时走软件页表查询，接口仍返回原有物理地址空间中的值。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L6438-L6453"><code>pmap_find_pa</code> · L6438-L6453</a></p></li></ol></details><p class="xnu-boundary">要确认选行机制需由平台或内存控制器给出地址重映射状态。内核页表的 PA、普通读写回读和 CPU 侧计时都无法确认加密地址抵达哪一级。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>密钥源可在初始化时随机化地址变换所用的密钥，使下一次冷启动使用不同的映射。</h3><p class="xnu-citation"><a href="#us12632396b2-fig-3-next" data-reading-target="us12632396b2-fig-3-next">图 3 · 后续冷启动可使用新密钥</a> · <a href="#claim-9">权利要求 9</a> · <a href="https://www.lens.org/lens/patent/US_12632396_B2">说明书</a>归档段 0027</p><p>XNU 的 SPTM 启动路径从 boot_args 取架构物理基址。软件 PRNG 也有独立的启动随机种子路径。两者都没有把状态交给本专利所说的选行地址变换电路。</p><p class="xnu-boundary">独权 1、10、15 还要求先前密钥已使用后依据另一密钥或秘密值重新映射。说明书给出冷启动的具体时机，公开证据未呈现保留活跃 DRAM 数据的热切换过程。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>找到 XNU 建立和查询架构物理地址的路径，以及独立的软件 PRNG 初始化。源码未展示用于 DRAM 选行的密钥源、地址加密状态或发给内存控制器的映射切换命令。</p><p class="xnu-citation"><code>row hammer</code> · <code>DRAM address encryption</code> · <code>address scrambling</code> · <code>pmap_find_pa</code> · <code>gPhysBase</code> · <code>bootseed_init</code><br><code>osfmk/arm64</code> · <code>osfmk/prng/prng_random.c</code> · <code>pexpert</code> · <code>iokit</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="mapping" tabindex="-1" class="article-section reading-chapter" aria-labelledby="mapping-title"><h2 id="mapping-title">要隐藏的是逻辑地址与物理行之间的固定关系</h2><p>0032–0039 将映射明确接到 application processors、CPU cluster LLC、AP 互连与 LPDDR 控制器。0056 和 0068 列出电池供电移动端及手机实施例。独权落在 DRAM 选行和带秘密值的地址变换。</p><p>DRAM 行受到相邻活动干扰时可能发生数据错误。专利的防护针对软件地址长期对应固定物理行所带来的可预测性。图 1 描出 CPU cluster 到 LPDDR 的地址通路。内存控制器中的变换把正常访存地址映射到实际存储行，同一阶段内的读写仍使用一致的映射。</p><p>如果变换后的地址用于选择 bank、rank 和 channel，映射还可能改变控制器的并行度和行缓冲命中率。权利要求 1、10 要求用输出选行而且不在选行前解密。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -84,7 +84,7 @@
   <p class="figure-evidence">原图 1、3、4、6；说明书归档段 0010、0022、0023、0024、0025、0026、0028、0029、0030、0032、0033、0035、0036、0039、0045、0046、0048、0052；权利要求 1、3、4、5、10、15</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">LPDDR 直接使用映射输出选行</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>处理器与互连</dt><dd>原图 4 · 34A–34n、48</dd></div><div><dt>内存控制器与映射</dt><dd>原图 4 · 42A–42m、10</dd></div><div><dt>密钥源</dt><dd>原图 4 · 16</dd></div></dl></details>
-</figure></section><section id="where" class="article-section reading-chapter" aria-labelledby="where-title"><h2 id="where-title">映射放在 CPU cluster、控制器或 DRAM，接口代价不同</h2><p>图 2 区分三种位置。靠近发起方时，CPU 或外设旁的映射电路可以复用已有翻译缓存的思路；多源必须处理共享地址的表示。集中放在控制器时，各源可先把常规请求发到 AP 互连。放在 DRAM 内部时，原文还列出通道、sideband 或器件内密钥源。</p><p>这些位置会让关键路径和密钥分发范围发生变化。说明书允许用类似 TLB 的结构缓存映射，也允许用轻量变换减少处理延迟，未给出具体产品的时序和带宽。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="where" tabindex="-1" class="article-section reading-chapter" aria-labelledby="where-title"><h2 id="where-title">映射放在 CPU cluster、控制器或 DRAM，接口代价不同</h2><p>图 2 区分三种位置。靠近发起方时，CPU 或外设旁的映射电路可以复用已有翻译缓存的思路；多源必须处理共享地址的表示。集中放在控制器时，各源可先把常规请求发到 AP 互连。放在 DRAM 内部时，原文还列出通道、sideband 或器件内密钥源。</p><p>这些位置会让关键路径和密钥分发范围发生变化。说明书允许用类似 TLB 的结构缓存映射，也允许用轻量变换减少处理延迟，未给出具体产品的时序和带宽。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -128,7 +128,7 @@
   <p class="figure-evidence">原图 3、4、5；说明书归档段 0013、0032、0033、0034、0035、0036、0039、0043、0045、0046、0047；权利要求 1、2、3、10、12、15、16</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>源端映射</dt><dd>原图 3 · 34A–34n、10</dd></div><div><dt>控制器映射</dt><dd>原图 4 · 42A–42m、10</dd></div><div><dt>器件内映射</dt><dd>原图 5 · 12A–12m、10</dd></div></dl></details>
-</figure></section><section id="boot" class="article-section reading-chapter" aria-labelledby="boot-title"><h2 id="boot-title">密钥更换的已披露时机与数据持久边界</h2><p>图 3 用两个初始化阶段说明一项独权要求。权利要求 1、10、15 都要求初始值使用后改变映射。说明书具体展开 cold boot。若在活跃 DRAM 数据仍需保留时切换，工程上要处理数据可达性与读取一致性，说明书未给出对应迁移协议。</p><p>图 4 分开了地址映射和数据内容加密。只变换地址时，数据可原样通过。另一个实施例允许加密写入内容并解密读出内容。两者对面积、访问延迟和并行吞吐量的作用应独立评估。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="boot" tabindex="-1" class="article-section reading-chapter" aria-labelledby="boot-title"><h2 id="boot-title">密钥更换的已披露时机与数据持久边界</h2><p>图 3 用两个初始化阶段说明一项独权要求。权利要求 1、10、15 都要求初始值使用后改变映射。说明书具体展开 cold boot。若在活跃 DRAM 数据仍需保留时切换，工程上要处理数据可达性与读取一致性，说明书未给出对应迁移协议。</p><p>图 4 分开了地址映射和数据内容加密。只变换地址时，数据可原样通过。另一个实施例允许加密写入内容并解密读出内容。两者对面积、访问延迟和并行吞吐量的作用应独立评估。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -205,7 +205,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>地址生成</dt><dd>原图 2 · 18</dd></div><div><dt>地址及数据变换</dt><dd>原图 2 · 10</dd></div><div><dt>存储阵列</dt><dd>原图 2 · 12</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、10、15 项；全文核对覆盖 113 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -240,7 +240,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12632396B2#knowledge">在关系图谱中定位 US12632396B2 →</a>

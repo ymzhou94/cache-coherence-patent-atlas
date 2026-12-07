@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12481591B2 way 预测验证后，何时可以省去重复 tag 比较 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#datapath">验证一次，缓存控制器记住对应行和 way</a></li><li><a href="#comparison">重复访问省去比较，失配仍需搜索其余 ways</a></li><li><a href="#invalidations">逐出和地址转换无效都会结束确认状态</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">首次用请求 tag 与候选 way 的缓存 tag 核对，预测正确后置确认位。后续再次访问同一行且确认状态仍有效，可直接取数据。缓存行逐出或相应地址转换失效时，控制器复位确认位。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>正确的 way 预测被确认后，再访问同一缓存行时可直接取该 way 的数据，省去一次 tag 比较。</h3><p class="xnu-citation"><a href="#us12481591b2-fig-1-gate" data-reading-target="us12481591b2-fig-1-gate">图 1 · 已确认时抑制比较并提供数据</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://www.lens.org/lens/patent/US_12481591_B2">说明书</a>归档段 0030</p><p>原有 KPC 关联读到已配置事件。即使配置的是缓存命中，首次 tag 验证成功与确认后直接取数两种访问都能被计为命中。</p><p class="xnu-boundary">预测 way、确认位和 tag 比较器的使能未由公开 XNU 暴露。</p></li><li id="xnu-match-2" data-xnu-finding="handoff"><p class="xnu-finding-kind">软硬件交接</p><h3>专利将对应 VA 到 PA 的翻译失效列为确认位复位条件，随后访问需要重新验证预测。</h3><p class="xnu-citation"><a href="#us12481591b2-fig-4-clear" data-reading-target="us12481591b2-fig-4-clear">图 4 · 控制器清除已失效的确认状态</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://www.lens.org/lens/patent/US_12481591_B2">说明书</a>归档段 0033</p><p>同步的内核范围失效接口可以给 MMU 送入翻译失效事件。固定一个 VA 和缓存行的访问序列，在其中插入 TLBI，能改变该实施例所需的输入条件。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>以 kernel_pmap 和 last_level_only 发出该 VA 区间的失效，再等待同步完成。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L9531-L9537"><code>flush_mmu_tlb_region</code> · L9531-L9537</a></p></li><li><p>在普通逐页路径生成 VA 和 ASID 操作数，非嵌套映射走按项的 TLBI 路径。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L9521-L9528"><code>flush_mmu_tlb_entries_async</code> · L9521-L9528</a></p></li><li><p>启用内核隔离且 ASID 为 0 时，末级路径按页发出 all-ASID 的 inner-shareable TLBI。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/tlb.h#L223-L233"><code>vaale1is</code> · L223-L233</a></p></li><li><p>DSB 等待该范围的失效操作完成，随后 ISB 同步后续指令执行。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/tlb.h#L51-L59"><code>sync_tlb_flush</code> · L51-L59</a></p></li></ol></details><p class="xnu-boundary">TLBI 会影响翻译命中，访问代价变化也可能来自 TLB 重新填充。源码没有对应确认位是否清除的反馈。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>数据或指令缓存正常替换而逐出已验证行时，控制器也可以清除相应 way 的确认状态。</h3><p class="xnu-citation"><a href="#us12481591b2-fig-4-clear" data-reading-target="us12481591b2-fig-4-clear">图 4 · 控制器清除已失效的确认状态</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://www.lens.org/lens/patent/US_12481591_B2">说明书</a>归档段 0033</p><p>普通映射移除会改变翻译。缓存容量或组冲突引起该行自行逐出时，内核没有同一事件通知可供对照。</p><p class="xnu-boundary">公开路径未建立被逐出缓存行与其清掉的具体确认位之间的对应。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到 way 确认状态的映射、计数事件或读取方法。相同缓存访问计数可以对应省略比较或再次比较。</p><p class="xnu-citation"><code>confirmation bit</code> · <code>way prediction</code> · <code>tag compare</code> · <code>kpc_get_curcpu_counters</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code></p></li><li><p>XNU 可以向 MMU 发出指定 VA 的翻译失效。代码未传递缓存组、way 或确认位的清除结果。</p><p class="xnu-citation"><code>translation invalidation</code> · <code>flush_mmu_tlb_region</code> · <code>flush_mmu_tlb_entries_async</code> · <code>sync_tlb_flush</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/tlb.h</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="datapath" class="article-section reading-chapter" aria-labelledby="datapath-title"><h2 id="datapath-title">验证一次，缓存控制器记住对应行和 way</h2><p>归档 0014–0015、0033–0035 分别给出 CPU 取指和数据缓存路径。归档 0046–0049 与原图 7 把同一缓存子系统置于可用于手机的 SoC，权项覆盖该硬件中的 way 预测验证。</p><p>原图 2 的请求者是取指单元，原图 3 的请求者可以是 CPU 核。图 1 画数据缓存中的路径。预测电路给出 way，确认位为 0 时由比较电路核对请求 tag 和候选 way 的缓存 tag。两者相符后，控制器可给请求者返回缓存行。</p><p>图 2 把原图 4 的确认位矩阵和缓存位置对应起来。确认位按组索引和 way 寻址。一个坐标的置位只对应当前被验证的缓存行。后续复用仍以请求对应同一行为前提。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>正确的 way 预测被确认后，再访问同一缓存行时可直接取该 way 的数据，省去一次 tag 比较。</h3><p class="xnu-citation"><a href="#us12481591b2-fig-1-gate" data-reading-target="us12481591b2-fig-1-gate">图 1 · 已确认时抑制比较并提供数据</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://www.lens.org/lens/patent/US_12481591_B2">说明书</a>归档段 0030</p><p>原有 KPC 关联读到已配置事件。即使配置的是缓存命中，首次 tag 验证成功与确认后直接取数两种访问都能被计为命中。</p><p class="xnu-boundary">预测 way、确认位和 tag 比较器的使能未由公开 XNU 暴露。</p></li><li id="xnu-match-2" data-xnu-finding="handoff"><p class="xnu-finding-kind">软硬件交接</p><h3>专利将对应 VA 到 PA 的翻译失效列为确认位复位条件，随后访问需要重新验证预测。</h3><p class="xnu-citation"><a href="#us12481591b2-fig-4-clear" data-reading-target="us12481591b2-fig-4-clear">图 4 · 控制器清除已失效的确认状态</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://www.lens.org/lens/patent/US_12481591_B2">说明书</a>归档段 0033</p><p>同步的内核范围失效接口可以给 MMU 送入翻译失效事件。固定一个 VA 和缓存行的访问序列，在其中插入 TLBI，能改变该实施例所需的输入条件。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>以 kernel_pmap 和 last_level_only 发出该 VA 区间的失效，再等待同步完成。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L9531-L9537"><code>flush_mmu_tlb_region</code> · L9531-L9537</a></p></li><li><p>在普通逐页路径生成 VA 和 ASID 操作数，非嵌套映射走按项的 TLBI 路径。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L9521-L9528"><code>flush_mmu_tlb_entries_async</code> · L9521-L9528</a></p></li><li><p>启用内核隔离且 ASID 为 0 时，末级路径按页发出 all-ASID 的 inner-shareable TLBI。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/tlb.h#L223-L233"><code>vaale1is</code> · L223-L233</a></p></li><li><p>DSB 等待该范围的失效操作完成，随后 ISB 同步后续指令执行。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/tlb.h#L51-L59"><code>sync_tlb_flush</code> · L51-L59</a></p></li></ol></details><p class="xnu-boundary">TLBI 会影响翻译命中，访问代价变化也可能来自 TLB 重新填充。源码没有对应确认位是否清除的反馈。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>数据或指令缓存正常替换而逐出已验证行时，控制器也可以清除相应 way 的确认状态。</h3><p class="xnu-citation"><a href="#us12481591b2-fig-4-clear" data-reading-target="us12481591b2-fig-4-clear">图 4 · 控制器清除已失效的确认状态</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://www.lens.org/lens/patent/US_12481591_B2">说明书</a>归档段 0033</p><p>普通映射移除会改变翻译。缓存容量或组冲突引起该行自行逐出时，内核没有同一事件通知可供对照。</p><p class="xnu-boundary">公开路径未建立被逐出缓存行与其清掉的具体确认位之间的对应。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到 way 确认状态的映射、计数事件或读取方法。相同缓存访问计数可以对应省略比较或再次比较。</p><p class="xnu-citation"><code>confirmation bit</code> · <code>way prediction</code> · <code>tag compare</code> · <code>kpc_get_curcpu_counters</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code></p></li><li><p>XNU 可以向 MMU 发出指定 VA 的翻译失效。代码未传递缓存组、way 或确认位的清除结果。</p><p class="xnu-citation"><code>translation invalidation</code> · <code>flush_mmu_tlb_region</code> · <code>flush_mmu_tlb_entries_async</code> · <code>sync_tlb_flush</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/tlb.h</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="datapath" tabindex="-1" class="article-section reading-chapter" aria-labelledby="datapath-title"><h2 id="datapath-title">验证一次，缓存控制器记住对应行和 way</h2><p>归档 0014–0015、0033–0035 分别给出 CPU 取指和数据缓存路径。归档 0046–0049 与原图 7 把同一缓存子系统置于可用于手机的 SoC，权项覆盖该硬件中的 way 预测验证。</p><p>原图 2 的请求者是取指单元，原图 3 的请求者可以是 CPU 核。图 1 画数据缓存中的路径。预测电路给出 way，确认位为 0 时由比较电路核对请求 tag 和候选 way 的缓存 tag。两者相符后，控制器可给请求者返回缓存行。</p><p>图 2 把原图 4 的确认位矩阵和缓存位置对应起来。确认位按组索引和 way 寻址。一个坐标的置位只对应当前被验证的缓存行。后续复用仍以请求对应同一行为前提。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -125,7 +125,7 @@
   <p class="figure-evidence">原图 4；说明书归档段 0026、0028、0035、0036、0037、0038；权利要求 1、5、6</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>确认位矩阵</dt><dd>原图 4 · 412</dd></div><div><dt>组索引和 way 对应位</dt><dd>原图 4 · 411</dd></div></dl></details>
-</figure></section><section id="comparison" class="article-section reading-chapter" aria-labelledby="comparison-title"><h2 id="comparison-title">重复访问省去比较，失配仍需搜索其余 ways</h2><p>图 3 追踪同一有效行的两次访问。首次核对结果用于第二次访问。再次命中确认状态时，缓存控制器可抑制候选缓存 tag 读取和比较。权利要求 12、19 另写出两侧标签存储器的读省略条件。</p><p>候选 tag 不一致时，说明书让缓存控制器转入其他 ways 的搜索。找不到时可向下一级请求。绕开重复验证的收益取决于同一行在一个驻留周期内的重复访问次数。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="comparison" tabindex="-1" class="article-section reading-chapter" aria-labelledby="comparison-title"><h2 id="comparison-title">重复访问省去比较，失配仍需搜索其余 ways</h2><p>图 3 追踪同一有效行的两次访问。首次核对结果用于第二次访问。再次命中确认状态时，缓存控制器可抑制候选缓存 tag 读取和比较。权利要求 12、19 另写出两侧标签存储器的读省略条件。</p><p>候选 tag 不一致时，说明书让缓存控制器转入其他 ways 的搜索。找不到时可向下一级请求。绕开重复验证的收益取决于同一行在一个驻留周期内的重复访问次数。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -165,7 +165,7 @@
   <p class="figure-evidence">原图 5、6；说明书归档段 0038、0039、0040、0041、0043、0044、0045；权利要求 1、9、10、11、12、17、18、19</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>首次预测与确认</dt><dd>原图 5 · 515–525</dd></div><div><dt>第二次直接访问</dt><dd>原图 6 · 615、620</dd></div></dl></details>
-</figure></section><section id="invalidations" class="article-section reading-chapter" aria-labelledby="invalidations-title"><h2 id="invalidations-title">逐出和地址转换无效都会结束确认状态</h2><p>图 4 跟踪从已确认到未确认的状态变化。权利要求 7、15 规定逐出时清位，权利要求 8、16 给出该行对应地址转换无效时的清位。缓存行失效，以及带缓存刷新的上下文切换，也出现在说明书的实施例中。</p><p>可在相同访存序列下比较预选 way 的 tag 阵列读次数、比较次数和请求到数据返回的时间。需要另算确认位存储访问和复位开销。说明书没有给出具体功耗或延迟数值。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="invalidations" tabindex="-1" class="article-section reading-chapter" aria-labelledby="invalidations-title"><h2 id="invalidations-title">逐出和地址转换无效都会结束确认状态</h2><p>图 4 跟踪从已确认到未确认的状态变化。权利要求 7、15 规定逐出时清位，权利要求 8、16 给出该行对应地址转换无效时的清位。缓存行失效，以及带缓存刷新的上下文切换，也出现在说明书的实施例中。</p><p>可在相同访存序列下比较预选 way 的 tag 阵列读次数、比较次数和请求到数据返回的时间。需要另算确认位存储访问和复位开销。说明书没有给出具体功耗或延迟数值。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -205,7 +205,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">控制器清除已失效的确认状态</a> · <a href="#xnu-match-3">控制器清除已失效的确认状态</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>复位确认位</dt><dd>原图 3 · 309、312 及说明书</dd></div><div><dt>tag 对比与其他 way</dt><dd>原图 6 · 630、645</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、11、18 项；全文核对覆盖 81 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -240,7 +240,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12481591B2#knowledge">在关系图谱中定位 US12481591B2 →</a>

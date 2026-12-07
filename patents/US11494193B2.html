@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11494193B2 协处理器完成工作时，CLPC 用哪一个控制量恢复 CPU · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#handoff">保存点在卸载提交，重置点在结果交付</a></li><li><a href="#overlap">CPU 忙闲计数决定恢复幅度</a></li><li><a href="#deadline">完成时限反馈是说明书的另一条控制路径</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
-<div class="lab-cta-group"><a class="lab-link" href="../lab.html?patents=US11494193B2&basePatents=US11579934B2&preset=benefit">SoC 仿真验证 →</a><a class="lab-link lab-link-secondary" href="../lab.html?patents=US11494193B2&basePatents=US11579934B2&preset=counterexample">复现反例边界</a></div>
+
     </div>
     <p class="reading-answer">卸载前按线程组保存 CPU 的 control effort。结果交付后，用保存值计算新的控制初值。对工作高度串行的情况，可以恢复更高的初值，以缩短 CPU 恢复执行后的爬坡。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="handoff"><p class="xnu-finding-kind">软硬件交接</p><h3>协处理器驱动将已提交的工作及提交线程所属 thread group 通过 I/O 服务交给 CLPC。</h3><p class="xnu-citation"><a href="#us11494193b2-fig-1-submit" data-reading-target="us11494193b2-fig-1-submit">图 1 · 提交协处理工作</a> · <a href="#claim-11">权利要求 11</a> · <a href="https://patents.google.com/patent/US11494193B2/en">说明书</a>归档段 0057</p><p>原文的 WorkSubmit、WorkBegin、WorkEnd 对应已注册控制器的回调。驱动拿本地 token，向控制器调用时转换成全局 token，后续即使由其他线程通知也能取回原工作归属。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>第一次登记接口时在 interfaceLock 下安装设备和三个工作阶段的回调。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L818-L835"><code>IOPerfControlClient::registerPerformanceController</code> · L818-L835</a></p></li><li><p>从当前线程取 group，控制端允许跟踪才分配 token 并提交工作。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L416-L442"><code>workSubmit</code> · L416-L442</a></p></li><li><p>在设备工作表锁下为有效 token 保留 thread group 引用。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L223-L246"><code>thread_group_retain</code> · L223-L246</a></p></li><li><p>以后按 token 回查原条目，仍用原 group 发开始通知。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L486-L506"><code>workBegin</code> · L486-L506</a></p></li><li><p>结束通知使用同一 token 和 group，并按 done 回收或保留条目。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L510-L541"><code>workEnd</code> · L510-L541</a></p></li></ol></details><p class="xnu-boundary">workEnd 表示驱动报告的工作阶段，以 done 区分结束或暂停。CPU 消费结果、CE 保存值和恢复值没有在这些回调中公开。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>卸载时保存 CPU 的 control effort，结果交付时从保存值重新设置 CPU 的控制初值。</h3><p class="xnu-citation"><a href="#us11494193b2-fig-1-seed" data-reading-target="us11494193b2-fig-1-seed">图 1 · 重新设置 CPU 控制初值</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11494193B2/en">说明书</a>归档段 0127</p><p>把同一工作项的开始与结束和 CPU 取得结果的实际 fence 唤醒分开标记。比较 CE 的保存和重设须从控制器读状态，不能以工作回调时间或一次选频结果替代。</p><p class="xnu-boundary">缺实际保存的 CE、恢复时使用的系数、结果可消费的时刻和 CLPC 后续输出。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>原说明书明确给 I/O 服务和协处理器驱动的交接命名。XNU 可核实 token 维持提交 thread group 并携带到工作结束。控制器的 CE 算法和结果交付仍无直接公开路径。</p><p class="xnu-citation"><code>WorkSubmit</code> · <code>WorkBegin</code> · <code>WorkEnd</code> · <code>thread group</code> · <code>control effort</code> · <code>registerPerformanceController</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/perfcontrol</code> · <code>osfmk/arm</code> · <code>osfmk/kern</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="handoff" class="article-section reading-chapter" aria-labelledby="handoff-title"><h2 id="handoff-title">保存点在卸载提交，重置点在结果交付</h2><p>原图 3 明确给出 AP 的 CPU complex、OS 服务和 GPU 或神经引擎接力。说明书 0056 和 0063 将工作提交方定义为运行 OS 程序的应用处理器，独权则约束跨处理器与协处理器的控制量保存和重置。</p><p>图 1 将 OS 提交、协处理完成通知和 CLPC 对同一线程组的控制串起来。保存值用于处理器侧控制。协处理器仍有自己的控制量。</p><p>CPU 的 OS 线程是否就绪、何时重新被调度，以及 CPU 何时达到选定的 DVFS 状态，属于不同事件。独权规定的是 control effort 的保存与重置时点。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="handoff"><p class="xnu-finding-kind">软硬件交接</p><h3>协处理器驱动将已提交的工作及提交线程所属 thread group 通过 I/O 服务交给 CLPC。</h3><p class="xnu-citation"><a href="#us11494193b2-fig-1-submit" data-reading-target="us11494193b2-fig-1-submit">图 1 · 提交协处理工作</a> · <a href="#claim-11">权利要求 11</a> · <a href="https://patents.google.com/patent/US11494193B2/en">说明书</a>归档段 0057</p><p>原文的 WorkSubmit、WorkBegin、WorkEnd 对应已注册控制器的回调。驱动拿本地 token，向控制器调用时转换成全局 token，后续即使由其他线程通知也能取回原工作归属。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>第一次登记接口时在 interfaceLock 下安装设备和三个工作阶段的回调。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L818-L835"><code>IOPerfControlClient::registerPerformanceController</code> · L818-L835</a></p></li><li><p>从当前线程取 group，控制端允许跟踪才分配 token 并提交工作。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L416-L442"><code>workSubmit</code> · L416-L442</a></p></li><li><p>在设备工作表锁下为有效 token 保留 thread group 引用。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L223-L246"><code>thread_group_retain</code> · L223-L246</a></p></li><li><p>以后按 token 回查原条目，仍用原 group 发开始通知。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L486-L506"><code>workBegin</code> · L486-L506</a></p></li><li><p>结束通知使用同一 token 和 group，并按 done 回收或保留条目。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPerfControl.cpp#L510-L541"><code>workEnd</code> · L510-L541</a></p></li></ol></details><p class="xnu-boundary">workEnd 表示驱动报告的工作阶段，以 done 区分结束或暂停。CPU 消费结果、CE 保存值和恢复值没有在这些回调中公开。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>卸载时保存 CPU 的 control effort，结果交付时从保存值重新设置 CPU 的控制初值。</h3><p class="xnu-citation"><a href="#us11494193b2-fig-1-seed" data-reading-target="us11494193b2-fig-1-seed">图 1 · 重新设置 CPU 控制初值</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11494193B2/en">说明书</a>归档段 0127</p><p>把同一工作项的开始与结束和 CPU 取得结果的实际 fence 唤醒分开标记。比较 CE 的保存和重设须从控制器读状态，不能以工作回调时间或一次选频结果替代。</p><p class="xnu-boundary">缺实际保存的 CE、恢复时使用的系数、结果可消费的时刻和 CLPC 后续输出。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>原说明书明确给 I/O 服务和协处理器驱动的交接命名。XNU 可核实 token 维持提交 thread group 并携带到工作结束。控制器的 CE 算法和结果交付仍无直接公开路径。</p><p class="xnu-citation"><code>WorkSubmit</code> · <code>WorkBegin</code> · <code>WorkEnd</code> · <code>thread group</code> · <code>control effort</code> · <code>registerPerformanceController</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/perfcontrol</code> · <code>osfmk/arm</code> · <code>osfmk/kern</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="handoff" tabindex="-1" class="article-section reading-chapter" aria-labelledby="handoff-title"><h2 id="handoff-title">保存点在卸载提交，重置点在结果交付</h2><p>原图 3 明确给出 AP 的 CPU complex、OS 服务和 GPU 或神经引擎接力。说明书 0056 和 0063 将工作提交方定义为运行 OS 程序的应用处理器，独权则约束跨处理器与协处理器的控制量保存和重置。</p><p>图 1 将 OS 提交、协处理完成通知和 CLPC 对同一线程组的控制串起来。保存值用于处理器侧控制。协处理器仍有自己的控制量。</p><p>CPU 的 OS 线程是否就绪、何时重新被调度，以及 CPU 何时达到选定的 DVFS 状态，属于不同事件。独权规定的是 control effort 的保存与重置时点。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -85,7 +85,7 @@
   <p class="figure-evidence">原图 3、11、12；说明书归档段 0055、0056、0057、0061、0117、0118、0121、0124、0125、0126、0127；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00012" aria-label="原文权利要求 12">12</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">提交协处理工作</a> · <a href="#xnu-match-2">重新设置 CPU 控制初值</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>处理器 complex</dt><dd>原图 3 的 111</dd></div><div><dt>操作系统与 I/O 驱动</dt><dd>原图 3 的 120、2210、2220</dd></div><div><dt>GPU</dt><dd>原图 3 的 2230</dd></div><div><dt>保存与恢复</dt><dd>原图 11 的 1108A、1110A</dd></div><div><dt>结果通知与恢复</dt><dd>原图 12 的 1214–1218</dd></div></dl></details>
-</figure></section><section id="overlap" class="article-section reading-chapter" aria-labelledby="overlap-title"><h2 id="overlap-title">CPU 忙闲计数决定恢复幅度</h2><p>图 2 示出等待结果与准备后一帧两种路径。前者在协处理窗口内几乎没有 CPU busy，后者可用这段时间继续计算。图 3 按这两个计数边界生成串行程度因子。</p><p>在原文给出的乘积示例中，控制下限等于保存 CE 乘以串行程度、耗时函数和策略因子。完全串行且另外两项取 1 时，可以恢复保存值。流水化使串行因子趋近于 0。权利要求 3–5 分别约束不同缩放因子。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="overlap" tabindex="-1" class="article-section reading-chapter" aria-labelledby="overlap-title"><h2 id="overlap-title">CPU 忙闲计数决定恢复幅度</h2><p>图 2 示出等待结果与准备后一帧两种路径。前者在协处理窗口内几乎没有 CPU busy，后者可用这段时间继续计算。图 3 按这两个计数边界生成串行程度因子。</p><p>在原文给出的乘积示例中，控制下限等于保存 CE 乘以串行程度、耗时函数和策略因子。完全串行且另外两项取 1 时，可以恢复保存值。流水化使串行因子趋近于 0。权利要求 3–5 分别约束不同缩放因子。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -181,7 +181,7 @@
   <p class="figure-evidence">原图 11、14；说明书归档段 0118、0133、0134、0135、0136、0137、0138、0139、0140、0141、0142；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11494193B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>CE 保存点</dt><dd>原图 11 的 1108A</dd></div><div><dt>串行程度计算</dt><dd>原图 14 的 1414</dd></div><div><dt>floor 计算</dt><dd>原图 14 的 1416</dd></div><div><dt>控制量恢复</dt><dd>原图 14 的 1418</dd></div></dl></details>
-</figure></section><section id="deadline" class="article-section reading-chapter" aria-labelledby="deadline-title"><h2 id="deadline-title">完成时限反馈是说明书的另一条控制路径</h2><p>图 4 把 deadline 超前或落后的误差分给 CPU 和 GPU。归档 0178 指出单独执行只能估计关键性的一部分。两个引擎并行执行仍可能存在关键路径。</p><p>复核时比较相同 GPU 工作时长、不同 CPU 重叠度的窗口，记录保存与恢复的 CE、实际 OPP、结果交付至下一段完成的时间以及额外能量。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="deadline" tabindex="-1" class="article-section reading-chapter" aria-labelledby="deadline-title"><h2 id="deadline-title">完成时限反馈是说明书的另一条控制路径</h2><p>图 4 把 deadline 超前或落后的误差分给 CPU 和 GPU。归档 0178 指出单独执行只能估计关键性的一部分。两个引擎并行执行仍可能存在关键路径。</p><p>复核时比较相同 GPU 工作时长、不同 CPU 重叠度的窗口，记录保存与恢复的 CE、实际 OPP、结果交付至下一段完成的时间以及额外能量。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -214,7 +214,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>关键执行时间</dt><dd>原图 15B 的 1521C、1522C</dd></div><div><dt>误差分配</dt><dd>原图 19 的 1906</dd></div><div><dt>CPU 可扩展性模型</dt><dd>原图 19 的 1902</dd></div><div><dt>GPU PI 控制器</dt><dd>原图 19 的 1903</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、11 项；全文核对覆盖 194 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -242,7 +242,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11494193B2#knowledge">在关系图谱中定位 US11494193B2 →</a>
@@ -275,7 +275,7 @@
       <div class="meta-stack"><dt>分类号</dt><dd>G06F9/3877、G06F9/4893、G06F1/3228 <details class="inline-more"><summary>其余 8 项</summary><span>G06F1/324、G06F1/3243、G06F1/329、G06F1/3296、G06F9/4843、G06F9/4887、G06F9/5094、Y02D10/00</span></details></dd></div>
       <div class="meta-stack"><dt>发明人</dt><dd>Aditya Venkataraman、Bryan R. Hinch、John G. Dorsey</dd></div>
     </dl>
-    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US11494193B2/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US11494193B2#knowledge">关系图谱定位</a><a class="sidebar-btn sidebar-btn-accent" href="../lab.html?patents=US11494193B2&basePatents=US11579934B2&preset=benefit">SoC 仿真台验证</a><a class="sidebar-btn" href="../lab.html?patents=US11494193B2&basePatents=US11579934B2&preset=counterexample">仿真反例边界</a></div>
+    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US11494193B2/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US11494193B2#knowledge">关系图谱定位</a></div>
   </section>
 
 </aside>

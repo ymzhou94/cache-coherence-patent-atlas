@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20250217207A1 地址转换屏障约束年轻转换，保留独立执行机会 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#translation-path">先找出哪些部件正在处理地址转换</a></li><li><a href="#issue-boundary">较老转换结束前，哪些工作还能继续发射</a></li><li><a href="#registers">需要同步系统寄存器时，谁加入等待集合</a></li><li><a href="#speculative">投机地址转换已经返回时，控制的是结果可用性</a></li><li><a href="#cost">执行重叠能遮住多少等待</a></li><li><a href="#claimed">公开权利要求的范围</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">屏障以程序顺序阻止较年轻的地址转换，直到较老的地址转换全部完成。没有依赖受阻转换的指令可继续执行。若年轻转换在屏障发出前已经启动，屏障期间可禁止其结果写入 TLB，完成屏障后再检查映射是否仍有效。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>专用屏障要等程序次序较老的所有地址转换完成，同时暂时阻止较年轻的转换，允许不依赖转换的年轻指令继续。</h3><p class="xnu-citation"><a href="#fig-2-issued" data-reading-target="fig-2-issued">图 2 · 屏障开始约束</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US20250217207A1">说明书</a>归档段 0046</p><p>XNU 用 TLBI 和 DSB/ISB 完成转换失效的同步。可记录该序列的时长，无法观察较年轻的取指或数据转换是否单独被门控。</p><p class="xnu-boundary">需要同次屏障前后的 iTLB、dTLB 转换开始和完成事件，以及窗口内独立指令的执行时刻。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>另一分支把系统寄存器写入纳入屏障，等待较老的写完成，并阻止较年轻的写在屏障未完成时推进。</h3><p class="xnu-citation"><a href="#fig-3-retire" data-reading-target="fig-3-retire">图 3 · 屏障完成检查</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://eureka.patsnap.com/patent/US20250217207A1">说明书</a>归档段 0048</p><p>内核为 TTBR 更新显式排列 DSB、MSR、ISB。这条软件序列不读出硬件仍在等待的旧侧寄存器写入集合。</p><p class="xnu-boundary">核对该分支需把寄存器提交与翻译结果的完成分别取样。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>屏障可暂阻挡较年轻投机转换的结果写入 TLB。说明书另描述结果核验或重发。</h3><p class="xnu-citation"><a href="#fig-4-hold" data-reading-target="fig-4-hold">图 4 · 写入使能关闭</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://eureka.patsnap.com/patent/US20250217207A1">说明书</a>归档段 0056</p><p>XNU 可请求清除已有翻译，不能查看某个尚未写入的投机结果及其写入许可。</p><p class="xnu-boundary">需要知道结果返回、暂存、屏障结束与新上下文投机转换重发各自的时刻。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>定位了 TLBI 后的 DSB/ISB、写 TTBR0 与 PTE 提交。没有找到软件发出同一条专用地址转换屏障，或观察其在途转换门控的路径。</p><p class="xnu-citation"><code>translation barrier instruction</code> · <code>system register writes</code> · <code>speculative translation</code> · <code>wimg_to_pte</code> · <code>TTBR0_EL1</code> · <code>sync_tlb_flush</code><br><code>osfmk/arm64/tlb.h</code> · <code>osfmk/arm64/machine_routines_asm.s</code> · <code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm/pmap/pmap.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="translation-path" class="article-section reading-chapter" aria-labelledby="translation-path-title"><h2 id="translation-path-title">先找出哪些部件正在处理地址转换</h2><p>图 1 展开取指和数据两条路径。说明书原图 2 让取指请求同时到 I-cache 与 IMMU。在这个例子中，取指组已缓存时不需要继续启动缺失处理。取指缺失可检查 IMMU 的 TLB。数据侧相应使用 D-cache 和 DMMU。若本地 TLB 没有适用的转换，携带 VA 的请求交给后级 MMU，再查本级 TLB 或访问页表。</p><p>下方控制路径来自译码。屏障用动态指令在程序顺序中的位置判断年龄。即使一笔年轻请求更早抵达 MMU，仍按屏障之后的请求处理。较老转换可在屏障期间继续完成。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>专用屏障要等程序次序较老的所有地址转换完成，同时暂时阻止较年轻的转换，允许不依赖转换的年轻指令继续。</h3><p class="xnu-citation"><a href="#fig-2-issued" data-reading-target="fig-2-issued">图 2 · 屏障开始约束</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US20250217207A1">说明书</a>归档段 0046</p><p>XNU 用 TLBI 和 DSB/ISB 完成转换失效的同步。可记录该序列的时长，无法观察较年轻的取指或数据转换是否单独被门控。</p><p class="xnu-boundary">需要同次屏障前后的 iTLB、dTLB 转换开始和完成事件，以及窗口内独立指令的执行时刻。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>另一分支把系统寄存器写入纳入屏障，等待较老的写完成，并阻止较年轻的写在屏障未完成时推进。</h3><p class="xnu-citation"><a href="#fig-3-retire" data-reading-target="fig-3-retire">图 3 · 屏障完成检查</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://eureka.patsnap.com/patent/US20250217207A1">说明书</a>归档段 0048</p><p>内核为 TTBR 更新显式排列 DSB、MSR、ISB。这条软件序列不读出硬件仍在等待的旧侧寄存器写入集合。</p><p class="xnu-boundary">核对该分支需把寄存器提交与翻译结果的完成分别取样。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>屏障可暂阻挡较年轻投机转换的结果写入 TLB。说明书另描述结果核验或重发。</h3><p class="xnu-citation"><a href="#fig-4-hold" data-reading-target="fig-4-hold">图 4 · 写入使能关闭</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://eureka.patsnap.com/patent/US20250217207A1">说明书</a>归档段 0056</p><p>XNU 可请求清除已有翻译，不能查看某个尚未写入的投机结果及其写入许可。</p><p class="xnu-boundary">需要知道结果返回、暂存、屏障结束与新上下文投机转换重发各自的时刻。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>定位了 TLBI 后的 DSB/ISB、写 TTBR0 与 PTE 提交。没有找到软件发出同一条专用地址转换屏障，或观察其在途转换门控的路径。</p><p class="xnu-citation"><code>translation barrier instruction</code> · <code>system register writes</code> · <code>speculative translation</code> · <code>wimg_to_pte</code> · <code>TTBR0_EL1</code> · <code>sync_tlb_flush</code><br><code>osfmk/arm64/tlb.h</code> · <code>osfmk/arm64/machine_routines_asm.s</code> · <code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm/pmap/pmap.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="translation-path" tabindex="-1" class="article-section reading-chapter" aria-labelledby="translation-path-title"><h2 id="translation-path-title">先找出哪些部件正在处理地址转换</h2><p>图 1 展开取指和数据两条路径。说明书原图 2 让取指请求同时到 I-cache 与 IMMU。在这个例子中，取指组已缓存时不需要继续启动缺失处理。取指缺失可检查 IMMU 的 TLB。数据侧相应使用 D-cache 和 DMMU。若本地 TLB 没有适用的转换，携带 VA 的请求交给后级 MMU，再查本级 TLB 或访问页表。</p><p>下方控制路径来自译码。屏障用动态指令在程序顺序中的位置判断年龄。即使一笔年轻请求更早抵达 MMU，仍按屏障之后的请求处理。较老转换可在屏障期间继续完成。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -97,7 +97,7 @@
   <p class="figure-evidence">原图 1、2、3；说明书归档段 0019、0021、0022、0024、0025、0026、0027、0028、0030、0040、0041、0042、0043、0046；权利要求 1、8、9、10、15、16、17、20</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>取指电路和 I-cache</dt><dd>210 / 220</dd></div><div><dt>IMMU 与取指本地 TLB</dt><dd>230 / 234</dd></div><div><dt>地址转换屏障指令</dt><dd>242</dd></div><div><dt>LSU 与 D-cache</dt><dd>256 / 260</dd></div><div><dt>DMMU 与数据本地 TLB</dt><dd>270 / 274</dd></div><div><dt>后级 MMU 与后级 TLB</dt><dd>280 / 284</dd></div></dl></details>
-</figure></section><section id="issue-boundary" class="article-section reading-chapter" aria-labelledby="issue-boundary-title"><h2 id="issue-boundary-title">较老转换结束前，哪些工作还能继续发射</h2><p>图 2 的 A、B 是两笔较老转换。A 先返回，B 仍在途，就不能结束屏障。等最后一笔较老转换也完成，后续依赖转换的指令才能继续。说明书允许轮询较老转换状态，也允许转换单元回报各笔完成。</p><p>独立的年轻指令看另一项条件。若操作数已就绪、不依赖被阻挡的转换，原图 5 允许继续发射或者执行。当剩余工作都依赖受阻的转换时，流水线才可能等屏障完成。图 2 只标执行时点，ROB 的退休顺序仍按程序顺序约束。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="issue-boundary" tabindex="-1" class="article-section reading-chapter" aria-labelledby="issue-boundary-title"><h2 id="issue-boundary-title">较老转换结束前，哪些工作还能继续发射</h2><p>图 2 的 A、B 是两笔较老转换。A 先返回，B 仍在途，就不能结束屏障。等最后一笔较老转换也完成，后续依赖转换的指令才能继续。说明书允许轮询较老转换状态，也允许转换单元回报各笔完成。</p><p>独立的年轻指令看另一项条件。若操作数已就绪、不依赖被阻挡的转换，原图 5 允许继续发射或者执行。当剩余工作都依赖受阻的转换时，流水线才可能等屏障完成。图 2 只标执行时点，ROB 的退休顺序仍按程序顺序约束。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -144,7 +144,7 @@
   <p class="figure-evidence">原图 1、3、5；说明书归档段 0027、0028、0029、0033、0046、0061、0062、0069、0071、0072；权利要求 1、9、10、15、17</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">屏障开始约束</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>较老的两笔地址转换</dt><dd>147a / 147b</dd></div><div><dt>屏障后的年轻转换</dt><dd>147c / 147d</dd></div><div><dt>阻挡年轻转换及等较老转换结束</dt><dd>320 / 330</dd></div><div><dt>继续独立指令并停发依赖受阻转换的指令</dt><dd>510–530</dd></div></dl></details>
-</figure></section><section id="registers" class="article-section reading-chapter" aria-labelledby="registers-title"><h2 id="registers-title">需要同步系统寄存器时，谁加入等待集合</h2><p>图 3 让旧的转换请求与旧的系统寄存器写入形成两个独立完成条件。前者看转换完成回报，后者看受控寄存器写入是否已完成。屏障活动期间，来自年轻指令且目标落在该集合内的写入被暂缓。</p><p>说明书给出的集合可按实现选择，包括页表或权限表基址，影响地址转换或访问权限的寄存器，或者更广的系统寄存器集合。权利要求 2–7、11–14、18–19 分别限定不同范围。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="registers" tabindex="-1" class="article-section reading-chapter" aria-labelledby="registers-title"><h2 id="registers-title">需要同步系统寄存器时，谁加入等待集合</h2><p>图 3 让旧的转换请求与旧的系统寄存器写入形成两个独立完成条件。前者看转换完成回报，后者看受控寄存器写入是否已完成。屏障活动期间，来自年轻指令且目标落在该集合内的写入被暂缓。</p><p>说明书给出的集合可按实现选择，包括页表或权限表基址，影响地址转换或访问权限的寄存器，或者更广的系统寄存器集合。权利要求 2–7、11–14、18–19 分别限定不同范围。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -186,7 +186,7 @@
   <p class="figure-evidence">原图 1、2、4；说明书归档段 0031、0032、0035、0036、0047、0048、0050、0054、0055、0066、0067、0068；权利要求 2、3、4、5、6、7、11、12、13、14、18、19</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">屏障完成检查</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>取指侧、数据侧与后级 MMU 的 TLB 配置寄存器</dt><dd>236 / 276 / 286</dd></div><div><dt>屏障激活时阻止较年轻的受控寄存器更改</dt><dd>420</dd></div><div><dt>等较老受控寄存器更改完成</dt><dd>430</dd></div></dl></details>
-</figure></section><section id="speculative" class="article-section reading-chapter" aria-labelledby="speculative-title"><h2 id="speculative-title">投机地址转换已经返回时，控制的是结果可用性</h2><p>图 4 从屏障前发出的一笔年轻投机请求开始。例如分支预测可推动取指，提前向 MMU 查一个目标 VA。若查询已在途，实施例可以允许它返回，但在屏障活动期间不让结果写入 TLB。说明书也披露暂停或取消后重新发起的选项。</p><p>屏障结束后，若这个 VA 的映射仍有效，先前的结果可被缓存。如果地址空间或当前配置改变使结果过期，就丢弃并重发。完成一次查找、写入 TLB 和在正确上下文中使用转换结果是不同事件。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="speculative" tabindex="-1" class="article-section reading-chapter" aria-labelledby="speculative-title"><h2 id="speculative-title">投机地址转换已经返回时，控制的是结果可用性</h2><p>图 4 从屏障前发出的一笔年轻投机请求开始。例如分支预测可推动取指，提前向 MMU 查一个目标 VA。若查询已在途，实施例可以允许它返回，但在屏障活动期间不让结果写入 TLB。说明书也披露暂停或取消后重新发起的选项。</p><p>屏障结束后，若这个 VA 的映射仍有效，先前的结果可被缓存。如果地址空间或当前配置改变使结果过期，就丢弃并重发。完成一次查找、写入 TLB 和在正确上下文中使用转换结果是不同事件。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -226,7 +226,7 @@
   <p class="figure-evidence">原图 1、2、6；说明书归档段 0030、0034、0036、0049、0051、0056、0075、0076、0077；权利要求 8、16、20</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-3">写入使能关闭</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>屏障前发出年轻投机转换</dt><dd>610</dd></div><div><dt>发出地址转换屏障</dt><dd>620</dd></div><div><dt>阻止投机结果进入 TLB</dt><dd>630</dd></div><div><dt>原图 2 中三处 TLB</dt><dd>234 / 274 / 284</dd></div></dl></details>
-</figure></section><section id="cost" class="article-section reading-chapter" aria-labelledby="cost-title"><h2 id="cost-title">执行重叠能遮住多少等待</h2><p>表 5 固定两笔旧侧转换和屏障后的访存工作。限制地址转换与暂停所有年轻发射相比，可以把独立算术移进等待窗口。年轻访存的转换仍要等屏障结束。本例不计算年轻指令退休的时点。</p><p>要观察前端或后端收益，可以记录屏障发出到最后较老转换结束的时间，等待期间发射的独立指令数，以及被取消或重新核验的投机转换数。这些量决定是否减轻等待和重取开销。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="cost" tabindex="-1" class="article-section reading-chapter" aria-labelledby="cost-title"><h2 id="cost-title">执行重叠能遮住多少等待</h2><p>表 5 固定两笔旧侧转换和屏障后的访存工作。限制地址转换与暂停所有年轻发射相比，可以把独立算术移进等待窗口。年轻访存的转换仍要等屏障结束。本例不计算年轻指令退休的时点。</p><p>要观察前端或后端收益，可以记录屏障发出到最后较老转换结束的时间，等待期间发射的独立指令数，以及被取消或重新核验的投机转换数。这些量决定是否减轻等待和重取开销。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -243,8 +243,8 @@
   <p class="figure-evidence">原图 1、3、5；说明书归档段 0027、0028、0029、0033、0046、0061、0062、0071、0072；权利要求 1、9、10、15、17</p>
   
 
-</figure></section><section id="claimed" class="article-section reading-chapter" aria-labelledby="claimed-title"><h2 id="claimed-title">公开权利要求的范围</h2><p>权利要求 1、10、17 把先前转换完成和后续转换受阻写成基本条件。权利要求 8、16、20 增加对年轻投机结果写入 TLB 的限制。这里的转换屏障是本公开申请提出的硬件机制，内核仍需按所用 ISA 的地址转换维护和屏障规则发出操作。</p></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+</figure></section><section id="claimed" tabindex="-1" class="article-section reading-chapter" aria-labelledby="claimed-title"><h2 id="claimed-title">公开权利要求的范围</h2><p>权利要求 1、10、17 把先前转换完成和后续转换受阻写成基本条件。权利要求 8、16、20 增加对年轻投机结果写入 TLB 的限制。这里的转换屏障是本公开申请提出的硬件机制，内核仍需按所用 ISA 的地址转换维护和屏障规则发出操作。</p></section></div>
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、10、17 项；全文核对覆盖 119 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -279,7 +279,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US20250217207A1#knowledge">在关系图谱中定位 US20250217207A1 →</a>

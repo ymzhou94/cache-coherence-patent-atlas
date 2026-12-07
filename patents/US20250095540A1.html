@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20250095540A1 显示 PMIC 怎样补偿像素供电偏移并切换低功耗供电 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#where-to-sense">源端电压和像素端电压来自两个观测点</a></li><li><a href="#two-references">两路参考扣掉源端值，再引入像素侧偏差</a></li><li><a href="#negative-rail">限电流档位提高 ELVSS 的电压值</a></li><li><a href="#local-clock">PMIC 专用 TCON 调整的是开关频率范围</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">PMIC 回读像素附近的 ELVDD，用它调整数据驱动器的高、低参考，再让数据驱动器生成像素编程电压。限电流模式则提高 ELVSS 的电压值，缩小像素两端供电压差。另有专用 TCON 为 PMIC 发生器提供时钟。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>显示 PMIC 接收像素附近正供电的感测值，以补偿该处的直流偏移和交流噪声。</h3><p class="xnu-citation"><a href="#fig-1-sense" data-reading-target="fig-1-sense">图 1 · 像素附近返回 ELVDD 采样值</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US20250095540A1/en">说明书</a>归档段 0050</p><p>比较 PMIC 输出与像素近端的 ELVDD，再检查两路 gamma 参考是否追随该差值。把设备置于相同显示电源状态也不能固定像素电压扰动。</p><p class="xnu-boundary">需像素或面板端采样位置、ELVDD 噪声、补偿前后参考及数据驱动编程电压。公开 XNU 无这一链路的信号。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>两路参考分别以感测正供电修正源端参考，随后供驱动器形成像素编程电压。</h3><p class="xnu-citation"><a href="#fig-2-sense" data-reading-target="fig-2-sense">图 2 · 像素端采样分别加回两个通道</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US20250095540A1/en">说明书</a>归档段 0056</p><p>若只是常规 gamma 曲线更新，参考值可以随图像而动。固定灰阶并改变感测电源的局部扰动，检查同一灰阶下的参考响应和实际像素压差，才可区分供电补偿。</p><p class="xnu-boundary">帧提交标记不提供高低参考、电源端与负载端的差值或现场滤波条件。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到返回像素侧 ELVDD 的数据、PMIC 两路参考更新或显示驱动编程电压计算。IOKit 的状态序号没有这些模拟量。</p><p class="xnu-citation"><code>ELVDD</code> · <code>ELVSS</code> · <code>sensed positive supply voltage</code> · <code>adjusted low voltage</code> · <code>programming voltage</code> · <code>requestPowerState</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="where-to-sense" class="article-section reading-chapter" aria-labelledby="where-to-sense-title"><h2 id="where-to-sense-title">源端电压和像素端电压来自两个观测点</h2><p>图 1 先看正轨 ELVDD 从 PMIC 经过可选调理器和供电走线进入显示面板。电阻压降和其他扰动可让像素附近的实测值偏离源端。感测线把像素附近的电压送回 PMIC，反馈作用在数据参考生成路径。</p><p>数据驱动器同时接收处理器复合体发送的灰阶数据，以及调整后的高、低参考。它通过 gamma 路径生成编程电压。像素接收该编程电压以及正、负两条供电轨。原图的采样支路给数据参考提供校正依据，正供电路径仍负责向像素供能。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>显示 PMIC 接收像素附近正供电的感测值，以补偿该处的直流偏移和交流噪声。</h3><p class="xnu-citation"><a href="#fig-1-sense" data-reading-target="fig-1-sense">图 1 · 像素附近返回 ELVDD 采样值</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US20250095540A1/en">说明书</a>归档段 0050</p><p>比较 PMIC 输出与像素近端的 ELVDD，再检查两路 gamma 参考是否追随该差值。把设备置于相同显示电源状态也不能固定像素电压扰动。</p><p class="xnu-boundary">需像素或面板端采样位置、ELVDD 噪声、补偿前后参考及数据驱动编程电压。公开 XNU 无这一链路的信号。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>两路参考分别以感测正供电修正源端参考，随后供驱动器形成像素编程电压。</h3><p class="xnu-citation"><a href="#fig-2-sense" data-reading-target="fig-2-sense">图 2 · 像素端采样分别加回两个通道</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US20250095540A1/en">说明书</a>归档段 0056</p><p>若只是常规 gamma 曲线更新，参考值可以随图像而动。固定灰阶并改变感测电源的局部扰动，检查同一灰阶下的参考响应和实际像素压差，才可区分供电补偿。</p><p class="xnu-boundary">帧提交标记不提供高低参考、电源端与负载端的差值或现场滤波条件。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到返回像素侧 ELVDD 的数据、PMIC 两路参考更新或显示驱动编程电压计算。IOKit 的状态序号没有这些模拟量。</p><p class="xnu-citation"><code>ELVDD</code> · <code>ELVSS</code> · <code>sensed positive supply voltage</code> · <code>adjusted low voltage</code> · <code>programming voltage</code> · <code>requestPowerState</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="where-to-sense" tabindex="-1" class="article-section reading-chapter" aria-labelledby="where-to-sense-title"><h2 id="where-to-sense-title">源端电压和像素端电压来自两个观测点</h2><p>图 1 先看正轨 ELVDD 从 PMIC 经过可选调理器和供电走线进入显示面板。电阻压降和其他扰动可让像素附近的实测值偏离源端。感测线把像素附近的电压送回 PMIC，反馈作用在数据参考生成路径。</p><p>数据驱动器同时接收处理器复合体发送的灰阶数据，以及调整后的高、低参考。它通过 gamma 路径生成编程电压。像素接收该编程电压以及正、负两条供电轨。原图的采样支路给数据参考提供校正依据，正供电路径仍负责向像素供能。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -96,7 +96,7 @@
   <p class="figure-evidence">原图 1、6、7；说明书归档段 0025、0030、0044、0045、0046、0048、0049、0050、0051、0062、0065、0066、0067；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">像素附近返回 ELVDD 采样值</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>正供电生成器、供电路径与可选调理电路</dt><dd>76、78、86</dd></div><div><dt>负供电输出、供电电压与路径</dt><dd>80、82、84</dd></div><div><dt>像素附近感测线和感测值</dt><dd>88、90</dd></div><div><dt>数据驱动、gamma 参考和编程电压输出</dt><dd>52、134、60</dd></div><div><dt>接收供电与编程电压的显示像素</dt><dd>54</dd></div></dl></details>
-</figure></section><section id="two-references" class="article-section reading-chapter" aria-labelledby="two-references-title"><h2 id="two-references-title">两路参考扣掉源端值，再引入像素侧偏差</h2><p>图 2 还原公开权项 11 的两组加减法。低、高参考分别减 PMIC 的源端 ELVDD，再加像素附近感测值。以理想同增益、无滤波为例，校正量等于感测值减源端值。两路加减器前后及共用感测线上的滤波均有可选实现，实际 AC 补偿效果取决于频率响应和时延。</p><p>给定源端 4.40 V、像素端 4.34 V，参考端各下移 60 mV。一个线性灰阶插值模型中，编程电压也下移 60 mV，像素侧 ELVDD 与编程电压的差保留原值。若感测修正增益为 0.5，模型还剩 30 mV 差值扰动。模型只复算电压关系，亮度取决于实际像素电路和 gamma 映射。</p><p>公开权项 1、7、16 要求依据感测偏移或噪声调整数据驱动参考。具体减法和加法在从属权项 11、18；权项 14 还允许按比例、反比例或其他尺度调整。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="two-references" tabindex="-1" class="article-section reading-chapter" aria-labelledby="two-references-title"><h2 id="two-references-title">两路参考扣掉源端值，再引入像素侧偏差</h2><p>图 2 还原公开权项 11 的两组加减法。低、高参考分别减 PMIC 的源端 ELVDD，再加像素附近感测值。以理想同增益、无滤波为例，校正量等于感测值减源端值。两路加减器前后及共用感测线上的滤波均有可选实现，实际 AC 补偿效果取决于频率响应和时延。</p><p>给定源端 4.40 V、像素端 4.34 V，参考端各下移 60 mV。一个线性灰阶插值模型中，编程电压也下移 60 mV，像素侧 ELVDD 与编程电压的差保留原值。若感测修正增益为 0.5，模型还剩 30 mV 差值扰动。模型只复算电压关系，亮度取决于实际像素电路和 gamma 映射。</p><p>公开权项 1、7、16 要求依据感测偏移或噪声调整数据驱动参考。具体减法和加法在从属权项 11、18；权项 14 还允许按比例、反比例或其他尺度调整。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -149,7 +149,7 @@
   <p class="figure-evidence">原图 7、8、13；说明书归档段 0052、0053、0054、0055、0056、0057、0058、0060、0061、0062、0063、0064、0065；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">像素端采样分别加回两个通道</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>原始低、高参考电压</dt><dd>92、94</dd></div><div><dt>分别扣除源端 ELVDD 的减法器</dt><dd>110、112</dd></div><div><dt>衰减某些高频分量的两路可选中间滤波器</dt><dd>118、124</dd></div><div><dt>两路加法器与感测路径上的可选滤波</dt><dd>116、120；100</dd></div><div><dt>调整后参考与可选输出滤波器</dt><dd>70、72；130、132</dd></div></dl></details>
-</figure></section><section id="negative-rail" class="article-section reading-chapter" aria-labelledby="negative-rail-title"><h2 id="negative-rail-title">限电流档位提高 ELVSS 的电压值</h2><p>图 3 的决策路径可看电源剩余能量、整机功率和显示子系统功率。模式信号送 PMIC 负供电发生器。若 ELVDD 保持 4 V，ELVSS 从 −3 V 抬到 −2 V，像素供电压差从 7 V 降为 6 V。负轨的绝对值由 3 V 降至 2 V。</p><p>说明书原图 10 的两档限制例中，像素电流或显示功耗可进一步下降，亮度也可能降低。公开权项 3 列出触发条件，未给出工作点的统一功率曲线。模型只展示电压差变化。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="negative-rail" tabindex="-1" class="article-section reading-chapter" aria-labelledby="negative-rail-title"><h2 id="negative-rail-title">限电流档位提高 ELVSS 的电压值</h2><p>图 3 的决策路径可看电源剩余能量、整机功率和显示子系统功率。模式信号送 PMIC 负供电发生器。若 ELVDD 保持 4 V，ELVSS 从 −3 V 抬到 −2 V，像素供电压差从 7 V 降为 6 V。负轨的绝对值由 3 V 降至 2 V。</p><p>说明书原图 10 的两档限制例中，像素电流或显示功耗可进一步下降，亮度也可能降低。公开权项 3 列出触发条件，未给出工作点的统一功率曲线。模型只展示电压差变化。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -195,7 +195,7 @@
   <p class="figure-evidence">原图 8、9、10、14；说明书归档段 0068、0069、0070、0071、0072、0073、0074、0075、0076、0078、0080、0082、0083、0084、0085、0086；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250095540A1/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>控制来源以及到负供电发生器的模式信号</dt><dd>18、140</dd></div><div><dt>负供电生成器及 ELVSS</dt><dd>80、82</dd></div><div><dt>储能、整机与显示三个门槛及模式触发</dt><dd>162–168</dd></div><div><dt>正常和两档提高后的负供电电压</dt><dd>188、190、194</dd></div></dl></details>
-</figure></section><section id="local-clock" class="article-section reading-chapter" aria-labelledby="local-clock-title"><h2 id="local-clock-title">PMIC 专用 TCON 调整的是开关频率范围</h2><p>图 4 以原图 11 为准，把 TCON 的时钟接到低、高数据参考发生器及两路供电发生器。文献的原图 13、14 和说明书后段给出的编号对应关系与图 11 有差异。几处共同披露的是，可为一个或多个 PMIC 发生器提供专用时钟。</p><p>控制目标是让足以形成画面伪影的电气频率分量远离敏感频段。文献提及的 kHz 衡量的是显示电路的电气信号。原图 12 是频带示意，不能由其横向位置计算谐波阶次。实际还需核对开关频谱、面板对该频带的响应及画面伪影。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="local-clock" tabindex="-1" class="article-section reading-chapter" aria-labelledby="local-clock-title"><h2 id="local-clock-title">PMIC 专用 TCON 调整的是开关频率范围</h2><p>图 4 以原图 11 为准，把 TCON 的时钟接到低、高数据参考发生器及两路供电发生器。文献的原图 13、14 和说明书后段给出的编号对应关系与图 11 有差异。几处共同披露的是，可为一个或多个 PMIC 发生器提供专用时钟。</p><p>控制目标是让足以形成画面伪影的电气频率分量远离敏感频段。文献提及的 kHz 衡量的是显示电路的电气信号。原图 12 是频带示意，不能由其横向位置计算谐波阶次。实际还需核对开关频谱、面板对该频带的响应及画面伪影。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -240,7 +240,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>只驱动显示 PMIC 相关部件的专用 TCON</dt><dd>210</dd></div><div><dt>原图 11 分别接高参考、低参考、负供电、正供电的时钟</dt><dd>212、214、216、218</dd></div><div><dt>时钟范围、相关频率分量和画面伪影敏感电气频带</dt><dd>232、234、236</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、7、16 项；全文核对覆盖 101 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -275,7 +275,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US20250095540A1#knowledge">在关系图谱中定位 US20250095540A1 →</a>

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20250307167A1 缓存行关键性如何影响 LLC 和内存缓存的替换 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#line-criticality">关键性在回填时确定，随缓存行留在层次内</a></li><li><a href="#two-layer-index">为什么还需要在 MCache 计算一次替换位置</a></li><li><a href="#rank-update">同一缓存组内，回填位置与命中提升如何不同</a></li><li><a href="#victim">决定哪些行可被逐出，再按 LRU 选一行</a></li><li><a href="#forgetting">旧关键行失去作用后，保护可以暂时关闭</a></li><li><a href="#claim-scope">公开权利要求怎样限定跨级传递</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">LLC 回填时根据页表遍历、队首 load 或队首取指等信号生成关键性。LLC 逐出行时可把该标记传到 MCache，由 MCache 计算自己的初始替换优先级。运行中可根据命中、snoop forward 和容量条件调整关键性政策。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>LLC 依据回填请求的当前条件赋予关键性，低层可用该值决定逐出行的初始保留优先级。</h3><p class="xnu-citation"><a href="#fig-1-classify" data-reading-target="fig-1-classify">图 1 · 回填时确定当前关键性</a> · <a href="#claim-21">权利要求 21</a> · <a href="https://patents.google.com/patent/US20250307167A1/en">说明书</a>归档段 0044</p><p>软件页映射可以调整 TLB 活动，但不能给 LLC 中某条回填写关键性。CPU 放置也只能改变请求源。</p><p class="xnu-boundary">需同时读取 LLC 中的行关键性和 MCache 接收到的初始保留优先级。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>非关键逐出行的插入提示可取自基于 CPU 可用容量的查找表，MCache 再按本地状态换算排名。</h3><p class="xnu-citation"><a href="#fig-2-mc-lut" data-reading-target="fig-2-mc-lut">图 2 · MCache 的落位表</a> · <a href="#claim-22">权利要求 22</a> · <a href="https://patents.google.com/patent/US20250307167A1/en">说明书</a>归档段 0033</p><p>公开 XNU 不提供动态 Capacity_CPU 采样、提示编码或查表寄存器。仅知道缓存总字节数无法控制表索引。</p><p class="xnu-boundary">需读取两级的提示值，以及断电路修正后的实际排名。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>MCache 的 CPU 可用份额下降到阈值以下时，实施例可以把多个关键级合为最低关键级。</h3><p class="xnu-citation"><a href="#fig-5-collapse" data-reading-target="fig-5-collapse">图 5 · 可用 CPU 容量变小时合并级别</a> · <a href="https://patents.google.com/patent/US20250307167A1/en">说明书</a>归档段 0070</p><p>活动或推荐核数量减少可能改变缓存流量，公开代码没有证明它直接写入同一个容量字段。</p><p class="xnu-boundary">需同时观测 MCache 可供 CPU 的容量、最低关键级及候选集合在转换前后的变化。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>映射及放置均可改变请求流，公开接口未把行关键性或 MCache 保留优先级交给硬件。l2_cache_size 是几何信息，不是 MCache 可动态分给 CPU 的容量。</p><p class="xnu-citation"><code>Capacity_CPU</code> · <code>criticality</code> · <code>initial retention priority</code> · <code>MCache insertion LUT</code> · <code>cache sharing</code> · <code>thread_bind</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/kern/sched_clutch.c</code> · <code>osfmk/arm/machine_routines_common.c</code> · <code>bsd/kern/kern_mib.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="line-criticality" class="article-section reading-chapter" aria-labelledby="line-criticality-title"><h2 id="line-criticality-title">关键性在回填时确定，随缓存行留在层次内</h2><p>沿图 1 左侧看三种队列信号。页表遍历回填可能让多个等待转换的访存继续推进。load 队列的队首表明该 load 已等得最久，队首取指缺失则可能让前端断流。LLC 的关键性控制电路用回填时看到的条件判断是否给该行标关键。</p><p>若数据来自 MCache，随行返回的旧关键性也参与。原图 5 的多级方案在当前回填条件也关键时，可以把原本关键的行再提高一级。若此次没有新的关键条件，可沿用旧等级。LLC 逐出行被 MCache 接纳时，标记仍随数据保存。直接写入主存的实施例可丢弃这个元数据。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>LLC 依据回填请求的当前条件赋予关键性，低层可用该值决定逐出行的初始保留优先级。</h3><p class="xnu-citation"><a href="#fig-1-classify" data-reading-target="fig-1-classify">图 1 · 回填时确定当前关键性</a> · <a href="#claim-21">权利要求 21</a> · <a href="https://patents.google.com/patent/US20250307167A1/en">说明书</a>归档段 0044</p><p>软件页映射可以调整 TLB 活动，但不能给 LLC 中某条回填写关键性。CPU 放置也只能改变请求源。</p><p class="xnu-boundary">需同时读取 LLC 中的行关键性和 MCache 接收到的初始保留优先级。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>非关键逐出行的插入提示可取自基于 CPU 可用容量的查找表，MCache 再按本地状态换算排名。</h3><p class="xnu-citation"><a href="#fig-2-mc-lut" data-reading-target="fig-2-mc-lut">图 2 · MCache 的落位表</a> · <a href="#claim-22">权利要求 22</a> · <a href="https://patents.google.com/patent/US20250307167A1/en">说明书</a>归档段 0033</p><p>公开 XNU 不提供动态 Capacity_CPU 采样、提示编码或查表寄存器。仅知道缓存总字节数无法控制表索引。</p><p class="xnu-boundary">需读取两级的提示值，以及断电路修正后的实际排名。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>MCache 的 CPU 可用份额下降到阈值以下时，实施例可以把多个关键级合为最低关键级。</h3><p class="xnu-citation"><a href="#fig-5-collapse" data-reading-target="fig-5-collapse">图 5 · 可用 CPU 容量变小时合并级别</a> · <a href="https://patents.google.com/patent/US20250307167A1/en">说明书</a>归档段 0070</p><p>活动或推荐核数量减少可能改变缓存流量，公开代码没有证明它直接写入同一个容量字段。</p><p class="xnu-boundary">需同时观测 MCache 可供 CPU 的容量、最低关键级及候选集合在转换前后的变化。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>映射及放置均可改变请求流，公开接口未把行关键性或 MCache 保留优先级交给硬件。l2_cache_size 是几何信息，不是 MCache 可动态分给 CPU 的容量。</p><p class="xnu-citation"><code>Capacity_CPU</code> · <code>criticality</code> · <code>initial retention priority</code> · <code>MCache insertion LUT</code> · <code>cache sharing</code> · <code>thread_bind</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/kern/sched_clutch.c</code> · <code>osfmk/arm/machine_routines_common.c</code> · <code>bsd/kern/kern_mib.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="line-criticality" tabindex="-1" class="article-section reading-chapter" aria-labelledby="line-criticality-title"><h2 id="line-criticality-title">关键性在回填时确定，随缓存行留在层次内</h2><p>沿图 1 左侧看三种队列信号。页表遍历回填可能让多个等待转换的访存继续推进。load 队列的队首表明该 load 已等得最久，队首取指缺失则可能让前端断流。LLC 的关键性控制电路用回填时看到的条件判断是否给该行标关键。</p><p>若数据来自 MCache，随行返回的旧关键性也参与。原图 5 的多级方案在当前回填条件也关键时，可以把原本关键的行再提高一级。若此次没有新的关键条件，可沿用旧等级。LLC 逐出行被 MCache 接纳时，标记仍随数据保存。直接写入主存的实施例可丢弃这个元数据。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -95,7 +95,7 @@
   <p class="figure-evidence">原图 1、2、5；说明书归档段 0025、0026、0027、0028、0029、0030、0031、0032、0044、0052、0053；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00021" aria-label="原文权利要求 21">21</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00024" aria-label="原文权利要求 24">24</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00025" aria-label="原文权利要求 25">25</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00026" aria-label="原文权利要求 26">26</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00031" aria-label="原文权利要求 31">31</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00035" aria-label="原文权利要求 35">35</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00038" aria-label="原文权利要求 38">38</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00040" aria-label="原文权利要求 40">40</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">回填时确定当前关键性</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>取指缺失队列</dt><dd>22</dd></div><div><dt>load 队列 LDQ</dt><dd>26</dd></div><div><dt>MMU 页表遍历</dt><dd>30</dd></div><div><dt>LLC 关键性控制</dt><dd>34</dd></div><div><dt>LLC 与内存侧 MCache</dt><dd>14 / 40</dd></div><div><dt>主存</dt><dd>18</dd></div></dl></details>
-</figure></section><section id="two-layer-index" class="article-section reading-chapter" aria-labelledby="two-layer-index-title"><h2 id="two-layer-index-title">为什么还需要在 MCache 计算一次替换位置</h2><p>图 2 先从 MCache 侧读 Capacity_CPU 遥测。说明书举例用路数或容量比例描述 CPU 份额。LLC 对非关键行用容量区间查插入提示，图 11 举例使用四个容量区间。关键行通常可直接指向 MRU。</p><p>逐出事务抵达 MCache 后，接收侧再用提示查本地位置表。被 power-gated 的路占据例示替换顺序的最低若干位置时，插入逻辑把候选位置修正到可用范围。这样发送侧表达的保留意图通过提示传给接收侧，实际替换位置由接收侧解释。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="two-layer-index" tabindex="-1" class="article-section reading-chapter" aria-labelledby="two-layer-index-title"><h2 id="two-layer-index-title">为什么还需要在 MCache 计算一次替换位置</h2><p>图 2 先从 MCache 侧读 Capacity_CPU 遥测。说明书举例用路数或容量比例描述 CPU 份额。LLC 对非关键行用容量区间查插入提示，图 11 举例使用四个容量区间。关键行通常可直接指向 MRU。</p><p>逐出事务抵达 MCache 后，接收侧再用提示查本地位置表。被 power-gated 的路占据例示替换顺序的最低若干位置时，插入逻辑把候选位置修正到可用范围。这样发送侧表达的保留意图通过提示传给接收侧，实际替换位置由接收侧解释。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -138,7 +138,7 @@
   <p class="figure-evidence">原图 1、11；说明书归档段 0031、0033、0034、0035、0036、0073、0074、0075、0076；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00021" aria-label="原文权利要求 21">21</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00022" aria-label="原文权利要求 22">22</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00023" aria-label="原文权利要求 23">23</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00024" aria-label="原文权利要求 24">24</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00025" aria-label="原文权利要求 25">25</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00034" aria-label="原文权利要求 34">34</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00035" aria-label="原文权利要求 35">35</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00036" aria-label="原文权利要求 36">36</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00037" aria-label="原文权利要求 37">37</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00038" aria-label="原文权利要求 38">38</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00040" aria-label="原文权利要求 40">40</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">MCache 的落位表</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>CPU 份额监测</dt><dd>42</dd></div><div><dt>LLC 侧 MCache 插入提示 LUT</dt><dd>36</dd></div><div><dt>MCache 插入控制和位置 LUT</dt><dd>38</dd></div><div><dt>按关键性或容量产生提示</dt><dd>210–216</dd></div><div><dt>选择位置、修正可用路并插入</dt><dd>218–224</dd></div></dl></details>
-</figure></section><section id="rank-update" class="article-section reading-chapter" aria-labelledby="rank-update-title"><h2 id="rank-update-title">同一缓存组内，回填位置与命中提升如何不同</h2><p>图 3 展开 LLC 本地的多级策略。高关键回填可以放到 MRU，较低关键可排在高关键行之后。普通非关键需求回填可以放在关键行之后，预取或 non-temporal 请求还可放到靠近 LRU 的位置。这里的名次描述组内替换状态，不代表物理路编号。</p><p>命中会走另一条更新路径。关键行命中可以升到 MRU。普通需求命中非关键行时，可以只升到关键行之后。也可让未使用的预取行在第一次接触时只清预取标志、暂不提升。原图 3 为另一种只有关键与非关键两级的规则，命中更新可以不读关键性。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="rank-update" tabindex="-1" class="article-section reading-chapter" aria-labelledby="rank-update-title"><h2 id="rank-update-title">同一缓存组内，回填位置与命中提升如何不同</h2><p>图 3 展开 LLC 本地的多级策略。高关键回填可以放到 MRU，较低关键可排在高关键行之后。普通非关键需求回填可以放在关键行之后，预取或 non-temporal 请求还可放到靠近 LRU 的位置。这里的名次描述组内替换状态，不代表物理路编号。</p><p>命中会走另一条更新路径。关键行命中可以升到 MRU。普通需求命中非关键行时，可以只升到关键行之后。也可让未使用的预取行在第一次接触时只清预取标志、暂不提升。原图 3 为另一种只有关键与非关键两级的规则，命中更新可以不读关键性。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -183,7 +183,7 @@
   <p class="figure-evidence">原图 3、6、7；说明书归档段 0045、0046、0047、0054、0055、0056、0057、0058、0059、0060；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00026" aria-label="原文权利要求 26">26</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00027" aria-label="原文权利要求 27">27</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00032" aria-label="原文权利要求 32">32</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00039" aria-label="原文权利要求 39">39</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>插入及命中更新规则</dt><dd>64 / 66</dd></div><div><dt>多级关键性下的回填插入</dt><dd>100–116</dd></div><div><dt>多级关键性下的命中提升与预取位处理</dt><dd>120–138</dd></div></dl></details>
-</figure></section><section id="victim" class="article-section reading-chapter" aria-labelledby="victim-title"><h2 id="victim-title">决定哪些行可被逐出，再按 LRU 选一行</h2><p>图 4 先分开无效项和全有效项。只要有无效项，可先选最靠近 LRU 的无效路。组内全有效时，有偏伪随机条件可以决定是否屏蔽全部关键行。然后从仍可替换的候选里挑最靠近 LRU 的行。</p><p>若只开放非关键行时没有候选，可先允许最低关键级进入候选，最后再开放更高等级。原图 8 在一次随机判定后逐级开放候选。原图 9 可以分别用多个概率条件选择保护的关键等级。权利要求 28 限定第一层的一种选择流程排除所有标为关键的行。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="victim" tabindex="-1" class="article-section reading-chapter" aria-labelledby="victim-title"><h2 id="victim-title">决定哪些行可被逐出，再按 LRU 选一行</h2><p>图 4 先分开无效项和全有效项。只要有无效项，可先选最靠近 LRU 的无效路。组内全有效时，有偏伪随机条件可以决定是否屏蔽全部关键行。然后从仍可替换的候选里挑最靠近 LRU 的行。</p><p>若只开放非关键行时没有候选，可先允许最低关键级进入候选，最后再开放更高等级。原图 8 在一次随机判定后逐级开放候选。原图 9 可以分别用多个概率条件选择保护的关键等级。权利要求 28 限定第一层的一种选择流程排除所有标为关键的行。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -224,7 +224,7 @@
   <p class="figure-evidence">原图 4、8、9；说明书归档段 0048、0049、0050、0061、0062、0063、0064；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00021" aria-label="原文权利要求 21">21</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00028" aria-label="原文权利要求 28">28</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00032" aria-label="原文权利要求 32">32</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00034" aria-label="原文权利要求 34">34</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00035" aria-label="原文权利要求 35">35</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00040" aria-label="原文权利要求 40">40</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>检查无效项</dt><dd>140 / 160</dd></div><div><dt>有偏伪随机选择保护级别</dt><dd>144 / 164 / 172</dd></div><div><dt>掩蔽并逐级放开关键行</dt><dd>146 / 150 / 154</dd></div><div><dt>选最接近 LRU 的未掩蔽项</dt><dd>142 / 162</dd></div></dl></details>
-</figure></section><section id="forgetting" class="article-section reading-chapter" aria-labelledby="forgetting-title"><h2 id="forgetting-title">旧关键行失去作用后，保护可以暂时关闭</h2><p>图 5 把三种取消条件放在上半。LRU 一侧的关键行很少再命中，或者更多 snoop 命中后把数据转发给其他代理，控制器可以暂时忽略关键性。协处理器流量增加也是原图的触发条件。若前三项均未触发且 MCache 对 CPU 可用容量不足，可把关键级合并为最低关键级。</p><p>表 6 只隔离候选保护的作用，其他更新固定为普通 MRU 规则。缓存行 K 的重用使保护有收益。阶段变化后 K 不复用，K 会占掉工作集所需的一路。运行时调整可缩短这种占用的持续时间，实际效果取决于监测窗口、概率和访问分布。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="forgetting" tabindex="-1" class="article-section reading-chapter" aria-labelledby="forgetting-title"><h2 id="forgetting-title">旧关键行失去作用后，保护可以暂时关闭</h2><p>图 5 把三种取消条件放在上半。LRU 一侧的关键行很少再命中，或者更多 snoop 命中后把数据转发给其他代理，控制器可以暂时忽略关键性。协处理器流量增加也是原图的触发条件。若前三项均未触发且 MCache 对 CPU 可用容量不足，可把关键级合并为最低关键级。</p><p>表 6 只隔离候选保护的作用，其他更新固定为普通 MRU 规则。缓存行 K 的重用使保护有收益。阶段变化后 K 不复用，K 会占掉工作集所需的一路。运行时调整可缩短这种占用的持续时间，实际效果取决于监测窗口、概率和访问分布。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -286,8 +286,8 @@
   <p class="figure-evidence">原图 8、9、10；说明书归档段 0061、0062、0064、0065、0066、0068、0069；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00028" aria-label="原文权利要求 28">28</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20250307167A1/en#CLM-00029" aria-label="原文权利要求 29">29</a></p>
   
 
-</figure></section><section id="claim-scope" class="article-section reading-chapter" aria-labelledby="claim-scope-title"><h2 id="claim-scope-title">公开权利要求怎样限定跨级传递</h2><p>公开权利要求 21、35、40 规定第一层形成关键性、第二层用它确定初始保留优先级，并按相应状态选择替换项。权利要求 22–25、36–38 增加容量、范围提示、标记保留和内存控制器所在层次的限定。权利要求 27–31 进一步涉及第一层替换、监测和当前回填来源。</p></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+</figure></section><section id="claim-scope" tabindex="-1" class="article-section reading-chapter" aria-labelledby="claim-scope-title"><h2 id="claim-scope-title">公开权利要求怎样限定跨级传递</h2><p>公开权利要求 21、35、40 规定第一层形成关键性、第二层用它确定初始保留优先级，并按相应状态选择替换项。权利要求 22–25、36–38 增加容量、范围提示、标记保留和内存控制器所在层次的限定。权利要求 27–31 进一步涉及第一层替换、监测和当前回填来源。</p></section></div>
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 21、35、40 项；全文核对覆盖 244 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -322,7 +322,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US20250307167A1#knowledge">在关系图谱中定位 US20250307167A1 →</a>

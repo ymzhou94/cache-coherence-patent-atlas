@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12591294B1 DRAM 自刷新后，AP 的 AON 处理器还能访问哪一级存储 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#topology">CPU 关断后 AON 请求仍有独立路径</a></li><li><a href="#refill">关闭外存路径前要保证工作集已驻留</a></li><li><a href="#bounds">超出 aperture 时先由电源管理恢复路径</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">不同深度的睡眠保留不同的访问路径。AON 可以先利用预装到 system cache 的工作集，随后把缓存切到 retention，由仍供电的 AOP 只从本地 SRAM 工作。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>进入内存睡眠后，DRAM 自刷新，AON 仍可用本地 SRAM 与有电的 system cache。</h3><p class="xnu-citation"><a href="#us12591294b1-fig-1-aop-cache" data-reading-target="us12591294b1-fig-1-aop-cache">图 1 · 访问 system cache 的 AOP</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12591294B1/en">说明书</a>归档段 0040</p><p>在保持 CPU 不活动的条件下，分别从 AON 发出本地、预填缓存和范围外地址请求，观察是否命中、等待或导致内存路径恢复。</p><p class="xnu-boundary">缺 AON 地址描述、system cache 实际保留状态、DRAM 自刷新和路径许可。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>在内存控制器关断之前，先将 AON 分配到的工作区预取到 system cache，再允许 DRAM 自刷新。</h3><p class="xnu-citation"><a href="#us12591294b1-fig-3-aperture" data-reading-target="us12591294b1-fig-3-aperture">图 3 · 发出连续区域的预填充请求</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US12591294B1/en">说明书</a>归档段 0055</p><p>用已知工作区验证最后一次普通访存、完成预取与 self-refresh 开始的顺序。AP 发出的通用内存访问没有提供 AON 预填确认。</p><p class="xnu-boundary">缺 AON 工作区、cache 预填命令和入自刷新边沿。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>查明主 CPU 的 idle 入口与返回条件，未找到 AON 地址窗口、system cache retention 或 DRAM 自刷新状态。主核没有回调不足以定位 AON 数据来源。</p><p class="xnu-citation"><code>self-refresh</code> · <code>memory cache</code> · <code>retention mode</code> · <code>AON component</code> · <code>prefetch completion</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="topology" class="article-section reading-chapter" aria-labelledby="topology-title"><h2 id="topology-title">CPU 关断后 AON 请求仍有独立路径</h2><p>原图 1A、3–5 和说明书 0078 给出电池供电移动 SoC 的 CPU complex、AON 两个处理器、system cache 和 DRAM 电源域。独权直接约束这些存储路径处于不同可用状态的条件。</p><p>图 1 区分 AON 本地存储、共享 system cache 和外部 DRAM。原图 3 给出 CPU 域已关断但 DRAM 路径仍开的情形。该状态下 AON 可正常访问内存，CPU cluster 保持关断。原图 1B 的内存控制器和缓存共用一个供电域。该变体无法同时关控制器又保留缓存读写。</p><p>图 2 对照两个更深档位。memory sleep 保持 system cache 可访问，同时关闭内存控制器并让 DRAM 自刷新。cache sleep 让共享缓存只保持数据。AOP 的本地 SRAM 可在后者继续工作。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>进入内存睡眠后，DRAM 自刷新，AON 仍可用本地 SRAM 与有电的 system cache。</h3><p class="xnu-citation"><a href="#us12591294b1-fig-1-aop-cache" data-reading-target="us12591294b1-fig-1-aop-cache">图 1 · 访问 system cache 的 AOP</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12591294B1/en">说明书</a>归档段 0040</p><p>在保持 CPU 不活动的条件下，分别从 AON 发出本地、预填缓存和范围外地址请求，观察是否命中、等待或导致内存路径恢复。</p><p class="xnu-boundary">缺 AON 地址描述、system cache 实际保留状态、DRAM 自刷新和路径许可。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>在内存控制器关断之前，先将 AON 分配到的工作区预取到 system cache，再允许 DRAM 自刷新。</h3><p class="xnu-citation"><a href="#us12591294b1-fig-3-aperture" data-reading-target="us12591294b1-fig-3-aperture">图 3 · 发出连续区域的预填充请求</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US12591294B1/en">说明书</a>归档段 0055</p><p>用已知工作区验证最后一次普通访存、完成预取与 self-refresh 开始的顺序。AP 发出的通用内存访问没有提供 AON 预填确认。</p><p class="xnu-boundary">缺 AON 工作区、cache 预填命令和入自刷新边沿。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>查明主 CPU 的 idle 入口与返回条件，未找到 AON 地址窗口、system cache retention 或 DRAM 自刷新状态。主核没有回调不足以定位 AON 数据来源。</p><p class="xnu-citation"><code>self-refresh</code> · <code>memory cache</code> · <code>retention mode</code> · <code>AON component</code> · <code>prefetch completion</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="topology" tabindex="-1" class="article-section reading-chapter" aria-labelledby="topology-title"><h2 id="topology-title">CPU 关断后 AON 请求仍有独立路径</h2><p>原图 1A、3–5 和说明书 0078 给出电池供电移动 SoC 的 CPU complex、AON 两个处理器、system cache 和 DRAM 电源域。独权直接约束这些存储路径处于不同可用状态的条件。</p><p>图 1 区分 AON 本地存储、共享 system cache 和外部 DRAM。原图 3 给出 CPU 域已关断但 DRAM 路径仍开的情形。该状态下 AON 可正常访问内存，CPU cluster 保持关断。原图 1B 的内存控制器和缓存共用一个供电域。该变体无法同时关控制器又保留缓存读写。</p><p>图 2 对照两个更深档位。memory sleep 保持 system cache 可访问，同时关闭内存控制器并让 DRAM 自刷新。cache sleep 让共享缓存只保持数据。AOP 的本地 SRAM 可在后者继续工作。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -137,7 +137,7 @@
   <p class="figure-evidence">原图 2、3、4、5；说明书归档段 0041、0042、0045、0046、0047、0048、0049、0067、0070、0073、0074；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>CPU sleep、memory sleep、cache sleep</dt><dd>原图 2 的 230、240、250</dd></div><div><dt>system cache retention</dt><dd>原图 5 的缓存路径</dd></div></dl></details>
-</figure></section><section id="refill" class="article-section reading-chapter" aria-labelledby="refill-title"><h2 id="refill-title">关闭外存路径前要保证工作集已驻留</h2><p>图 3 展开预装阶段。预取器指定给 AON 的 DRAM aperture，由内存控制器将区域数据填入 system cache。权利要求 8 允许填充完成确认携带状态而不把数据重新送回预取器。</p><p>等待其他电路停止访问，再完成预装，可避免进入自刷新后才发现数据未就绪。需要观测的延迟包括等待旧流量结束、装入工作集与进入自刷新的各阶段。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="refill" tabindex="-1" class="article-section reading-chapter" aria-labelledby="refill-title"><h2 id="refill-title">关闭外存路径前要保证工作集已驻留</h2><p>图 3 展开预装阶段。预取器指定给 AON 的 DRAM aperture，由内存控制器将区域数据填入 system cache。权利要求 8 允许填充完成确认携带状态而不把数据重新送回预取器。</p><p>等待其他电路停止访问，再完成预装，可避免进入自刷新后才发现数据未就绪。需要观测的延迟包括等待旧流量结束、装入工作集与进入自刷新的各阶段。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -173,7 +173,7 @@
   <p class="figure-evidence">原图 3、4、7、8；说明书归档段 0050、0052、0054、0055、0056、0057、0069、0073；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12591294B1/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">发出连续区域的预填充请求</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>DRAM aperture</dt><dd>原图 3 的 115</dd></div><div><dt>预取电路</dt><dd>原图 3 的 360</dd></div><div><dt>缓存与内存控制器</dt><dd>原图 3 的 130、120</dd></div></dl></details>
-</figure></section><section id="bounds" class="article-section reading-chapter" aria-labelledby="bounds-title"><h2 id="bounds-title">超出 aperture 时先由电源管理恢复路径</h2><p>图 4 将缓存可访问和地址可访问分开。即使 system cache 保持供电，地址过滤仍可限制 AOP 直接访问的范围。区间外请求必须先获许可。权项 12 允许收到许可请求后先升档恢复内存。</p><p>进入更深档位会降低驻留功率，但唤醒时要恢复路径。可以改变常驻任务的工作集范围，测量预装流量、驻留能量及首次越界读到数据的延迟。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="bounds" tabindex="-1" class="article-section reading-chapter" aria-labelledby="bounds-title"><h2 id="bounds-title">超出 aperture 时先由电源管理恢复路径</h2><p>图 4 将缓存可访问和地址可访问分开。即使 system cache 保持供电，地址过滤仍可限制 AOP 直接访问的范围。区间外请求必须先获许可。权项 12 允许收到许可请求后先升档恢复内存。</p><p>进入更深档位会降低驻留功率，但唤醒时要恢复路径。可以改变常驻任务的工作集范围，测量预装流量、驻留能量及首次越界读到数据的延迟。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -209,7 +209,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>地址过滤器</dt><dd>原图 3 的 340</dd></div><div><dt>AON 的 aperture</dt><dd>原图 3 的 115</dd></div><div><dt>SoC 电源管理</dt><dd>原图 3 的 178</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、13、18 项；全文核对覆盖 129 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -244,7 +244,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12591294B1#knowledge">在关系图谱中定位 US12591294B1 →</a>

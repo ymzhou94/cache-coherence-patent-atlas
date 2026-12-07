@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20250015701A1 用局部补电和最低点反馈处理 AP 轨压下冲 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#shared-and-local">常规电源和短时补电在负载端相加</a></li><li><a href="#local-loop">局部补电环路在负载附近调电导</a></li><li><a href="#remote-feedback">最小值从模拟样点选择，不是同步理想下包络</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">每条轨保留常规旁路电源，跌破门槛时由共享供电侧的局部调节器补电。另一层反馈在多个局部样点中选择较低的电压，经滤波后反馈给外部转换器。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>常规旁路维持局部轨，低于门槛时本地调节器从主供电给该轨补电。</h3><p class="xnu-citation"><a href="#us20250015701a1-fig-1-clampa" data-reading-target="us20250015701a1-fig-1-clampa">图 1 · 本地调节器可更接近负载</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US20250015701A1/en">说明书</a>归档段 0036</p><p>同一个局部负载阶跃下比较常规支路与补电支路的开始时刻和电流。仅见轨压回升不能区分两路谁在供电。</p><p class="xnu-boundary">缺局部比较门槛、两条支路的实际电流和受控局部轨。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>选择电路从分布的多个测点得到最小电压，作为调整外部转换器的反馈。</h3><p class="xnu-citation"><a href="#us20250015701a1-fig-3-root" data-reading-target="us20250015701a1-fig-3-root">图 3 · 最差点会随负载位置变化</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US20250015701A1/en">说明书</a>归档段 0066</p><p>使负载热点在两位置之间移动并记录所有候选点。短暂交叉与持续交叉应分开，以确定反馈是否真的换到新最低点。</p><p class="xnu-boundary">缺各局部测点、最小值选择及时序过滤信号和外部反馈脚。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>回查上下文切换与连续时间。没有找到 AP 局部补电调节器或多点模拟最小值可见的公开寄存器。</p><p class="xnu-citation"><code>bypass voltage regulator</code> · <code>local voltage regulator</code> · <code>minimum voltage level</code> · <code>selection circuit</code> · <code>power supply grid</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="shared-and-local" class="article-section reading-chapter" aria-labelledby="shared-and-local-title"><h2 id="shared-and-local-title">常规电源和短时补电在负载端相加</h2><p>原图 16 的局部稳压器接到包含 CPU core 与内存电路的 SoC，原图 17 列出手机，¶0056 披露多核负载在片上对应各局部供电点。研究范围为 AP 局部配电。</p><p>旁路调节器向各自局部节点供电。负载阶跃超过它能立即补足的电流时，片上局部调节器从共享主节点引入附加电流。原图 4 的 LDO 和原图 5 的 switched-capacitor 电路是两个可选实现。</p><p>权项 1 包括旁路调节器与本地阈值控制。权项 8 单独限定辅助节点供电和负载电流波动导致的轨压下降。图 1 中共享主电源要为并行补电预留压差。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>常规旁路维持局部轨，低于门槛时本地调节器从主供电给该轨补电。</h3><p class="xnu-citation"><a href="#us20250015701a1-fig-1-clampa" data-reading-target="us20250015701a1-fig-1-clampa">图 1 · 本地调节器可更接近负载</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US20250015701A1/en">说明书</a>归档段 0036</p><p>同一个局部负载阶跃下比较常规支路与补电支路的开始时刻和电流。仅见轨压回升不能区分两路谁在供电。</p><p class="xnu-boundary">缺局部比较门槛、两条支路的实际电流和受控局部轨。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>选择电路从分布的多个测点得到最小电压，作为调整外部转换器的反馈。</h3><p class="xnu-citation"><a href="#us20250015701a1-fig-3-root" data-reading-target="us20250015701a1-fig-3-root">图 3 · 最差点会随负载位置变化</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US20250015701A1/en">说明书</a>归档段 0066</p><p>使负载热点在两位置之间移动并记录所有候选点。短暂交叉与持续交叉应分开，以确定反馈是否真的换到新最低点。</p><p class="xnu-boundary">缺各局部测点、最小值选择及时序过滤信号和外部反馈脚。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>回查上下文切换与连续时间。没有找到 AP 局部补电调节器或多点模拟最小值可见的公开寄存器。</p><p class="xnu-citation"><code>bypass voltage regulator</code> · <code>local voltage regulator</code> · <code>minimum voltage level</code> · <code>selection circuit</code> · <code>power supply grid</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="shared-and-local" tabindex="-1" class="article-section reading-chapter" aria-labelledby="shared-and-local-title"><h2 id="shared-and-local-title">常规电源和短时补电在负载端相加</h2><p>原图 16 的局部稳压器接到包含 CPU core 与内存电路的 SoC，原图 17 列出手机，¶0056 披露多核负载在片上对应各局部供电点。研究范围为 AP 局部配电。</p><p>旁路调节器向各自局部节点供电。负载阶跃超过它能立即补足的电流时，片上局部调节器从共享主节点引入附加电流。原图 4 的 LDO 和原图 5 的 switched-capacitor 电路是两个可选实现。</p><p>权项 1 包括旁路调节器与本地阈值控制。权项 8 单独限定辅助节点供电和负载电流波动导致的轨压下降。图 1 中共享主电源要为并行补电预留压差。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -95,7 +95,7 @@
   <p class="figure-evidence">原图 1、2、3、4、5、16；说明书归档段 0027、0029、0030、0031、0032、0033、0034、0035、0036、0037、0038、0039、0040、0043、0044、0045、0046、0048、0049、0051、0052、0109、0110、0111、0119、0120、0125；权利要求 1、2、3、4、5、6、7、8、16</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">本地调节器可更接近负载</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>共享主调节器与主轨</dt><dd>原图 1：101、106、108</dd></div><div><dt>旁路调节器与电流</dt><dd>原图 1：102、107</dd></div><div><dt>片上局部调节器与局部节点</dt><dd>原图 1、3：104、109、301A–C、303A–C</dd></div><div><dt>负载电路</dt><dd>原图 3、16：302A–C、1601、1602</dd></div></dl></details>
-</figure></section><section id="local-loop" class="article-section reading-chapter" aria-labelledby="local-loop-title"><h2 id="local-loop-title">局部补电环路在负载附近调电导</h2><p>图 2 展开原图 9、10 的数字 LDO。负载轨经低通得到带可选偏置的参考，去噪样本与其相比。误差量化后查表，结合增益和前次控制值更新通过器件组的导通。</p><p>这种闭环可在外部转换器还未完全追上负载阶跃时补电。积分与器件档位受限；当辅助侧压差不够时，增加导通器件并不能无限增加输出。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="local-loop" tabindex="-1" class="article-section reading-chapter" aria-labelledby="local-loop-title"><h2 id="local-loop-title">局部补电环路在负载附近调电导</h2><p>图 2 展开原图 9、10 的数字 LDO。负载轨经低通得到带可选偏置的参考，去噪样本与其相比。误差量化后查表，结合增益和前次控制值更新通过器件组的导通。</p><p>这种闭环可在外部转换器还未完全追上负载阶跃时补电。积分与器件档位受限；当辅助侧压差不够时，增加导通器件并不能无限增加输出。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -140,7 +140,7 @@
   <p class="figure-evidence">原图 6、9、10；说明书归档段 0054、0057、0058、0059、0060、0061、0077、0078、0079、0080、0081、0082、0083、0084、0085、0086、0087、0088；权利要求 5、8、9、16</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>低通和去噪</dt><dd>原图 10：1001、1002</dd></div><div><dt>误差量化器</dt><dd>原图 10：1003、1012</dd></div><div><dt>查表、增益与积分</dt><dd>原图 10：1004–1006</dd></div><div><dt>并联通过器件</dt><dd>原图 9：902A–C</dd></div><div><dt>辅助及本地电源轨</dt><dd>原图 9：903、904</dd></div></dl></details>
-</figure></section><section id="remote-feedback" class="article-section reading-chapter" aria-labelledby="remote-feedback-title"><h2 id="remote-feedback-title">最小值从模拟样点选择，不是同步理想下包络</h2><p>图 3 为原图 7 的缩小实例。每级比较两个电压，以模拟通路把被选点传给下级。末级输出送外部转换器。权项 17 一侧关注多点取最小与外部转换器调整，权项 18、19 再限定多相采样和过滤。</p><p>图 4 沿原图 11 追踪采样点交叉。排序短暂反转时，反馈还接原模拟节点，仍可能随它的电压变化。持续交叉后才换接，因此滤波有抑制误切换的收益，也给新最小点被外部闭环看见增加延迟。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="remote-feedback" tabindex="-1" class="article-section reading-chapter" aria-labelledby="remote-feedback-title"><h2 id="remote-feedback-title">最小值从模拟样点选择，不是同步理想下包络</h2><p>图 3 为原图 7 的缩小实例。每级比较两个电压，以模拟通路把被选点传给下级。末级输出送外部转换器。权项 17 一侧关注多点取最小与外部转换器调整，权项 18、19 再限定多相采样和过滤。</p><p>图 4 沿原图 11 追踪采样点交叉。排序短暂反转时，反馈还接原模拟节点，仍可能随它的电压变化。持续交叉后才换接，因此滤波有抑制误切换的收益，也给新最小点被外部闭环看见增加延迟。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -233,7 +233,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>样点 A 和 B</dt><dd>原图 11：1101、1102</dd></div><div><dt>模拟反馈</dt><dd>原图 11：613</dd></div><div><dt>交叉与保持</dt><dd>原图 11：t1–t8</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、17 项；全文核对覆盖 152 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -268,7 +268,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US20250015701A1#knowledge">在关系图谱中定位 US20250015701A1 →</a>

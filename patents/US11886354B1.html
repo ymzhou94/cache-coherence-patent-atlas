@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11886354B1 用两级缓存的窗口指标判断何时改变插入策略 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#measure">两个命中率分别来自哪些请求</a></li><li><a href="#signals">其他反馈怎样影响门槛和写分配</a></li><li><a href="#evict">为什么按 LRU 插入会保留部分旧行</a></li><li><a href="#windows">先统计窗口，再改变后一批回填</a></li><li><a href="#scope">权利要求覆盖的是哪些反馈和动作</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">前后两级分别统计自己的命中率或其他指标。前级未达到门槛、后级达到更高门槛时，控制器可为后续窗口改变前级新行的插入位置。预取覆盖、指针追踪 load 和 store 缺失可加入判定或驱动其他动作。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>控制器在同一观测窗口比较前后两级的指标。前级低于自身阈值且后级达到阈值时，才改变后一窗口的新行插入位置。</h3><p class="xnu-citation"><a href="#fig-1-compare" data-reading-target="fig-1-compare">图 1 · 对照两个独立阈值</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11886354B1/en">说明书</a>归档段 0029</p><p>公开 L1D load 缺失事件可以校验发生了前级缺失，无法区分请求后来停在下一层还是也到内存。仅用报告的容量选工作集，仍可能受到冲突和预取影响。</p><p class="xnu-boundary">要区分两级判定与一般负载变化，需分别得到同口径的访问与命中数，并观测下一窗口的插入排名。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>实施例用 store 缺失数触发后续写入跳过前级分配。</h3><p class="xnu-citation"><a href="#fig-2-no-wa" data-reading-target="fig-2-no-wa">图 2 · 后续 store 可跳过前级分配</a> · <a href="https://patents.google.com/patent/US11886354B1/en">说明书</a>归档段 0041</p><p>WIMG 的可缓存属性和软件固定不分配的访问路径没有说明书的反馈条件。KPC 的 store 缺失计数也没有打开该硬件分支的动作。</p><p class="xnu-boundary">预取覆盖、指针追踪和写缺失是不同输入。判断写不分配需要观测缺失后有没有在前级建立行。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开事件表有 L1D 读写缺失项，未找到能配对成同一控制器窗口的后级命中率和插入位置事件。WIMG 只选择映射缓存属性。</p><p class="xnu-citation"><code>insertion policy</code> · <code>cache thrash</code> · <code>write allocate</code> · <code>L1D_CACHE_MISS_LD</code> · <code>L1D_CACHE_MISS_ST</code> · <code>pointer chase</code><br><code>osfmk/arm64/cpc_arm64_events.c</code> · <code>osfmk/arm64/kpc.c</code> · <code>bsd/kern/kern_mib.c</code> · <code>osfmk/arm64/sptm/pmap/pmap.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="measure" class="article-section reading-chapter" aria-labelledby="measure-title"><h2 id="measure-title">两个命中率分别来自哪些请求</h2><p>图 1 先看实际请求。核心发出访问，前级命中就使用本地数据。例示层次让前级缺失进入后级。前级命中率以全部前级访问为分母，后级命中率以发往后级的查询为分母。后级若另接其他来源，指标口径要相应定义。</p><p>前级低命中而后级高命中，说明这一段缺失大多在后级满足。原文将其解释为工作集可能放得下后级，却无法在前级稳定保留。两个比例都低时，单靠这条规则不能推得相同结论。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>控制器在同一观测窗口比较前后两级的指标。前级低于自身阈值且后级达到阈值时，才改变后一窗口的新行插入位置。</h3><p class="xnu-citation"><a href="#fig-1-compare" data-reading-target="fig-1-compare">图 1 · 对照两个独立阈值</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11886354B1/en">说明书</a>归档段 0029</p><p>公开 L1D load 缺失事件可以校验发生了前级缺失，无法区分请求后来停在下一层还是也到内存。仅用报告的容量选工作集，仍可能受到冲突和预取影响。</p><p class="xnu-boundary">要区分两级判定与一般负载变化，需分别得到同口径的访问与命中数，并观测下一窗口的插入排名。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>实施例用 store 缺失数触发后续写入跳过前级分配。</h3><p class="xnu-citation"><a href="#fig-2-no-wa" data-reading-target="fig-2-no-wa">图 2 · 后续 store 可跳过前级分配</a> · <a href="https://patents.google.com/patent/US11886354B1/en">说明书</a>归档段 0041</p><p>WIMG 的可缓存属性和软件固定不分配的访问路径没有说明书的反馈条件。KPC 的 store 缺失计数也没有打开该硬件分支的动作。</p><p class="xnu-boundary">预取覆盖、指针追踪和写缺失是不同输入。判断写不分配需要观测缺失后有没有在前级建立行。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开事件表有 L1D 读写缺失项，未找到能配对成同一控制器窗口的后级命中率和插入位置事件。WIMG 只选择映射缓存属性。</p><p class="xnu-citation"><code>insertion policy</code> · <code>cache thrash</code> · <code>write allocate</code> · <code>L1D_CACHE_MISS_LD</code> · <code>L1D_CACHE_MISS_ST</code> · <code>pointer chase</code><br><code>osfmk/arm64/cpc_arm64_events.c</code> · <code>osfmk/arm64/kpc.c</code> · <code>bsd/kern/kern_mib.c</code> · <code>osfmk/arm64/sptm/pmap/pmap.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="measure" tabindex="-1" class="article-section reading-chapter" aria-labelledby="measure-title"><h2 id="measure-title">两个命中率分别来自哪些请求</h2><p>图 1 先看实际请求。核心发出访问，前级命中就使用本地数据。例示层次让前级缺失进入后级。前级命中率以全部前级访问为分母，后级命中率以发往后级的查询为分母。后级若另接其他来源，指标口径要相应定义。</p><p>前级低命中而后级高命中，说明这一段缺失大多在后级满足。原文将其解释为工作集可能放得下后级，却无法在前级稳定保留。两个比例都低时，单靠这条规则不能推得相同结论。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -94,7 +94,7 @@
   <p class="figure-evidence">原图 1、3、4；说明书归档段 0012、0013、0014、0017、0019、0020、0026、0027、0028、0029、0030、0031、0032、0054、0055、0056；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">对照两个独立阈值</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>前级及后级 cache</dt><dd>120 / 130</dd></div><div><dt>缓存控制器与插入策略控制</dt><dd>110 / 115</dd></div><div><dt>评价两级运行信息并决定是否改变插入</dt><dd>420 / 430</dd></div></dl></details>
-</figure></section><section id="signals" class="article-section reading-chapter" aria-labelledby="signals-title"><h2 id="signals-title">其他反馈怎样影响门槛和写分配</h2><p>沿图 2 上路看，预取覆盖率可以反映需求缺失有多少已被预取覆盖。它既可充当切换门槛，也可调整两个主门槛。指针追踪检测的是一个 load 的结果参与下一条 load 的地址生成。说明书允许用这类缺失增加来提高预取覆盖率门槛，从而更早尝试缓解抖动。</p><p>下路专门跟踪前级 store 缺失：在一种实施例中该统计参与插入策略判断；在另一条控制路径中，连续出现大量 store 缺失时，后续 store miss 可切换为 no-write-allocate，跳过前级分配并在部分情况下直接分配到后级。</p><p>需区分文本口径：授权权利要求 9 的字面对象写作 loads，而说明书 0041、0062 明确讨论 subsequent stores。图与正文按说明书画 store 路径，权项解释则保留授权原文的对象用词。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="signals" tabindex="-1" class="article-section reading-chapter" aria-labelledby="signals-title"><h2 id="signals-title">其他反馈怎样影响门槛和写分配</h2><p>沿图 2 上路看，预取覆盖率可以反映需求缺失有多少已被预取覆盖。它既可充当切换门槛，也可调整两个主门槛。指针追踪检测的是一个 load 的结果参与下一条 load 的地址生成。说明书允许用这类缺失增加来提高预取覆盖率门槛，从而更早尝试缓解抖动。</p><p>下路专门跟踪前级 store 缺失：在一种实施例中该统计参与插入策略判断；在另一条控制路径中，连续出现大量 store 缺失时，后续 store miss 可切换为 no-write-allocate，跳过前级分配并在部分情况下直接分配到后级。</p><p>需区分文本口径：授权权利要求 9 的字面对象写作 loads，而说明书 0041、0062 明确讨论 subsequent stores。图与正文按说明书画 store 路径，权项解释则保留授权原文的对象用词。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -142,7 +142,7 @@
   <p class="figure-evidence">原图 2、4；说明书归档段 0034、0035、0036、0037、0038、0039、0040、0041、0042、0048、0059、0060、0061、0062、0063、0064；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">后续 store 可跳过前级分配</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>预取电路及覆盖输入</dt><dd>240</dd></div><div><dt>指针追踪 load 检测</dt><dd>250</dd></div><div><dt>store 监测</dt><dd>260</dd></div><div><dt>插入策略控制</dt><dd>115</dd></div></dl></details>
-</figure></section><section id="evict" class="article-section reading-chapter" aria-labelledby="evict-title"><h2 id="evict-title">为什么按 LRU 插入会保留部分旧行</h2><p>图 3 比较一个两路组的两种插入位置。两路实现都在分配时选最久未使用的行作为牺牲行。第一次新行 C 替换 B。MRU 插入会把 A 推到末尾，下一笔 D 就移除 A。把 C 插在 LRU，下一笔先移除的是 C，A 还留在前级。</p><p>这个逆转来自新行的初始替换位置。若马上重访 C，过低的插入位置也可能让 C 失去命中机会。双模策略可以偶尔给新行 MRU 位置，说明书还列出可以在候选策略间切换的动态策略。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="evict" tabindex="-1" class="article-section reading-chapter" aria-labelledby="evict-title"><h2 id="evict-title">为什么按 LRU 插入会保留部分旧行</h2><p>图 3 比较一个两路组的两种插入位置。两路实现都在分配时选最久未使用的行作为牺牲行。第一次新行 C 替换 B。MRU 插入会把 A 推到末尾，下一笔 D 就移除 A。把 C 插在 LRU，下一笔先移除的是 C，A 还留在前级。</p><p>这个逆转来自新行的初始替换位置。若马上重访 C，过低的插入位置也可能让 C 失去命中机会。双模策略可以偶尔给新行 MRU 位置，说明书还列出可以在候选策略间切换的动态策略。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -184,7 +184,7 @@
   <p class="figure-evidence">原图 1、3；说明书归档段 0012、0013、0014、0015、0021、0022、0023、0024、0029、0044、0046、0051、0052；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>被切换插入策略的前级缓存</dt><dd>120</dd></div><div><dt>由窗口指标选择默认或调整后的插入配置</dt><dd>原图 3</dd></div><div><dt>旧窗口插入与后续窗口策略切换</dt><dd>410 / 430</dd></div></dl></details>
-</figure></section><section id="windows" class="article-section reading-chapter" aria-labelledby="windows-title"><h2 id="windows-title">先统计窗口，再改变后一批回填</h2><p>图 4 在第一窗口按既有策略插入。两个计数器统计自己的请求。控制器评价窗口结果，再配置下一窗口。例中按命中率低与高作方向比较。权利要求规定后级门槛高于前级门槛。说明书还允许换成缺失率或其他指标，所以通过门槛的方向依选用指标而变。</p><p>表 5 从同一状态独立重跑两个后续窗口。数据并没有换工作集，只有新行的插入位置不同。改用 LRU 插入后，前级少三次缺失，后级少三次查询。另一个不同地址流虽同样让前级全缺失，后级全缺失却不会触发这条切换规则。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="windows" tabindex="-1" class="article-section reading-chapter" aria-labelledby="windows-title"><h2 id="windows-title">先统计窗口，再改变后一批回填</h2><p>图 4 在第一窗口按既有策略插入。两个计数器统计自己的请求。控制器评价窗口结果，再配置下一窗口。例中按命中率低与高作方向比较。权利要求规定后级门槛高于前级门槛。说明书还允许换成缺失率或其他指标，所以通过门槛的方向依选用指标而变。</p><p>表 5 从同一状态独立重跑两个后续窗口。数据并没有换工作集，只有新行的插入位置不同。改用 LRU 插入后，前级少三次缺失，后级少三次查询。另一个不同地址流虽同样让前级全缺失，后级全缺失却不会触发这条切换规则。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -245,8 +245,8 @@
   <p class="figure-evidence">原图 1、3、4；说明书归档段 0012、0013、0022、0023、0028、0029、0051、0056；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11886354B1/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   
 
-</figure></section><section id="scope" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">权利要求覆盖的是哪些反馈和动作</h2><p>独立权利要求 1、11、17 覆盖根据两级指标切换前级插入策略，并将该策略用于后续周期集合。权利要求 2、12 进一步限定采用命中比。权利要求 3–8、13–16、18–20 描述预取覆盖、指针追踪、门槛调整或 store 指标。</p></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+</figure></section><section id="scope" tabindex="-1" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">权利要求覆盖的是哪些反馈和动作</h2><p>独立权利要求 1、11、17 覆盖根据两级指标切换前级插入策略，并将该策略用于后续周期集合。权利要求 2、12 进一步限定采用命中比。权利要求 3–8、13–16、18–20 描述预取覆盖、指针追踪、门槛调整或 store 指标。</p></section></div>
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、11、17 项；全文核对覆盖 117 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -281,7 +281,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11886354B1#knowledge">在关系图谱中定位 US11886354B1 →</a>

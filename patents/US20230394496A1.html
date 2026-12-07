@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20230394496A1 把设备入口量测换算为插座侧取能和网侧碳排 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#boundary">测点在设备入口，损耗发生在更上游</a></li><li><a href="#slots">先积分取能，再乘对应时窗的碳强度</a></li><li><a href="#report">汇集多设备记录时，要保留地域和时间</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">先测设备输入的电压与电流，再按供电路径和负载估算效率，从而换算插座侧功率。逐样本积分得到电网能量，按时间和地域匹配碳强度。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>设备入口用传感电路采样收到的功率，再以适配器负载效率计算墙端功率或能量。</h3><p class="xnu-citation"><a href="#us20230394496a1-fig-1-wired-rx" data-reading-target="us20230394496a1-fig-1-wired-rx">图 1 · 测有线输入</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US20230394496A1/en">说明书</a>归档段 0025</p><p>应分别测适配器输入和设备入口，并单列对电池充电的流量。线程能量会漏掉外围、充电和供电转换损耗，无法代替任一端的总量。</p><p class="xnu-boundary">缺入口同步采样、适配器型号和效率曲线。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>服务接收多设备的时间、地域和估计消耗记录，再按用户给出的区域或区间汇总。</h3><p class="xnu-citation"><a href="#us20230394496a1-fig-4-merge" data-reading-target="us20230394496a1-fig-4-merge">图 4 · 接收其他设备的记录</a> · <a href="#claim-10">权利要求 10</a> · <a href="https://patents.google.com/patent/US20230394496A1/en">说明书</a>归档段 0031</p><p>跨设备聚合须按发生用电的时间与地点对齐。同一 AP 的总 CPU 能量不能说明设备何时从哪个电网取电。</p><p class="xnu-boundary">缺设备来源、地域数据、采样时间和聚合查询范围。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>Recount 报告归属能量，测点区别于设备外电入口。未找到适配器功率损耗模型或跨设备地域汇总的内核路径。</p><p class="xnu-citation"><code>power delivered to the device</code> · <code>adapter efficiency</code> · <code>carbon intensity</code> · <code>geographic region</code> · <code>recount_add_energy</code><br><code>iokit/Kernel</code> · <code>osfmk/kern</code> · <code>bsd/kern</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="boundary" class="article-section reading-chapter" aria-labelledby="boundary-title"><h2 id="boundary-title">测点在设备入口，损耗发生在更上游</h2><p>看图 1 的两条供电路径。无论有线或无线，设备侧 ADC 所见都是经过适配器和传输后到达设备的电压、电流。输入功率可以给当前设备负载，也可以经充电路径入电池。离线消耗此前已储存的电能，统计电网取能时以能量实际进入设备的时间为准。</p><p>图 3 解释如何应用效率曲线。按已识别的供电来源和样本负载得到 η，再计算 P墙 = P入/η。若设备端都为 10 W，效率为 90% 和 75% 的两条假设曲线会给 11.11 W 和 13.33 W。原文允许按有线、无线或更具体的适配器型号组织模型。原图 4 将对照图例写为 Meter，说明书正文称它是建模推得的电网侧功率。此处不把该图当作经独立插座计量验证的结果。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>设备入口用传感电路采样收到的功率，再以适配器负载效率计算墙端功率或能量。</h3><p class="xnu-citation"><a href="#us20230394496a1-fig-1-wired-rx" data-reading-target="us20230394496a1-fig-1-wired-rx">图 1 · 测有线输入</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US20230394496A1/en">说明书</a>归档段 0025</p><p>应分别测适配器输入和设备入口，并单列对电池充电的流量。线程能量会漏掉外围、充电和供电转换损耗，无法代替任一端的总量。</p><p class="xnu-boundary">缺入口同步采样、适配器型号和效率曲线。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>服务接收多设备的时间、地域和估计消耗记录，再按用户给出的区域或区间汇总。</h3><p class="xnu-citation"><a href="#us20230394496a1-fig-4-merge" data-reading-target="us20230394496a1-fig-4-merge">图 4 · 接收其他设备的记录</a> · <a href="#claim-10">权利要求 10</a> · <a href="https://patents.google.com/patent/US20230394496A1/en">说明书</a>归档段 0031</p><p>跨设备聚合须按发生用电的时间与地点对齐。同一 AP 的总 CPU 能量不能说明设备何时从哪个电网取电。</p><p class="xnu-boundary">缺设备来源、地域数据、采样时间和聚合查询范围。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>Recount 报告归属能量，测点区别于设备外电入口。未找到适配器功率损耗模型或跨设备地域汇总的内核路径。</p><p class="xnu-citation"><code>power delivered to the device</code> · <code>adapter efficiency</code> · <code>carbon intensity</code> · <code>geographic region</code> · <code>recount_add_energy</code><br><code>iokit/Kernel</code> · <code>osfmk/kern</code> · <code>bsd/kern</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="boundary" tabindex="-1" class="article-section reading-chapter" aria-labelledby="boundary-title"><h2 id="boundary-title">测点在设备入口，损耗发生在更上游</h2><p>看图 1 的两条供电路径。无论有线或无线，设备侧 ADC 所见都是经过适配器和传输后到达设备的电压、电流。输入功率可以给当前设备负载，也可以经充电路径入电池。离线消耗此前已储存的电能，统计电网取能时以能量实际进入设备的时间为准。</p><p>图 3 解释如何应用效率曲线。按已识别的供电来源和样本负载得到 η，再计算 P墙 = P入/η。若设备端都为 10 W，效率为 90% 和 75% 的两条假设曲线会给 11.11 W 和 13.33 W。原文允许按有线、无线或更具体的适配器型号组织模型。原图 4 将对照图例写为 Meter，说明书正文称它是建模推得的电网侧功率。此处不把该图当作经独立插座计量验证的结果。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -127,7 +127,7 @@
   <p class="figure-evidence">原图 3、4、5A、5B；说明书归档段 0004、0005、0008、0013、0014、0015、0020、0021、0022、0023、0024、0025、0026、0029；权利要求 1、2、3、8、9、11、12、16、17、18、19</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>适配器效率曲线</dt><dd>FIG. 3 · 321a–323a</dd></div><div><dt>机器学习拟合 / 模型参数 / 端上模型</dt><dd>FIG. 3 · 325 / 327 / 329</dd></div><div><dt>设备曲线及文献标作 Meter 的墙端对照</dt><dd>FIG. 4 · 431a–433b</dd></div><div><dt>原始功率和损耗算例</dt><dd>FIG. 5B · 543</dd></div><div><dt>适配器模型与曲线口径</dt><dd>USPTO PDF [0028]–[0031]</dd></div></dl></details>
-</figure></section><section id="slots" class="article-section reading-chapter" aria-labelledby="slots-title"><h2 id="slots-title">先积分取能，再乘对应时窗的碳强度</h2><p>图 2 左上按秒取样，先用该秒的电压、电流和模型效率换算墙端功率，再乘时间。两个 10 分钟窗口的样本分别对应 2 W 和 10 W 的设备入口功率，模型效率取 0.80 与 0.90。实际进入设备的合成能量共 2 Wh，换算墙端约 2.2685 Wh。</p><p>两个窗口的碳强度取 0.20 和 0.60 gCO₂e/Wh，先乘各自的电网能量再相加，推得 1.1944 gCO₂e。因为两段用能不相等，直接用 0.40 gCO₂e/Wh 乘总能量会得到不同的 0.9074 gCO₂e。文献原图 5B 另给约数，图 2 采用本页明确列明的时长、效率和单位。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="slots" tabindex="-1" class="article-section reading-chapter" aria-labelledby="slots-title"><h2 id="slots-title">先积分取能，再乘对应时窗的碳强度</h2><p>图 2 左上按秒取样，先用该秒的电压、电流和模型效率换算墙端功率，再乘时间。两个 10 分钟窗口的样本分别对应 2 W 和 10 W 的设备入口功率，模型效率取 0.80 与 0.90。实际进入设备的合成能量共 2 Wh，换算墙端约 2.2685 Wh。</p><p>两个窗口的碳强度取 0.20 和 0.60 gCO₂e/Wh，先乘各自的电网能量再相加，推得 1.1944 gCO₂e。因为两段用能不相等，直接用 0.40 gCO₂e/Wh 乘总能量会得到不同的 0.9074 gCO₂e。文献原图 5B 另给约数，图 2 采用本页明确列明的时长、效率和单位。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -164,7 +164,7 @@
   <p class="figure-evidence">原图 2、4、5A、5B、6；说明书归档段 0004、0005、0007、0008、0014、0015、0020、0021、0022、0023、0024、0025、0026、0027、0028、0029、0030；权利要求 1、4、6、7、8、11、12、14、15、16、17、18</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>输入量测硬件 / 计算软件与固件 / ADC</dt><dd>FIG. 5A · 541 / 542 / 508</dd></div><div><dt>说明书的另一算例</dt><dd>FIG. 5B · 543</dd></div><div><dt>设备端网况框架 / 碳强度来源</dt><dd>FIG. 6 · 652 / 654a–b</dd></div><div><dt>短窗测量、损耗估计和按较长时间段关联碳强度</dt><dd>USPTO PDF [0032]–[0036]</dd></div></dl></details>
-</figure></section><section id="report" class="article-section reading-chapter" aria-labelledby="report-title"><h2 id="report-title">汇集多设备记录时，要保留地域和时间</h2><p>图 4 左侧是碳强度数据服务，右侧是存储、筛选及查询的外部设备。设备按同地区、同时间的网侧数据估计取能对应的碳排。对多台设备聚合时，使用时间和地点条件选择记录，也要在同一个口径下比较平均排放或边际排放。</p><p>独立权利要求 1 要求设备端测量和基于适配器效率的估计，权利要求 10 针对多设备数据的接收、保存和筛选。权利要求 12 写出两层时间间隔、损耗估计及碳强度匹配。本文的分析在运行用电边界内，额外的制造或运输排放需要其他信息。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="report" tabindex="-1" class="article-section reading-chapter" aria-labelledby="report-title"><h2 id="report-title">汇集多设备记录时，要保留地域和时间</h2><p>图 4 左侧是碳强度数据服务，右侧是存储、筛选及查询的外部设备。设备按同地区、同时间的网侧数据估计取能对应的碳排。对多台设备聚合时，使用时间和地点条件选择记录，也要在同一个口径下比较平均排放或边际排放。</p><p>独立权利要求 1 要求设备端测量和基于适配器效率的估计，权利要求 10 针对多设备数据的接收、保存和筛选。权利要求 12 写出两层时间间隔、损耗估计及碳强度匹配。本文的分析在运行用电边界内，额外的制造或运输排放需要其他信息。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -202,7 +202,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">接收其他设备的记录</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>设备侧处理 / 电网数据框架 / 碳排估算</dt><dd>FIG. 6 · 651–653</dd></div><div><dt>电网数据服务 / 电网发电组合数据</dt><dd>FIG. 6 · 654a–b</dd></div><div><dt>接收服务器 / 聚合与报告</dt><dd>FIG. 6 · 655a–b</dd></div><div><dt>上报数据和按地域或时间汇总</dt><dd>USPTO PDF [0037]–[0038]</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、10、12 项；全文核对覆盖 34 个说明书归档段与 19 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -237,7 +237,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US20230394496A1#knowledge">在关系图谱中定位 US20230394496A1 →</a>

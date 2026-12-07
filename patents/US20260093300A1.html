@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20260093300A1 扩展坞如何协调设备散热和充电 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#airflow">先看风道经过设备的哪个位置</a></li><li><a href="#ownership">设备主导与扩展坞主导，控制取决于哪边的读数</a></li><li><a href="#anticipation">未来负载的线索让风扇可以提前生效</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">扩展坞用接触面风道改变设备外壳的散热条件。设备可以发出温控和充电策略，也可以只送电池状态，让扩展坞用自己测得的温度调节执行器。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>设备侧读取电池状态与自身温度，生成下发扩展坞的温控和充电策略。</h3><p class="xnu-citation"><a href="#us20260093300a1-fig-2-read" data-reading-target="us20260093300a1-fig-2-read">图 2 · 机内温度与电池状态</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US20260093300A1/en">说明书</a>归档段 0049</p><p>锁定两次试验的初始容量和是否正在充电，只改变扩展坞的风扇模式。在同一电池条件下可比较设备温度及外部供电功率，减少充电热对风扇效果的干扰。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>按同一电池的当前和最大容量得到荷电比例。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L448-L482"><code>capacityPercentRemaining</code> · L448-L482</a></p></li><li><p>用正在充电布尔值分层，避免混合不同充电条件。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L430-L434"><code>chargingKey</code> · L430-L434</a></p></li></ol></details><p class="xnu-boundary">两次属性读取未与温度同步。策略、风扇转速和充电实际功率需从设备与扩展坞的控制链路另取。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>扩展坞主导的另一实现结合设备上报的电池状态和接触区温度调节风扇与供电。</h3><p class="xnu-citation"><a href="#us20260093300a1-fig-3-battery" data-reading-target="us20260093300a1-fig-3-battery">图 3 · 电池状态经链路送入</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US20260093300A1/en">说明书</a>归档段 0053</p><p>在相同本机温度下，独立改变坞侧传感位置或环境温度，以验证坞端读数如何影响调速。必须从链路捕获电池状态到达扩展坞的时间。</p><p class="xnu-boundary">缺扩展坞传感器、设备到坞协议和策略执行记录。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>电源对象可描述同设备的电池容量与充电状态。没有发现设备到扩展坞的风扇或充电策略传递。系统紧急过温通知不包含控制量。</p><p class="xnu-citation"><code>docking station</code> · <code>fan speed</code> · <code>battery state information</code> · <code>charging policy</code> · <code>currentCapacityKey</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/pwr_mgt</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="airflow" class="article-section reading-chapter" aria-labelledby="airflow-title"><h2 id="airflow-title">先看风道经过设备的哪个位置</h2><p>图 1 的上半部从壳体孔引气，经风扇和透气接触面吹向设备背面。下半部从接触面附近吸气，再由壳体排出，是另一种实施方式。对手机或其他便携设备，改善的是外壳换热条件。磁吸帮助对齐设备与充电线圈，数据路径可用无线或有线连接。</p><p>公开申请的权利要求 1 列出透气接触面、壳体孔、风扇、磁件、线圈和连接。具体送风和抽风方向分别由权利要求 2、3 展开。制冷器属于另外的从属要求。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>设备侧读取电池状态与自身温度，生成下发扩展坞的温控和充电策略。</h3><p class="xnu-citation"><a href="#us20260093300a1-fig-2-read" data-reading-target="us20260093300a1-fig-2-read">图 2 · 机内温度与电池状态</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US20260093300A1/en">说明书</a>归档段 0049</p><p>锁定两次试验的初始容量和是否正在充电，只改变扩展坞的风扇模式。在同一电池条件下可比较设备温度及外部供电功率，减少充电热对风扇效果的干扰。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>按同一电池的当前和最大容量得到荷电比例。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L448-L482"><code>capacityPercentRemaining</code> · L448-L482</a></p></li><li><p>用正在充电布尔值分层，避免混合不同充电条件。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L430-L434"><code>chargingKey</code> · L430-L434</a></p></li></ol></details><p class="xnu-boundary">两次属性读取未与温度同步。策略、风扇转速和充电实际功率需从设备与扩展坞的控制链路另取。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>扩展坞主导的另一实现结合设备上报的电池状态和接触区温度调节风扇与供电。</h3><p class="xnu-citation"><a href="#us20260093300a1-fig-3-battery" data-reading-target="us20260093300a1-fig-3-battery">图 3 · 电池状态经链路送入</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US20260093300A1/en">说明书</a>归档段 0053</p><p>在相同本机温度下，独立改变坞侧传感位置或环境温度，以验证坞端读数如何影响调速。必须从链路捕获电池状态到达扩展坞的时间。</p><p class="xnu-boundary">缺扩展坞传感器、设备到坞协议和策略执行记录。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>电源对象可描述同设备的电池容量与充电状态。没有发现设备到扩展坞的风扇或充电策略传递。系统紧急过温通知不包含控制量。</p><p class="xnu-citation"><code>docking station</code> · <code>fan speed</code> · <code>battery state information</code> · <code>charging policy</code> · <code>currentCapacityKey</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/pwr_mgt</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="airflow" tabindex="-1" class="article-section reading-chapter" aria-labelledby="airflow-title"><h2 id="airflow-title">先看风道经过设备的哪个位置</h2><p>图 1 的上半部从壳体孔引气，经风扇和透气接触面吹向设备背面。下半部从接触面附近吸气，再由壳体排出，是另一种实施方式。对手机或其他便携设备，改善的是外壳换热条件。磁吸帮助对齐设备与充电线圈，数据路径可用无线或有线连接。</p><p>公开申请的权利要求 1 列出透气接触面、壳体孔、风扇、磁件、线圈和连接。具体送风和抽风方向分别由权利要求 2、3 展开。制冷器属于另外的从属要求。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -87,7 +87,7 @@
   <p class="figure-evidence">原图 1、2、3、4、5；说明书归档段 0007、0008、0009、0010、0011、0012、0016、0023、0024、0025、0028、0029、0030、0032、0033、0034、0035、0036、0037、0038；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00012" aria-label="原文权利要求 12">12</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>扩展坞安装头 / 设备 / 进气 / 排气</dt><dd>FIG. 3 · 312 / 320 / 330 / 332</dd></div><div><dt>壳体 / 壳体孔 / 透气接触面</dt><dd>FIG. 4 · 420 / 412 / 450</dd></div><div><dt>风扇 / 可选制冷器</dt><dd>FIG. 5 · 534 / 536</dd></div><div><dt>接触面与壳体孔、送风、抽风和制冷实施例</dt><dd>USPTO PDF ¶0040–0046</dd></div></dl></details>
-</figure></section><section id="ownership" class="article-section reading-chapter" aria-labelledby="ownership-title"><h2 id="ownership-title">设备主导与扩展坞主导，控制取决于哪边的读数</h2><p>图 2 的设备主导方案由机内温度、设备电池状态和可能的后续活动形成温控及充电策略。策略经通信通道给扩展坞，风扇控制器执行。调整电能发射量时，设备端所接收的功率会改变，充电带来的热量也可能变化。温度回到设备内部传感器供下一轮读取。</p><p>图 3 的扩展坞主导方案在接触区测温，由设备上传自己的电池状态。增加环境温度量测后，可以比较接触附近与周围的温度差。这个位置测到的是邻近温度，解释时应考虑保护壳、接触和气流。权利要求 13 与 17 分别对应两种控制责任。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="ownership" tabindex="-1" class="article-section reading-chapter" aria-labelledby="ownership-title"><h2 id="ownership-title">设备主导与扩展坞主导，控制取决于哪边的读数</h2><p>图 2 的设备主导方案由机内温度、设备电池状态和可能的后续活动形成温控及充电策略。策略经通信通道给扩展坞，风扇控制器执行。调整电能发射量时，设备端所接收的功率会改变，充电带来的热量也可能变化。温度回到设备内部传感器供下一轮读取。</p><p>图 3 的扩展坞主导方案在接触区测温，由设备上传自己的电池状态。增加环境温度量测后，可以比较接触附近与周围的温度差。这个位置测到的是邻近温度，解释时应考虑保护壳、接触和气流。权利要求 13 与 17 分别对应两种控制责任。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -176,7 +176,7 @@
   <p class="figure-evidence">原图 5、7、8；说明书归档段 0017、0018、0039、0041、0044、0045、0047、0048、0051、0052、0053、0054、0055、0056；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20260093300A1/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">电池状态经链路送入</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>扩展坞温度传感 / 扩展坞本地控制器</dt><dd>FIG. 7 · 710 / 532</dd></div><div><dt>设备电池监视器 / 数据通道 / 感应链路</dt><dd>FIG. 7 · 512 / 520 / 550</dd></div><div><dt>风扇 / 制冷器 / 功率发射</dt><dd>FIG. 7 · 534 / 536 / 540</dd></div><div><dt>扩展坞测温、设备报电池状态、执行与再测</dt><dd>FIG. 8 · 810–850</dd></div><div><dt>扩展坞主导、环境参照与重新读取反馈</dt><dd>USPTO PDF ¶0060–0064</dd></div></dl></details>
-</figure></section><section id="anticipation" class="article-section reading-chapter" aria-labelledby="anticipation-title"><h2 id="anticipation-title">未来负载的线索让风扇可以提前生效</h2><p>申请文件举例用连接游戏控制器作为后续游戏负载的线索。控制器可在新的发热到来之前提高风量，再根据温度与充电状态调整。若设备已经接近充满，示例还允许降低充电速率来减小设备内部发热。</p><p>图 4 用单热节点模型验证提前请求的时序收益：设环境温度 25 °C、初始设备温度 35 °C、等效热容 21 J/K，风扇生效前后热阻分别为 4.8 与 2.2 K/W，发热功率在第 25 s 由 3 W 跃升至 9 W，且收到请求后均需 8 s 才切换至低热阻。</p><p>提前方案在第 10 s 发起请求，对照方案待 39.5 °C 才启动。两者首次达到 42 °C 的时刻分别为第 83 s 与第 49 s，提前方案多维持了 27 s 强送风。参数均为合成输入，仅用于比较越线时机；实际系统的限频与充电调整会改变越线后轨迹。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="anticipation" tabindex="-1" class="article-section reading-chapter" aria-labelledby="anticipation-title"><h2 id="anticipation-title">未来负载的线索让风扇可以提前生效</h2><p>申请文件举例用连接游戏控制器作为后续游戏负载的线索。控制器可在新的发热到来之前提高风量，再根据温度与充电状态调整。若设备已经接近充满，示例还允许降低充电速率来减小设备内部发热。</p><p>图 4 用单热节点模型验证提前请求的时序收益：设环境温度 25 °C、初始设备温度 35 °C、等效热容 21 J/K，风扇生效前后热阻分别为 4.8 与 2.2 K/W，发热功率在第 25 s 由 3 W 跃升至 9 W，且收到请求后均需 8 s 才切换至低热阻。</p><p>提前方案在第 10 s 发起请求，对照方案待 39.5 °C 才启动。两者首次达到 42 °C 的时刻分别为第 83 s 与第 49 s，提前方案多维持了 27 s 强送风。参数均为合成输入，仅用于比较越线时机；实际系统的限频与充电调整会改变越线后轨迹。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -234,7 +234,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>设备策略电路 / 风扇 / 可选制冷器</dt><dd>FIG. 5 · 514 / 534 / 536</dd></div><div><dt>策略计算 / 扩展坞执行</dt><dd>FIG. 6 · 630 / 660</dd></div><div><dt>扩展坞测温 / 调风量和供电</dt><dd>FIG. 8 · 810 / 850</dd></div><div><dt>预计发热与控制器连接提示</dt><dd>USPTO PDF ¶0050 / 0054</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、13、17 项；全文核对覆盖 59 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -269,7 +269,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US20260093300A1#knowledge">在关系图谱中定位 US20260093300A1 →</a>

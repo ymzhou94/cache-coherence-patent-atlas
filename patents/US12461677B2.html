@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12461677B2 地址先就绪的 store 把剩余等待移出完整保留槽 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#lifetime">地址与数据完成时刻不同，保留完整条目并非始终必要</a></li><li><a href="#gates">等待多拍才值得迁移，水位、credit 与功率还能收紧条件</a></li><li><a href="#migration-picker">迁移机会是按分区轮转还是给全局最老的等待项</a></li><li><a href="#issue-picker">次级仍需竞争实际发射端口</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">完整条目先跟踪地址和数据。地址可用达到阈值、数据仍未就绪时，把剩余数据依赖移到容量更小的 store-data 条目。次级数据 ready 后再与主阵列仲裁发射，新的 load/store 可以使用释放的完整槽。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>地址先就绪而数据迟于周期门槛时，保留站可只搬入等数据的部分并释放原 full 条目。</h3><p class="xnu-citation"><a href="#us12461677b2-fig-2-transfer" data-reading-target="us12461677b2-fig-2-transfer">图 2 · 晚到数据由次级条目继续等待</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://www.lens.org/lens/patent/US_12461677_B2">说明书</a>归档段 0015</p><p>可构造地址链相同、数据生产链更长的两组 store，但吞吐还会受 store buffer、数据转发和缓存命中影响。需要观察主槽释放与数据就绪的时间关系，才能确认迁移。</p><p class="xnu-boundary">无公开的 address-ready 周期、次级 store-data 分配或主槽释放状态。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>在选用等待窗口的实施例中，store data 若在窗口内就绪便留在主保留站，免去迁移。</h3><p class="xnu-citation"><a href="#us12461677b2-fig-2-check" data-reading-target="us12461677b2-fig-2-check">图 2 · 在本次搬移前重查数据、credit 与禁止条件</a> · <a href="https://www.lens.org/lens/patent/US_12461677_B2">说明书</a>归档段 0020</p><p>修改两条依赖链的长度差可以扫描可能的门槛。周期拐点也可能来自数据旁路、同周期发射限制或调度竞争。</p><p class="xnu-boundary">XNU 的线程调度参数不提供该核内窗口值或此次取消迁移的事件。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>电源管理电路给出的信号超过功耗阈值时，实施例中的保留站停止把 store 从主阵列转入次级阵列。</h3><p class="xnu-citation"><a href="#us12461677b2-fig-2-check" data-reading-target="us12461677b2-fig-2-check">图 2 · 在本次搬移前重查数据、credit 与禁止条件</a> · <a href="#claim-6">权利要求 6</a> · <a href="https://www.lens.org/lens/patent/US_12461677_B2">说明书</a>归档段 0017</p><p>OS 功耗约束可以改变频率或核选择，但这些策略也改变源操作到达时间。未见有寄存器或调用把同一阈值交接给 LSU。</p><p class="xnu-boundary">专利 PMU 或 PMIC 到保留站的连线及门槛值未公开。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>每分区先选最老的迁移候选，再在各分区结果之间轮询，另有跨分区选全局最老的实施例。</h3><p class="xnu-citation"><a href="#us12461677b2-fig-3-local" data-reading-target="us12461677b2-fig-3-local">图 3 · 分区先本地找最老候选</a> · <a href="#claim-4">权利要求 4</a> · <a href="https://www.lens.org/lens/patent/US_12461677_B2">说明书</a>归档段 0044</p><p>程序顺序能够固定 store 的相对位置，硬件如何分区及哪一项进入过期状态还取决于运行时就绪。</p><p class="xnu-boundary">没有按分区观察迁移候选、年龄值和当前轮询指针的路径。</p></li><li id="xnu-match-5" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>发射阶段可比较次级 store-data 和主阵列候选的年龄，在次级较老时先发射。</h3><p class="xnu-citation"><a href="#us12461677b2-fig-4-arb" data-reading-target="us12461677b2-fig-4-arb">图 4 · 发射仲裁可以优待次级或比较年龄</a> · <a href="https://www.lens.org/lens/patent/US_12461677_B2">说明书</a>归档段 0048</p><p>即使知道存储按架构约束可见的顺序，也无法据此确定最先取得内部执行端口的操作。</p><p class="xnu-boundary">公开 XNU 观察不到主次级阵列各自的最老 ready 项。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开代码没有 LSU 保留站内的次级记录、年龄或 credit 读写，内存页水位服务的是不同层的回收。</p><p class="xnu-citation"><code>store-data entries</code> · <code>delinquent store</code> · <code>kill window</code> · <code>reservation station</code> · <code>credit pool</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>osfmk/kern</code></p></li><li><p>功耗和性能管理在内核中另有接口。未找到能够把功耗信号或阈值接口定位到专利所示 store 迁移仲裁的证据。</p><p class="xnu-citation"><code>store threshold</code> · <code>power information</code> · <code>PMIC</code> · <code>watermark</code> · <code>mach_clpc</code><br><code>osfmk/arm64</code> · <code>iokit/Kernel</code> · <code>osfmk/kern</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="lifetime" class="article-section reading-chapter" aria-labelledby="lifetime-title"><h2 id="lifetime-title">地址与数据完成时刻不同，保留完整条目并非始终必要</h2><p>原图 1–7 的两级条目、迁移判定及发射选择发生在 AP CPU 发射前的 LSU 保留站。原图 13 和正文给出运行 OS 与应用的 CPU，原图 14 明确列出手机。</p><p>保留站在操作发射前跟踪多项依赖。对于地址先可用的 store，等待的剩余部分主要是数据来源。原图 1 从主阵列的完整项移走该数据侧元数据，次级只需原项的一部分。此结构优化发生于寄存器源依赖跟踪，不把未就绪的数据写入内存。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>地址先就绪而数据迟于周期门槛时，保留站可只搬入等数据的部分并释放原 full 条目。</h3><p class="xnu-citation"><a href="#us12461677b2-fig-2-transfer" data-reading-target="us12461677b2-fig-2-transfer">图 2 · 晚到数据由次级条目继续等待</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://www.lens.org/lens/patent/US_12461677_B2">说明书</a>归档段 0015</p><p>可构造地址链相同、数据生产链更长的两组 store，但吞吐还会受 store buffer、数据转发和缓存命中影响。需要观察主槽释放与数据就绪的时间关系，才能确认迁移。</p><p class="xnu-boundary">无公开的 address-ready 周期、次级 store-data 分配或主槽释放状态。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>在选用等待窗口的实施例中，store data 若在窗口内就绪便留在主保留站，免去迁移。</h3><p class="xnu-citation"><a href="#us12461677b2-fig-2-check" data-reading-target="us12461677b2-fig-2-check">图 2 · 在本次搬移前重查数据、credit 与禁止条件</a> · <a href="https://www.lens.org/lens/patent/US_12461677_B2">说明书</a>归档段 0020</p><p>修改两条依赖链的长度差可以扫描可能的门槛。周期拐点也可能来自数据旁路、同周期发射限制或调度竞争。</p><p class="xnu-boundary">XNU 的线程调度参数不提供该核内窗口值或此次取消迁移的事件。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>电源管理电路给出的信号超过功耗阈值时，实施例中的保留站停止把 store 从主阵列转入次级阵列。</h3><p class="xnu-citation"><a href="#us12461677b2-fig-2-check" data-reading-target="us12461677b2-fig-2-check">图 2 · 在本次搬移前重查数据、credit 与禁止条件</a> · <a href="#claim-6">权利要求 6</a> · <a href="https://www.lens.org/lens/patent/US_12461677_B2">说明书</a>归档段 0017</p><p>OS 功耗约束可以改变频率或核选择，但这些策略也改变源操作到达时间。未见有寄存器或调用把同一阈值交接给 LSU。</p><p class="xnu-boundary">专利 PMU 或 PMIC 到保留站的连线及门槛值未公开。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>每分区先选最老的迁移候选，再在各分区结果之间轮询，另有跨分区选全局最老的实施例。</h3><p class="xnu-citation"><a href="#us12461677b2-fig-3-local" data-reading-target="us12461677b2-fig-3-local">图 3 · 分区先本地找最老候选</a> · <a href="#claim-4">权利要求 4</a> · <a href="https://www.lens.org/lens/patent/US_12461677_B2">说明书</a>归档段 0044</p><p>程序顺序能够固定 store 的相对位置，硬件如何分区及哪一项进入过期状态还取决于运行时就绪。</p><p class="xnu-boundary">没有按分区观察迁移候选、年龄值和当前轮询指针的路径。</p></li><li id="xnu-match-5" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>发射阶段可比较次级 store-data 和主阵列候选的年龄，在次级较老时先发射。</h3><p class="xnu-citation"><a href="#us12461677b2-fig-4-arb" data-reading-target="us12461677b2-fig-4-arb">图 4 · 发射仲裁可以优待次级或比较年龄</a> · <a href="https://www.lens.org/lens/patent/US_12461677_B2">说明书</a>归档段 0048</p><p>即使知道存储按架构约束可见的顺序，也无法据此确定最先取得内部执行端口的操作。</p><p class="xnu-boundary">公开 XNU 观察不到主次级阵列各自的最老 ready 项。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开代码没有 LSU 保留站内的次级记录、年龄或 credit 读写，内存页水位服务的是不同层的回收。</p><p class="xnu-citation"><code>store-data entries</code> · <code>delinquent store</code> · <code>kill window</code> · <code>reservation station</code> · <code>credit pool</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>osfmk/kern</code></p></li><li><p>功耗和性能管理在内核中另有接口。未找到能够把功耗信号或阈值接口定位到专利所示 store 迁移仲裁的证据。</p><p class="xnu-citation"><code>store threshold</code> · <code>power information</code> · <code>PMIC</code> · <code>watermark</code> · <code>mach_clpc</code><br><code>osfmk/arm64</code> · <code>iokit/Kernel</code> · <code>osfmk/kern</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="lifetime" tabindex="-1" class="article-section reading-chapter" aria-labelledby="lifetime-title"><h2 id="lifetime-title">地址与数据完成时刻不同，保留完整条目并非始终必要</h2><p>原图 1–7 的两级条目、迁移判定及发射选择发生在 AP CPU 发射前的 LSU 保留站。原图 13 和正文给出运行 OS 与应用的 CPU，原图 14 明确列出手机。</p><p>保留站在操作发射前跟踪多项依赖。对于地址先可用的 store，等待的剩余部分主要是数据来源。原图 1 从主阵列的完整项移走该数据侧元数据，次级只需原项的一部分。此结构优化发生于寄存器源依赖跟踪，不把未就绪的数据写入内存。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -83,7 +83,7 @@
   <p class="figure-evidence">原图 1、6；说明书归档段 0008、0009、0010、0011、0012、0013、0014、0015、0016、0039、0040、0041、0042；权利要求 1、7、10、14、17</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>主、次级保留阵列</dt><dd>原图 1：102、103</dd></div><div><dt>完整条目与 store-data 条目</dt><dd>原图 1：105A–D、106A–D</dd></div><div><dt>迁移触发与门控</dt><dd>原图 1：104、107、110</dd></div><div><dt>迁移方法</dt><dd>原图 6：603</dd></div></dl></details>
-</figure></section><section id="gates" class="article-section reading-chapter" aria-labelledby="gates-title"><h2 id="gates-title">等待多拍才值得迁移，水位、credit 与功率还能收紧条件</h2><p>装置独权 1 的判定是地址已可用持续阈值周期且数据未就绪。说明书实施例在地址发射后还等 kill window ，数据就绪则取消迁移。主槽有足够空位时可不迁移。次级 credit 不足时留原位置；store pair 的示例先确认两个 credit，再分两项转移。</p><p>功率限制从属权项让控制电路在系统局部功率超过阈值时阻止新迁移。它抑制的是额外内部数据移动，次级已有项的发射、主 LSU 读写和 DVFS 分别由对应机制管理。独权 7、14 主要限定从完整项向保存信息子集的次级项转移；详细阈值选择在各自从属权项出现。</p><p>在抽象元数据位预算、发射宽度和五组输入就绪事件相同的保留站模型中，单源占 20%、部分 store 数据额外延后 60 周期时，全宽主阵列改成主加次级存储后，因头部操作等空槽而停顿的平均周期数从 2061.8 降至 895.2。两者到达至发射的 p95 都是 67 周期，次级迁移减少主槽占用，但不缩短输入中已经设定的数据就绪时间。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="gates" tabindex="-1" class="article-section reading-chapter" aria-labelledby="gates-title"><h2 id="gates-title">等待多拍才值得迁移，水位、credit 与功率还能收紧条件</h2><p>装置独权 1 的判定是地址已可用持续阈值周期且数据未就绪。说明书实施例在地址发射后还等 kill window ，数据就绪则取消迁移。主槽有足够空位时可不迁移。次级 credit 不足时留原位置；store pair 的示例先确认两个 credit，再分两项转移。</p><p>功率限制从属权项让控制电路在系统局部功率超过阈值时阻止新迁移。它抑制的是额外内部数据移动，次级已有项的发射、主 LSU 读写和 DVFS 分别由对应机制管理。独权 7、14 主要限定从完整项向保存信息子集的次级项转移；详细阈值选择在各自从属权项出现。</p><p>在抽象元数据位预算、发射宽度和五组输入就绪事件相同的保留站模型中，单源占 20%、部分 store 数据额外延后 60 周期时，全宽主阵列改成主加次级存储后，因头部操作等空槽而停顿的平均周期数从 2061.8 降至 895.2。两者到达至发射的 p95 都是 67 周期，次级迁移减少主槽占用，但不缩短输入中已经设定的数据就绪时间。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -121,7 +121,7 @@
   <p class="figure-evidence">原图 1、6；说明书归档段 0014、0015、0016、0017、0018、0019、0020、0021、0040、0045、0046；权利要求 1、2、6、8、10、13、15、17、20</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">晚到数据由次级条目继续等待</a> · <a href="#xnu-match-2">在本次搬移前重查数据、credit 与禁止条件</a> · <a href="#xnu-match-3">在本次搬移前重查数据、credit 与禁止条件</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>地址发射后的窗口、主槽水位</dt><dd>原图 1：112、111</dd></div><div><dt>次级可用容量</dt><dd>原图 1：credit pool 110</dd></div><div><dt>功率输入</dt><dd>原图 1：108</dd></div></dl></details>
-</figure></section><section id="migration-picker" class="article-section reading-chapter" aria-labelledby="migration-picker-title"><h2 id="migration-picker-title">迁移机会是按分区轮转还是给全局最老的等待项</h2><p>原图 2 先各分区选最老的迁移候选，再由第二层 MUX 按 round-robin 选中一路。原图 3 跨分区直接选全局最老。前者有让不同分区轮流进展的机会，后者按年龄更直接；实现需比较跨组路径、扇入和传输持续性。两者都是等待数据的 store 之间的选择。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="migration-picker" tabindex="-1" class="article-section reading-chapter" aria-labelledby="migration-picker-title"><h2 id="migration-picker-title">迁移机会是按分区轮转还是给全局最老的等待项</h2><p>原图 2 先各分区选最老的迁移候选，再由第二层 MUX 按 round-robin 选中一路。原图 3 跨分区直接选全局最老。前者有让不同分区轮流进展的机会，后者按年龄更直接；实现需比较跨组路径、扇入和传输持续性。两者都是等待数据的 store 之间的选择。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -156,7 +156,7 @@
   <p class="figure-evidence">原图 2、3、6；说明书归档段 0022、0023、0024、0025、0026、0027、0028、0029、0043、0044、0045；权利要求 2、3、4、5、8、9、11、12、15、16、18、19</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-4">分区先本地找最老候选</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>分区选择 MUX 与跨区 MUX</dt><dd>原图 2：202–205</dd></div><div><dt>跨分区选择</dt><dd>原图 3：302</dd></div><div><dt>次级存储入口</dt><dd>原图 2、3：103</dd></div></dl></details>
-</figure></section><section id="issue-picker" class="article-section reading-chapter" aria-labelledby="issue-picker-title"><h2 id="issue-picker-title">次级仍需竞争实际发射端口</h2><p>原图 4 让唯一次级选择与一个主分区竞争，其他主分区可以独立发射。原图 5 在主、次阵列间按分区安排配对 MUX。说明书还把比较实际年龄作为选择办法。因此迁移能改善主槽可用性，端到端 store 吞吐量还要看次级等待、两边 ready 分布以及共享端口。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="issue-picker" tabindex="-1" class="article-section reading-chapter" aria-labelledby="issue-picker-title"><h2 id="issue-picker-title">次级仍需竞争实际发射端口</h2><p>原图 4 让唯一次级选择与一个主分区竞争，其他主分区可以独立发射。原图 5 在主、次阵列间按分区安排配对 MUX。说明书还把比较实际年龄作为选择办法。因此迁移能改善主槽可用性，端到端 store 吞吐量还要看次级等待、两边 ready 分布以及共享端口。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -190,7 +190,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-5">发射仲裁可以优待次级或比较年龄</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>整体次级候选与一支主候选仲裁</dt><dd>原图 4：404、405、406</dd></div><div><dt>按分区分别仲裁</dt><dd>原图 5：503–511</dd></div><div><dt>跨阵列依年龄发射</dt><dd>原图 7：702、703</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、7、14 项；全文核对覆盖 137 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -225,7 +225,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12461677B2#knowledge">在关系图谱中定位 US12461677B2 →</a>

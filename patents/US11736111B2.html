@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11736111B2 为什么检测卸载上冲，可以在振铃下冲前延长时钟周期 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#sensor">参考 VCO 和复制延迟链的供电不同，调谐电压相同</a></li><li><a href="#release">负载电流骤减时，为什么先观察到电压上冲</a></li><li><a href="#threshold">门槛找快速异常，低负载线改善持续高负载电压</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">受测轨与低噪声参考分别给两条延迟链供电，检测器比较相位，或使用多个门槛观察 VDD 变化。负载骤减先触发上冲，随后可能振铃下冲。控制器用上冲作为预警，在风险段给受影响逻辑加长时钟周期。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>比较受测轨与参考轨上两种 VCO 的信号，以识别满足条件的供电变化。</h3><p class="xnu-citation"><a href="#us11736111b2-fig-1-phase" data-reading-target="us11736111b2-fig-1-phase">图 1 · 相位比较器</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11736111B2/en">说明书</a>归档段 0054</p><p>同一负载变化下同时比较两路 VCO 相位与受保护时钟。确认上冲是否先触发保护，还需对齐后续振铃最低点与拉长的第一个周期。</p><p class="xnu-boundary">缺少参考与受测轨、相位差比较、供电事件判定及实际时钟边沿。CPU 的累计周期无法定位单次保护。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>另一感测路径用另一电源产生多个电压门槛，并根据越界序列发出保护请求。</h3><p class="xnu-citation"><a href="#fig-3-threshold" data-reading-target="fig-3-threshold">表 3 · 多级电压比较器</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US11736111B2/en">说明书</a>归档段 0048</p><p>在相同最低电压但不同下跌斜率的波形下，比较各门槛比较器先后触发及保护窗口。这个观测须区分双 VCO 路径与多门槛判定。</p><p class="xnu-boundary">需每级门槛、比较位序列和时钟响应，当前源码没有采样字段。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>找不到两路 VCO 的相位差、供电变化阈值或拉长时钟周期的动作。PerfControl 计数变化也可能来自负载切换、普通 DVFS 或执行停顿。</p><p class="xnu-citation"><code>voltage-controlled oscillator</code> · <code>threshold supply voltage change</code> · <code>clock cycle time</code> · <code>phase difference</code> · <code>mt_perfcontrol</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="sensor" class="article-section reading-chapter" aria-labelledby="sensor-title"><h2 id="sensor-title">参考 VCO 和复制延迟链的供电不同，调谐电压相同</h2><p>图 1 的参考 PLL VCO 和复制延迟链都有受共用调谐电压控制的延迟单元。参考侧走更安静的电源，复制链则走和受保护逻辑相关的供电。受测轨快速变化时，复制链的传播延迟改变。相位比较把这种变化从共用调谐量中区分出来，输出供电事件供控制逻辑使用。</p><p>从参考 VCO 到选择器的线表示可注入参考边沿；复制链输出也可反馈到选择器。多次传播可累积相位偏差，提高分辨率。设计时要检查相位积累所用的时间、两链失配和跟踪反馈的带宽。独立权利要求 1、10、14 要求比较两个 VCO 输出，从属权利要求 8、16 写出多次传播。图 1 用原图 6 的具体实现解释选路。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>比较受测轨与参考轨上两种 VCO 的信号，以识别满足条件的供电变化。</h3><p class="xnu-citation"><a href="#us11736111b2-fig-1-phase" data-reading-target="us11736111b2-fig-1-phase">图 1 · 相位比较器</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11736111B2/en">说明书</a>归档段 0054</p><p>同一负载变化下同时比较两路 VCO 相位与受保护时钟。确认上冲是否先触发保护，还需对齐后续振铃最低点与拉长的第一个周期。</p><p class="xnu-boundary">缺少参考与受测轨、相位差比较、供电事件判定及实际时钟边沿。CPU 的累计周期无法定位单次保护。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>另一感测路径用另一电源产生多个电压门槛，并根据越界序列发出保护请求。</h3><p class="xnu-citation"><a href="#fig-3-threshold" data-reading-target="fig-3-threshold">表 3 · 多级电压比较器</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US11736111B2/en">说明书</a>归档段 0048</p><p>在相同最低电压但不同下跌斜率的波形下，比较各门槛比较器先后触发及保护窗口。这个观测须区分双 VCO 路径与多门槛判定。</p><p class="xnu-boundary">需每级门槛、比较位序列和时钟响应，当前源码没有采样字段。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>找不到两路 VCO 的相位差、供电变化阈值或拉长时钟周期的动作。PerfControl 计数变化也可能来自负载切换、普通 DVFS 或执行停顿。</p><p class="xnu-citation"><code>voltage-controlled oscillator</code> · <code>threshold supply voltage change</code> · <code>clock cycle time</code> · <code>phase difference</code> · <code>mt_perfcontrol</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="sensor" tabindex="-1" class="article-section reading-chapter" aria-labelledby="sensor-title"><h2 id="sensor-title">参考 VCO 和复制延迟链的供电不同，调谐电压相同</h2><p>图 1 的参考 PLL VCO 和复制延迟链都有受共用调谐电压控制的延迟单元。参考侧走更安静的电源，复制链则走和受保护逻辑相关的供电。受测轨快速变化时，复制链的传播延迟改变。相位比较把这种变化从共用调谐量中区分出来，输出供电事件供控制逻辑使用。</p><p>从参考 VCO 到选择器的线表示可注入参考边沿；复制链输出也可反馈到选择器。多次传播可累积相位偏差，提高分辨率。设计时要检查相位积累所用的时间、两链失配和跟踪反馈的带宽。独立权利要求 1、10、14 要求比较两个 VCO 输出，从属权利要求 8、16 写出多次传播。图 1 用原图 6 的具体实现解释选路。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -100,7 +100,7 @@
   <p class="figure-evidence">原图 1、2、6、9；说明书归档段 0005、0029、0033、0034、0054、0055、0056、0057、0058、0069、0070；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">相位比较器</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>参考 PLL VCO</dt><dd>610</dd></div><div><dt>低噪声参考电源</dt><dd>620</dd></div><div><dt>共用调谐电压</dt><dd>630</dd></div><div><dt>受测供电轨</dt><dd>640</dd></div><div><dt>受测轨复制延迟链</dt><dd>670</dd></div><div><dt>相位比较器</dt><dd>650</dd></div><div><dt>反馈控制电路</dt><dd>660</dd></div><div><dt>边沿选择器</dt><dd>695</dd></div><div><dt>可调时钟电路</dt><dd>110</dd></div></dl></details>
-</figure></section><section id="release" class="article-section reading-chapter" aria-labelledby="release-title"><h2 id="release-title">负载电流骤减时，为什么先观察到电压上冲</h2><p>图 2 对齐原图 3A 和 3B。此前负载增加引发两段电压下探。负载电流突然下降时，电源调节来不及同步变化，受测轨电压上升。随后配电网络振铃，电压可下冲到原高负载电压以下。上冲若满足门槛，可以早于下一次下冲触发控制。</p><p>权利要求 5 要求在卸载引起的低电压振铃前延长周期。图 2 的保护窗取自这一时序要求，没有给开关阶段填固定拍数。应量上冲满足门槛至时钟生效的延迟，以及下一电压谷值出现的时刻。周期加长能留出更多关键路径传播时间。某些实现还会改变负载电流并减轻振铃幅度，是否实际减小要用同一测点的波形验证。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="release" tabindex="-1" class="article-section reading-chapter" aria-labelledby="release-title"><h2 id="release-title">负载电流骤减时，为什么先观察到电压上冲</h2><p>图 2 对齐原图 3A 和 3B。此前负载增加引发两段电压下探。负载电流突然下降时，电源调节来不及同步变化，受测轨电压上升。随后配电网络振铃，电压可下冲到原高负载电压以下。上冲若满足门槛，可以早于下一次下冲触发控制。</p><p>权利要求 5 要求在卸载引起的低电压振铃前延长周期。图 2 的保护窗取自这一时序要求，没有给开关阶段填固定拍数。应量上冲满足门槛至时钟生效的延迟，以及下一电压谷值出现的时刻。周期加长能留出更多关键路径传播时间。某些实现还会改变负载电流并减轻振铃幅度，是否实际减小要用同一测点的波形验证。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -146,7 +146,7 @@
   <p class="figure-evidence">原图 3A、3B、9；说明书归档段 0003、0006、0037、0038、0039、0040、0041、0042、0069、0070、0071、0072；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11736111B2/en#CLM-00010" aria-label="原文权利要求 10">10</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>次序相邻的电压下探</dt><dd>310 / 320</dd></div><div><dt>卸载后上冲</dt><dd>330</dd></div><div><dt>卸载后振铃下冲</dt><dd>340</dd></div><div><dt>卸载电流下降</dt><dd>360</dd></div><div><dt>提高时钟周期</dt><dd>930</dd></div></dl></details>
-</figure></section><section id="threshold" class="article-section reading-chapter" aria-labelledby="threshold-title"><h2 id="threshold-title">门槛找快速异常，低负载线改善持续高负载电压</h2><p>表 3 对照原图 4 的高通和低通路径，它们把快速扰动与持续下探交给不同门限。图 4 把独立权利要求 17 的多级测点展开。电阻梯用另一供电生成多个参考，各比较器量同一受测 VDD。跨周期记录参考被越过的先后，可判断一段上升或下降变化。相邻参考间距和采样周期共同限制斜率分辨率。</p><p>图 5 对照相同高负载下的模式 A 与 B。模式 B 把供电的负载线斜率调小（low load line），例如允许在持续高电流下缓慢使用更多供电相。原图的高负载平均值从约 Vc 回升到约 Vb；同时仍有更大的快速尖峰。说明书披露用这些感测手段检测快速变化，再用图 2 的可调时钟路径处理它的时序影响。</p><p>评估这一组合时，可同时记录受测轨的高负载平均电压、瞬态峰谷和相应时钟周期。平均抬升表明持续高负载的供电余量有改善；是否能缩小电压余量还要看关键路径实际经历的最小电压和增加的周期裕量。低负载线模式由说明书举例，权利要求 7 另写事件响应中的供电电流能力。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="threshold" tabindex="-1" class="article-section reading-chapter" aria-labelledby="threshold-title"><h2 id="threshold-title">门槛找快速异常，低负载线改善持续高负载电压</h2><p>表 3 对照原图 4 的高通和低通路径，它们把快速扰动与持续下探交给不同门限。图 4 把独立权利要求 17 的多级测点展开。电阻梯用另一供电生成多个参考，各比较器量同一受测 VDD。跨周期记录参考被越过的先后，可判断一段上升或下降变化。相邻参考间距和采样周期共同限制斜率分辨率。</p><p>图 5 对照相同高负载下的模式 A 与 B。模式 B 把供电的负载线斜率调小（low load line），例如允许在持续高电流下缓慢使用更多供电相。原图的高负载平均值从约 Vc 回升到约 Vb；同时仍有更大的快速尖峰。说明书披露用这些感测手段检测快速变化，再用图 2 的可调时钟路径处理它的时序影响。</p><p>评估这一组合时，可同时记录受测轨的高负载平均电压、瞬态峰谷和相应时钟周期。平均抬升表明持续高负载的供电余量有改善；是否能缩小电压余量还要看关键路径实际经历的最小电压和增加的周期裕量。低负载线模式由说明书举例，权利要求 7 另写事件响应中的供电电流能力。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -252,7 +252,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>电源管理单元 PMU / 支持高负载模式的电源</dt><dd>FIG. 7 · 120 / 730</dd></div><div><dt>可调时钟电路</dt><dd>FIG. 7 · 110</dd></div><div><dt>模式 A 常规供电波形</dt><dd>FIG. 8 · 810</dd></div><div><dt>模式 B 低负载线供电波形</dt><dd>FIG. 8 · 820</dd></div><div><dt>轻负载电压参考 / 模式 B 平均 / 模式 A 平均</dt><dd>FIG. 8 · Va / Vb / Vc</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、10、14、17 项；全文核对覆盖 92 个说明书归档段与 21 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -294,7 +294,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11736111B2#knowledge">在关系图谱中定位 US11736111B2 →</a>

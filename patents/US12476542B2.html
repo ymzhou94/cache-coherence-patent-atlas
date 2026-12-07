@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12476542B2 多相稳压器如何用电压变化率切换控制环 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#shared-rail">选择器改接的是逐相控制信号</a></li><li><a href="#handover">越界、回到范围和交回对应三个时刻</a></li><li><a href="#phase-pulse">相内 PWM 等下一拍时，额外脉冲从哪里进入</a></li><li><a href="#profiling">触发频繁时怎样调整下一轮的判定边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">模数转换器（ADC）把主稳压轨的同一批样本送给两个控制环。变化率检测器判定轨电压变化率越界后，置位检测信号 SR_Det。每相的选择器因此改接变化率环，功率级和电感仍接在原稳压轨上。回到范围后可交回误差环，图 3D 的实施例允许经过一段保持时间再交回。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>相邻 ADC 样本求轨压变化率，越界时让第二套控制信号驱动这些功率相。</h3><p class="xnu-citation"><a href="#us12476542b2-fig-1-slope" data-reading-target="us12476542b2-fig-1-slope">图 1 · 变化率检测器</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12476542B2/en">说明书</a>归档段 0037</p><p>同一绝对轨压下用不同行进斜率触发，检查切换是否依赖变化率。需要比较各相 PWM 或脉冲输出，并对齐选择器状态。</p><p class="xnu-boundary">缺轨压样本的周期与值、dV/dt 阈值、两环选择和各相脉冲。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>统计控制环切换次数，并据此修改后续变化率检测范围。</h3><p class="xnu-citation"><a href="#us12476542b2-fig-4-threshold" data-reading-target="us12476542b2-fig-4-threshold">图 4 · 阈值参数回送</a> · <a href="#claim-4">权利要求 4</a> · <a href="https://patents.google.com/patent/US12476542B2/en">说明书</a>归档段 0044</p><p>控制峰值与单次边沿形态，只改变负载跳变频率，检查阈值是否在统计窗口结束后改变。</p><p class="xnu-boundary">缺触发次数、窗口期限及更新后的门槛值。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到 PMIC 的轨压数字样本、变化率阈值和选择器接口。mach_continuous_time 与这些数字采样没有统一的公开事件对应。</p><p class="xnu-citation"><code>slew rate detection</code> · <code>plurality of digital samples</code> · <code>selection circuit</code> · <code>rate of change</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="shared-rail" class="article-section reading-chapter" aria-labelledby="shared-rail-title"><h2 id="shared-rail-title">选择器改接的是逐相控制信号</h2><p>在图 1B 中，输出轨经模数转换器采样。误差控制环比较轨电压与参考值，生成各相的常规控制量。变化率检测器对同一批样本做相邻差分，也可在多点上求平均。图 3B 展开了这个计算路径。</p><p>变化率比较器向逐相选择器发 SR_Det，同时将比较结果送给瞬态控制逻辑。该逻辑生成第二组逐相控制信号。选择器切换后，仍由原来的功率相通过本相电感向同一稳压轨注入电流。沿图 1 的三类线，可分别找到电压测量、控制信号和实际供电路径。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>相邻 ADC 样本求轨压变化率，越界时让第二套控制信号驱动这些功率相。</h3><p class="xnu-citation"><a href="#us12476542b2-fig-1-slope" data-reading-target="us12476542b2-fig-1-slope">图 1 · 变化率检测器</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12476542B2/en">说明书</a>归档段 0037</p><p>同一绝对轨压下用不同行进斜率触发，检查切换是否依赖变化率。需要比较各相 PWM 或脉冲输出，并对齐选择器状态。</p><p class="xnu-boundary">缺轨压样本的周期与值、dV/dt 阈值、两环选择和各相脉冲。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>统计控制环切换次数，并据此修改后续变化率检测范围。</h3><p class="xnu-citation"><a href="#us12476542b2-fig-4-threshold" data-reading-target="us12476542b2-fig-4-threshold">图 4 · 阈值参数回送</a> · <a href="#claim-4">权利要求 4</a> · <a href="https://patents.google.com/patent/US12476542B2/en">说明书</a>归档段 0044</p><p>控制峰值与单次边沿形态，只改变负载跳变频率，检查阈值是否在统计窗口结束后改变。</p><p class="xnu-boundary">缺触发次数、窗口期限及更新后的门槛值。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到 PMIC 的轨压数字样本、变化率阈值和选择器接口。mach_continuous_time 与这些数字采样没有统一的公开事件对应。</p><p class="xnu-citation"><code>slew rate detection</code> · <code>plurality of digital samples</code> · <code>selection circuit</code> · <code>rate of change</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="shared-rail" tabindex="-1" class="article-section reading-chapter" aria-labelledby="shared-rail-title"><h2 id="shared-rail-title">选择器改接的是逐相控制信号</h2><p>在图 1B 中，输出轨经模数转换器采样。误差控制环比较轨电压与参考值，生成各相的常规控制量。变化率检测器对同一批样本做相邻差分，也可在多点上求平均。图 3B 展开了这个计算路径。</p><p>变化率比较器向逐相选择器发 SR_Det，同时将比较结果送给瞬态控制逻辑。该逻辑生成第二组逐相控制信号。选择器切换后，仍由原来的功率相通过本相电感向同一稳压轨注入电流。沿图 1 的三类线，可分别找到电压测量、控制信号和实际供电路径。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -92,7 +92,7 @@
   <p class="figure-evidence">原图 1B、3A、3B；说明书归档段 0030、0032、0033、0034、0035、0036、0037、0054、0056、0061、0062、0063、0064、0065；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">变化率检测器</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">14 项</span></summary><dl><div><dt>模数转换器</dt><dd>104</dd></div><div><dt>主稳压轨</dt><dd>105</dd></div><div><dt>电压样本</dt><dd>107</dd></div><div><dt>误差控制环</dt><dd>101</dd></div><div><dt>变化率检测器</dt><dd>121</dd></div><div><dt>样本寄存器</dt><dd>323</dd></div><div><dt>变化率计算器</dt><dd>325</dd></div><div><dt>变化率比较器</dt><dd>327</dd></div><div><dt>瞬态控制逻辑</dt><dd>321</dd></div><div><dt>逐相控制选择器</dt><dd>128、129</dd></div><div><dt>功率相</dt><dd>102、103</dd></div><div><dt>各相电感</dt><dd>108、109</dd></div><div><dt>SR_Det</dt><dd>341</dd></div><div><dt>相内控制选择信号</dt><dd>345</dd></div></dl></details>
-</figure></section><section id="handover" class="article-section reading-chapter" aria-labelledby="handover-title"><h2 id="handover-title">越界、回到范围和交回对应三个时刻</h2><p>图 3D 的纵轴是轨电压变化率。越过上阈值或跌破下阈值都会触发同一个 SR_Det，极性决定第二控制环是倾向于减流还是补流。图 2 把两次越界与控制源画在同一条事件轴。回到范围之后，部分实施例让第二环继续控制一段时间。图中间距只表示事件顺序。</p><p>下降过快时，可以在有闲置相时打开额外的相，或增加脉宽调制（PWM）占空比。上升过快时，可以关闭活跃相或降低脉冲频率调制（PFM）的开关频率。表 3 把这些从属项与说明书举例分开。要量化瞬态电压下探（droop）或过冲，还需记录主稳压轨的电压最低点或最高点。变化率回到范围时，轨电压仍可能偏离目标。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="handover" tabindex="-1" class="article-section reading-chapter" aria-labelledby="handover-title"><h2 id="handover-title">越界、回到范围和交回对应三个时刻</h2><p>图 3D 的纵轴是轨电压变化率。越过上阈值或跌破下阈值都会触发同一个 SR_Det，极性决定第二控制环是倾向于减流还是补流。图 2 把两次越界与控制源画在同一条事件轴。回到范围之后，部分实施例让第二环继续控制一段时间。图中间距只表示事件顺序。</p><p>下降过快时，可以在有闲置相时打开额外的相，或增加脉宽调制（PWM）占空比。上升过快时，可以关闭活跃相或降低脉冲频率调制（PFM）的开关频率。表 3 把这些从属项与说明书举例分开。要量化瞬态电压下探（droop）或过冲，还需记录主稳压轨的电压最低点或最高点。变化率回到范围时，轨电压仍可能偏离目标。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -188,7 +188,7 @@
   <p class="figure-evidence">原图 1B、3D、6B；说明书归档段 0037、0038、0039、0040、0041、0070、0071、0095；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>变化率检测器</dt><dd>121</dd></div><div><dt>功率相</dt><dd>102、103</dd></div></dl></details>
-</figure></section><section id="phase-pulse" class="article-section reading-chapter" aria-labelledby="phase-pulse-title"><h2 id="phase-pulse-title">相内 PWM 等下一拍时，额外脉冲从哪里进入</h2><p>常规 PWM 由本相时钟置位，电感电流的感测量达到目标后复位 SR 锁存器。一旦复位，常规路径要等下一次相时钟才能开始新的导通脉冲。原图 5 加入相内选择器，让直接脉冲和锁存输出共用同一个栅极驱动器。</p><p>原图 7 用绝对轨电压决定何时补发脉冲。轨电压低于下阈值时可按查表结果给一相或多相补发脉冲，帮助处于相初始化期间的稳压轨。若轨电压超过上阈值，也可通过额外脉冲让开关节点放电。这个实施例的判定量与图 2 比较的 dV/dt 不同。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="phase-pulse" tabindex="-1" class="article-section reading-chapter" aria-labelledby="phase-pulse-title"><h2 id="phase-pulse-title">相内 PWM 等下一拍时，额外脉冲从哪里进入</h2><p>常规 PWM 由本相时钟置位，电感电流的感测量达到目标后复位 SR 锁存器。一旦复位，常规路径要等下一次相时钟才能开始新的导通脉冲。原图 5 加入相内选择器，让直接脉冲和锁存输出共用同一个栅极驱动器。</p><p>原图 7 用绝对轨电压决定何时补发脉冲。轨电压低于下阈值时可按查表结果给一相或多相补发脉冲，帮助处于相初始化期间的稳压轨。若轨电压超过上阈值，也可通过额外脉冲让开关节点放电。这个实施例的判定量与图 2 比较的 dV/dt 不同。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -244,7 +244,7 @@
   <p class="figure-evidence">原图 3A、4、5、7；说明书归档段 0058、0072、0073、0074、0076、0077、0081、0082、0083、0084、0089、0090、0098、0099、0100、0101、0102；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12476542B2/en#CLM-00001" aria-label="原文权利要求 1">1</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">11 项</span></summary><dl><div><dt>稳压轨</dt><dd>105</dd></div><div><dt>额外脉冲查表数据</dt><dd>302</dd></div><div><dt>本相基准时钟</dt><dd>310</dd></div><div><dt>直接脉冲信号</dt><dd>314</dd></div><div><dt>相内选择信号</dt><dd>315</dd></div><div><dt>SR 锁存器</dt><dd>501</dd></div><div><dt>电流比较器</dt><dd>502</dd></div><div><dt>栅极驱动缓冲</dt><dd>503–506</dd></div><div><dt>低侧和高侧功率开关</dt><dd>507／508</dd></div><div><dt>输出电感</dt><dd>509</dd></div><div><dt>相内多路选择器</dt><dd>513</dd></div></dl></details>
-</figure></section><section id="profiling" class="article-section reading-chapter" aria-labelledby="profiling-title"><h2 id="profiling-title">触发频繁时怎样调整下一轮的判定边界</h2><p>图 3C 中，计时器给出统计窗口，事件计数器记录窗口内的 SR_Det 置位次数。触发率计算器用该窗口计数求触发率。参数选择电路根据触发率查表，向变化率比较器回送新阈值。下一次越界判断会采用更新后的边界。</p><p>应用到负载阶跃测试时，分别记录负载变化、采样判定、SR_Det 置位、选择器切换和首个功率相动作。固定负载阶跃后改变采样相位或门限，可以观察纹波是否让触发次数上升，再用轨电压最低值和恢复时间判断切换是否有益。专利没有给出固定的采样间隔、门限值或恢复时间。权利要求 4、15、20 单独限定触发率反馈。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="profiling" tabindex="-1" class="article-section reading-chapter" aria-labelledby="profiling-title"><h2 id="profiling-title">触发频繁时怎样调整下一轮的判定边界</h2><p>图 3C 中，计时器给出统计窗口，事件计数器记录窗口内的 SR_Det 置位次数。触发率计算器用该窗口计数求触发率。参数选择电路根据触发率查表，向变化率比较器回送新阈值。下一次越界判断会采用更新后的边界。</p><p>应用到负载阶跃测试时，分别记录负载变化、采样判定、SR_Det 置位、选择器切换和首个功率相动作。固定负载阶跃后改变采样相位或门限，可以观察纹波是否让触发次数上升，再用轨电压最低值和恢复时间判断切换是否有益。专利没有给出固定的采样间隔、门限值或恢复时间。权利要求 4、15、20 单独限定触发率反馈。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -282,7 +282,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">阈值参数回送</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">10 项</span></summary><dl><div><dt>变化率比较器</dt><dd>327</dd></div><div><dt>触发率统计电路</dt><dd>123</dd></div><div><dt>触发事件计数器</dt><dd>363</dd></div><div><dt>统计窗口计时器</dt><dd>364</dd></div><div><dt>触发率计算器</dt><dd>365</dd></div><div><dt>窗口触发率</dt><dd>368</dd></div><div><dt>参数选择电路</dt><dd>124</dd></div><div><dt>参数选择器</dt><dd>371</dd></div><div><dt>参数表</dt><dd>372</dd></div><div><dt>阈值参数回送</dt><dd>375</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、12、18 项；全文核对覆盖 112 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -317,7 +317,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12476542B2#knowledge">在关系图谱中定位 US12476542B2 →</a>

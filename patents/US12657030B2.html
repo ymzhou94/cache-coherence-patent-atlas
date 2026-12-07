@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12657030B2 在指令缓存中保存条件指令的偏向预测 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#stage">把偏向分类放到指令缓存回填，把当次预测留到取指</a></li><li><a href="#training-to-fill">偏向表更新和缓存获得新编码是两个事件</a></li><li><a href="#encoding">缓存条目如何把回填时的偏向交给取指</a></li><li><a href="#states">第一次执行建立偏向，反向一次后退回常规预测</a></li><li><a href="#recovery">两级仲裁如何安排一次偏向误判的恢复</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">回填指令缓存时，偏向预测器按指令 PC 查询历史结果，取指前端在缓存条目中保存偏向信息。后续取指可以沿缓存给出的预测方向走。执行流水线仍求实际条件，发现改向时重定向，并把该偏向表项改为未认定偏向。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>遇到已有偏向预测的条件指令时，取指译码电路可在缓存行里附加偏向字段，也可将它嵌入缓存内部编码。</h3><p class="xnu-citation"><a href="#us12657030b2-fig-2-put" data-reading-target="us12657030b2-fig-2-put">图 2 · 写入指令及偏向信息</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US12657030B2">说明书</a>归档段 0042</p><p>软件写入的机器码与缓存内部编码处于不同阶段。XNU 的 PoU 路径只控制新字节何时对取指可见，无法读取缓存内部的偏向字段。</p><p class="xnu-boundary">要证实路径，需区分回填机器码、缓存中的表示和译码消费的偏向信息。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>表内原状态为单向偏向时，一次反向执行可令其转至说明书中的 11，之后等待重置。</h3><p class="xnu-citation"><a href="#us12657030b2-fig-4-unbiased" data-reading-target="us12657030b2-fig-4-unbiased">图 4 · 11｜未认定偏向</a> · <a href="#claim-5">权利要求 5</a> · <a href="https://eureka.patsnap.com/patent/US12657030B2">说明书</a>归档段 0039</p><p>在同一 PC 制造反向结果，可以看到程序级误预测变化。公开代码没有将表项重新置 00 的针对性入口，也无法判明 11 是否被转入。</p><p class="xnu-boundary">需要单条条件指令的状态变化或偏向预测器与动态预测器的选择信号。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>多个无重定向端口的流水线同时收到条件误判时，先选一笔送有重定向能力的流水线重执行。</h3><p class="xnu-citation"><a href="#us12657030b2-fig-5-selreplay" data-reading-target="us12657030b2-fig-5-selreplay">图 5 · 重执行仲裁</a> · <a href="https://eureka.patsnap.com/patent/US12657030B2">说明书</a>归档段 0064</p><p>KPC 可累计误预测次数，不能确定误判来自哪条执行路径以及进入了哪次重执行仲裁。</p><p class="xnu-boundary">识别此分支需以程序顺序关联误判、重执行和最终重定向。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>PoU 路径发布架构机器码，没有读取回填时的偏向元数据。公开分支误预测事件无法识别偏向表项、未认定状态或恢复端口。</p><p class="xnu-citation"><code>bias table</code> · <code>bias prediction</code> · <code>conditional instruction</code> · <code>recode</code> · <code>InvalidatePoU_IcacheRegion</code> · <code>BRANCH_MISPRED</code><br><code>osfmk/arm64/caches_asm.s</code> · <code>osfmk/arm64/cpc_arm64_events.c</code> · <code>osfmk/arm64/kpc.c</code> · <code>osfmk/arm/pmap/pmap.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="stage" class="article-section reading-chapter" aria-labelledby="stage-title"><h2 id="stage-title">把偏向分类放到指令缓存回填，把当次预测留到取指</h2><p>原图 1 中，回填电路从下一级缓存或内存得到指令字，偏向预测器依据条件指令 PC 查偏向表。图 1 的上行把偏向编码写进指令缓存。已在缓存里的指令可直接取出，无需再走一次回填。如果该指令无有效偏向，取指电路可调用常规方向预测器，例如由不同历史长度的表组成的 TAGE。</p><p>偏向表说明一条指令倾向一直为真或一直为假，常规预测器只预测本次真假。对已经带偏向信息的指令，说明书允许跳过后级预测器，也允许做预测后再忽略其输出。第二种实现仍占用后级预测表读取。独立权项 1、8、15 写的是缓存编码，第 7、14 项才进一步限定回填预测和取指预测分别发生在哪个阶段。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>遇到已有偏向预测的条件指令时，取指译码电路可在缓存行里附加偏向字段，也可将它嵌入缓存内部编码。</h3><p class="xnu-citation"><a href="#us12657030b2-fig-2-put" data-reading-target="us12657030b2-fig-2-put">图 2 · 写入指令及偏向信息</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US12657030B2">说明书</a>归档段 0042</p><p>软件写入的机器码与缓存内部编码处于不同阶段。XNU 的 PoU 路径只控制新字节何时对取指可见，无法读取缓存内部的偏向字段。</p><p class="xnu-boundary">要证实路径，需区分回填机器码、缓存中的表示和译码消费的偏向信息。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>表内原状态为单向偏向时，一次反向执行可令其转至说明书中的 11，之后等待重置。</h3><p class="xnu-citation"><a href="#us12657030b2-fig-4-unbiased" data-reading-target="us12657030b2-fig-4-unbiased">图 4 · 11｜未认定偏向</a> · <a href="#claim-5">权利要求 5</a> · <a href="https://eureka.patsnap.com/patent/US12657030B2">说明书</a>归档段 0039</p><p>在同一 PC 制造反向结果，可以看到程序级误预测变化。公开代码没有将表项重新置 00 的针对性入口，也无法判明 11 是否被转入。</p><p class="xnu-boundary">需要单条条件指令的状态变化或偏向预测器与动态预测器的选择信号。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>多个无重定向端口的流水线同时收到条件误判时，先选一笔送有重定向能力的流水线重执行。</h3><p class="xnu-citation"><a href="#us12657030b2-fig-5-selreplay" data-reading-target="us12657030b2-fig-5-selreplay">图 5 · 重执行仲裁</a> · <a href="https://eureka.patsnap.com/patent/US12657030B2">说明书</a>归档段 0064</p><p>KPC 可累计误预测次数，不能确定误判来自哪条执行路径以及进入了哪次重执行仲裁。</p><p class="xnu-boundary">识别此分支需以程序顺序关联误判、重执行和最终重定向。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>PoU 路径发布架构机器码，没有读取回填时的偏向元数据。公开分支误预测事件无法识别偏向表项、未认定状态或恢复端口。</p><p class="xnu-citation"><code>bias table</code> · <code>bias prediction</code> · <code>conditional instruction</code> · <code>recode</code> · <code>InvalidatePoU_IcacheRegion</code> · <code>BRANCH_MISPRED</code><br><code>osfmk/arm64/caches_asm.s</code> · <code>osfmk/arm64/cpc_arm64_events.c</code> · <code>osfmk/arm64/kpc.c</code> · <code>osfmk/arm/pmap/pmap.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="stage" tabindex="-1" class="article-section reading-chapter" aria-labelledby="stage-title"><h2 id="stage-title">把偏向分类放到指令缓存回填，把当次预测留到取指</h2><p>原图 1 中，回填电路从下一级缓存或内存得到指令字，偏向预测器依据条件指令 PC 查偏向表。图 1 的上行把偏向编码写进指令缓存。已在缓存里的指令可直接取出，无需再走一次回填。如果该指令无有效偏向，取指电路可调用常规方向预测器，例如由不同历史长度的表组成的 TAGE。</p><p>偏向表说明一条指令倾向一直为真或一直为假，常规预测器只预测本次真假。对已经带偏向信息的指令，说明书允许跳过后级预测器，也允许做预测后再忽略其输出。第二种实现仍占用后级预测表读取。独立权项 1、8、15 写的是缓存编码，第 7、14 项才进一步限定回填预测和取指预测分别发生在哪个阶段。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -98,7 +98,7 @@
   <p class="figure-evidence">原图 1、4、9；说明书归档段 0020、0021、0024、0025、0026、0027、0028、0029、0032、0033、0040、0041、0042、0043、0045、0046、0047、0048、0049、0050、0073、0074；权利要求 1、4、7、8、11、14、15、18</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>指令缓存回填电路／指令缓存</dt><dd>150/102</dd></div><div><dt>取指电路／译码器</dt><dd>152/154</dd></div><div><dt>偏向预测器／偏向表</dt><dd>156/158</dd></div><div><dt>常规方向预测器／预测表</dt><dd>160/162</dd></div><div><dt>执行流水线</dt><dd>164</dd></div></dl></details>
-</figure></section><section id="training-to-fill" class="article-section reading-chapter" aria-labelledby="training-to-fill-title"><h2 id="training-to-fill-title">偏向表更新和缓存获得新编码是两个事件</h2><p>图 2 跟踪同一条条件指令。首次回填时偏向表仍为 00，取指按常规方向预测处理。执行得到真后，偏向表先更新为 10。图中选择该行后来重新回填的情形，第二次回填查到 10 并把偏向写入指令缓存，这一版缓存表示才可供后续取指直接使用。</p><p>较后一次执行得到假时，偏向表更新为 11。这个更新只说明偏向预测器的当前状态，原文没有保证旧缓存条目在同一拍擦除或重编码。分析收益时，要分别记录执行结果产生、偏向表写入以及新的缓存表示开始对取指生效的时刻。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="training-to-fill" tabindex="-1" class="article-section reading-chapter" aria-labelledby="training-to-fill-title"><h2 id="training-to-fill-title">偏向表更新和缓存获得新编码是两个事件</h2><p>图 2 跟踪同一条条件指令。首次回填时偏向表仍为 00，取指按常规方向预测处理。执行得到真后，偏向表先更新为 10。图中选择该行后来重新回填的情形，第二次回填查到 10 并把偏向写入指令缓存，这一版缓存表示才可供后续取指直接使用。</p><p>较后一次执行得到假时，偏向表更新为 11。这个更新只说明偏向预测器的当前状态，原文没有保证旧缓存条目在同一拍擦除或重编码。分析收益时，要分别记录执行结果产生、偏向表写入以及新的缓存表示开始对取指生效的时刻。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -137,7 +137,7 @@
   <p class="figure-evidence">原图 1、2A、3A、4；说明书归档段 0021、0024、0025、0027、0028、0031、0036、0037、0039、0041、0042、0045、0047、0049、0050；权利要求 1、4、5、6、7、14</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">写入指令及偏向信息</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>指令缓存回填电路／指令缓存</dt><dd>150/102</dd></div><div><dt>偏向预测器／偏向表</dt><dd>156/158</dd></div><div><dt>执行流水线</dt><dd>164</dd></div><div><dt>查偏向／更新偏向表</dt><dd>404/414</dd></div></dl></details>
-</figure></section><section id="encoding" class="article-section reading-chapter" aria-labelledby="encoding-title"><h2 id="encoding-title">缓存条目如何把回填时的偏向交给取指</h2><p>第 2、9、16、17 项给出在缓存里重编码为非条件内部表示的方式，第 3、10 项则保留指令并加上识别偏向的元数据。图 3 用同一条偏向为真的条件指令画出这两个实施选择。元数据如何分配到缓存行中的位、重编码如何保留执行所需的条件信息，说明书均未定义。</p><p>缓存编码只为推测取指提供方向，架构条件仍由执行阶段求值。方向不同时要丢弃错误路径的工作并重取指。偏向表更新和已缓存副本如何同步是实现需要处理的问题。授权文本描述了写入编码与更新预测表，未规定每次从 10 或 01 变成 11 后如何更新仍驻留的旧编码。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="encoding" tabindex="-1" class="article-section reading-chapter" aria-labelledby="encoding-title"><h2 id="encoding-title">缓存条目如何把回填时的偏向交给取指</h2><p>第 2、9、16、17 项给出在缓存里重编码为非条件内部表示的方式，第 3、10 项则保留指令并加上识别偏向的元数据。图 3 用同一条偏向为真的条件指令画出这两个实施选择。元数据如何分配到缓存行中的位、重编码如何保留执行所需的条件信息，说明书均未定义。</p><p>缓存编码只为推测取指提供方向，架构条件仍由执行阶段求值。方向不同时要丢弃错误路径的工作并重取指。偏向表更新和已缓存副本如何同步是实现需要处理的问题。授权文本描述了写入编码与更新预测表，未规定每次从 10 或 01 变成 11 后如何更新仍驻留的旧编码。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -175,7 +175,7 @@
   <p class="figure-evidence">原图 1、2A、4；说明书归档段 0024、0025、0026、0027、0028、0029、0041、0042、0043、0045、0047、0048、0049；权利要求 1、2、3、7、8、9、10、14、15、16、17</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>指令缓存条目</dt><dd>102</dd></div><div><dt>偏向预测／常规方向预测</dt><dd>404/406</dd></div><div><dt>按选定方向获取推测目标</dt><dd>408</dd></div><div><dt>执行核验／更新偏向表</dt><dd>412/414</dd></div></dl></details>
-</figure></section><section id="states" class="article-section reading-chapter" aria-labelledby="states-title"><h2 id="states-title">第一次执行建立偏向，反向一次后退回常规预测</h2><p>图 4 按原图 4A、3A 使用 2 位编码。00 表示对应条目尚无观测，第一次得到真或假后写成 10 或 01。在这个实施例中，一次实际反向使条目变成 11。11 等待重置后重新训练。说明书允许统计 11 的比例，到阈值后重置这类条目或整张表，但未给固定阈值。</p><p>原图 2B、3B 的常规基础表也使用 2 位，含义却是强假、弱假、弱真、强真。偏向表 01 表示曾一直为假，基础表 01 表示弱假。本案的偏向表可用散列后的 PC 查找。不同地址若落到同一索引，表项会混合其观测，偏向准确率会下降。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="states" tabindex="-1" class="article-section reading-chapter" aria-labelledby="states-title"><h2 id="states-title">第一次执行建立偏向，反向一次后退回常规预测</h2><p>图 4 按原图 4A、3A 使用 2 位编码。00 表示对应条目尚无观测，第一次得到真或假后写成 10 或 01。在这个实施例中，一次实际反向使条目变成 11。11 等待重置后重新训练。说明书允许统计 11 的比例，到阈值后重置这类条目或整张表，但未给固定阈值。</p><p>原图 2B、3B 的常规基础表也使用 2 位，含义却是强假、弱假、弱真、强真。偏向表 01 表示曾一直为假，基础表 01 表示弱假。本案的偏向表可用散列后的 PC 查找。不同地址若落到同一索引，表项会混合其观测，偏向准确率会下降。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -213,7 +213,7 @@
   <p class="figure-evidence">原图 2A、2B、3A、3B；说明书归档段 0030、0031、0034、0035、0036、0037、0038、0039、0040、0041、0044、0050；权利要求 4、5、6、11、12、13、18、19、20</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">11｜未认定偏向</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>初始／偏向为假／偏向为真／未认定偏向</dt><dd>302/304/306/308</dd></div><div><dt>强假／弱假／弱真／强真</dt><dd>312/314/316/318</dd></div></dl></details>
-</figure></section><section id="recovery" class="article-section reading-chapter" aria-labelledby="recovery-title"><h2 id="recovery-title">两级仲裁如何安排一次偏向误判的恢复</h2><p>原图 5–8 另描述按预测置信度分派条件指令的实施例。高置信度的指令可去没有直接重定向端口的流水线，低置信度可去能直接让前端重取指的流水线。高置信指令若误判，要先转入可重定向流水线重执行。因此关注的差别是从检测误判到发出正确取指地址的延迟，无误判时流水线级数可以相同。</p><p>原图 7 的两个需要重执行的候选先比较程序顺序，较老者进入共用的回放流水线。该流水线的报告随后与另一条可重定向流水线的报告再次比较年龄，才把选中的正确目标发回前端。图 5 展开了两个仲裁点。两级仲裁属于说明书的恢复实施例，主独立权项并未要求这些执行流水线。</p><p>对于相位改变的程序，分别统计常规预测表的读取次数、偏向误判次数和各恢复路径的重定向延迟。减少读取要以实际旁路情况为准。若偏向编码更新滞后或方向经常改变，新增的恢复周期会抵消前端读取减少的收益。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="recovery" tabindex="-1" class="article-section reading-chapter" aria-labelledby="recovery-title"><h2 id="recovery-title">两级仲裁如何安排一次偏向误判的恢复</h2><p>原图 5–8 另描述按预测置信度分派条件指令的实施例。高置信度的指令可去没有直接重定向端口的流水线，低置信度可去能直接让前端重取指的流水线。高置信指令若误判，要先转入可重定向流水线重执行。因此关注的差别是从检测误判到发出正确取指地址的延迟，无误判时流水线级数可以相同。</p><p>原图 7 的两个需要重执行的候选先比较程序顺序，较老者进入共用的回放流水线。该流水线的报告随后与另一条可重定向流水线的报告再次比较年龄，才把选中的正确目标发回前端。图 5 展开了两个仲裁点。两级仲裁属于说明书的恢复实施例，主独立权项并未要求这些执行流水线。</p><p>对于相位改变的程序，分别统计常规预测表的读取次数、偏向误判次数和各恢复路径的重定向延迟。减少读取要以实际旁路情况为准。若偏向编码更新滞后或方向经常改变，新增的恢复周期会抵消前端读取减少的收益。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -265,7 +265,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-3">重执行仲裁</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>指令分派电路</dt><dd>502</dd></div><div><dt>无重定向端口 A／B</dt><dd>504/708</dd></div><div><dt>可重定向流水线 A／B</dt><dd>506/710</dd></div><div><dt>重执行仲裁／重定向仲裁</dt><dd>712/714</dd></div><div><dt>取指前端</dt><dd>100</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、15 项；全文核对覆盖 266 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -300,7 +300,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12657030B2#knowledge">在关系图谱中定位 US12657030B2 →</a>

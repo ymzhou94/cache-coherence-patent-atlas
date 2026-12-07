@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11144476B2 多端口缓存怎样合并同组 LRU 更新 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#ports-and-sets">判断两笔命中是否共用一份替换元数据</a></li><li><a href="#rank-update">同组先处理更接近 LRU 的命中</a></li><li><a href="#defer-rank">两路都容易被逐出时，反馈记录未处理的一路</a></li><li><a href="#victim-selection">同周期出现缺失时，逐出选择依赖哪份名次</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">控制器保留每组的路名次，并用阈值划出接近 LRU 的区域。同组多命中时，先提升更容易被逐出的命中路，未处理的易逐出路可以留待后续周期。两个端口的缓存命中都能照常处理。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>两笔访问同拍命中同组的两路后，控制器按更新阈值比较两路的基准排名，选择要提升的一路。</h3><p class="xnu-citation"><a href="#fig-2-select" data-reading-target="fig-2-select">图 2 · 只有 f 达到阈值</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11144476B2/en">说明书</a>归档段 0050</p><p>行大小可控制两个地址是否落在同一行。同组和同拍由微架构决定，公开 XNU 无法设置这两项，也不返回 rank 快照。</p><p class="xnu-boundary">需要同一缓存组中的请求采样、命中路与两个排名。软件看到的缺失或逐出结果无法还原阈值仲裁。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>若另一条命中路也达到阈值，实施例记录其路标识，后续没有同类急需更新的命中时可以处理。</h3><p class="xnu-citation"><a href="#fig-3-feedback" data-reading-target="fig-3-feedback">图 3 · 反馈记录路标识</a> · <a href="#claim-4">权利要求 4</a> · <a href="https://patents.google.com/patent/US11144476B2/en">说明书</a>归档段 0057</p><p>公开的缓存维护例程按地址发架构维护指令，源码没有因命中而积压的 LRU 更新入口。</p><p class="xnu-boundary">区分同拍更新和延后更新需要看到反馈寄存器与消费时刻。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>一拍内同时遇到命中与缺失时，先提升符合条件的命中路，再从更新后的 LRU 末端选择逐出项。</h3><p class="xnu-citation"><a href="#fig-4-victim" data-reading-target="fig-4-victim">图 4 · 选择更新后的组尾路 d</a> · <a href="#claim-18">权利要求 18</a> · <a href="https://patents.google.com/patent/US11144476B2/en">说明书</a>归档段 0062</p><p>软件可以安排访问顺序，但无法确认两笔访存在缓存控制器同一访问拍的可见顺序。</p><p class="xnu-boundary">需同时观察命中路的更新、逐出选择和缺失回填。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>几何查询给出行大小、容量和核共享拓扑。KPC 输出所选事件的累计数。两者均不提供同组双命中的路号、基准排名或本拍排名更新资格。</p><p class="xnu-citation"><code>rank values</code> · <code>cache way</code> · <code>feedback register</code> · <code>cachelinesize</code> · <code>kpc_get_curcpu_counters</code><br><code>bsd/kern/kern_mib.c</code> · <code>osfmk/arm/cpuid.c</code> · <code>osfmk/arm64/cpc_arm64_events.c</code> · <code>osfmk/kern/kpc_common.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="ports-and-sets" class="article-section reading-chapter" aria-labelledby="ports-and-sets-title"><h2 id="ports-and-sets-title">判断两笔命中是否共用一份替换元数据</h2><p>沿图 1 的两个请求端口先走到标签查找。两个请求各自得到命中与否；每次命中还提供缓存组和路号。缓存控制器只在组号相同时用阈值化解名次更新冲突。这个选择不阻挡两个端口读取已经命中的数据。</p><p>组号不同时，每组有自己的名次记录。原图 7 的独立更新例中，组 A 和组 B 同时把各自命中的路提升为 MRU，即使其中一路不符合本组的易逐出阈值。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>两笔访问同拍命中同组的两路后，控制器按更新阈值比较两路的基准排名，选择要提升的一路。</h3><p class="xnu-citation"><a href="#fig-2-select" data-reading-target="fig-2-select">图 2 · 只有 f 达到阈值</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11144476B2/en">说明书</a>归档段 0050</p><p>行大小可控制两个地址是否落在同一行。同组和同拍由微架构决定，公开 XNU 无法设置这两项，也不返回 rank 快照。</p><p class="xnu-boundary">需要同一缓存组中的请求采样、命中路与两个排名。软件看到的缺失或逐出结果无法还原阈值仲裁。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>若另一条命中路也达到阈值，实施例记录其路标识，后续没有同类急需更新的命中时可以处理。</h3><p class="xnu-citation"><a href="#fig-3-feedback" data-reading-target="fig-3-feedback">图 3 · 反馈记录路标识</a> · <a href="#claim-4">权利要求 4</a> · <a href="https://patents.google.com/patent/US11144476B2/en">说明书</a>归档段 0057</p><p>公开的缓存维护例程按地址发架构维护指令，源码没有因命中而积压的 LRU 更新入口。</p><p class="xnu-boundary">区分同拍更新和延后更新需要看到反馈寄存器与消费时刻。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>一拍内同时遇到命中与缺失时，先提升符合条件的命中路，再从更新后的 LRU 末端选择逐出项。</h3><p class="xnu-citation"><a href="#fig-4-victim" data-reading-target="fig-4-victim">图 4 · 选择更新后的组尾路 d</a> · <a href="#claim-18">权利要求 18</a> · <a href="https://patents.google.com/patent/US11144476B2/en">说明书</a>归档段 0062</p><p>软件可以安排访问顺序，但无法确认两笔访存在缓存控制器同一访问拍的可见顺序。</p><p class="xnu-boundary">需同时观察命中路的更新、逐出选择和缺失回填。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>几何查询给出行大小、容量和核共享拓扑。KPC 输出所选事件的累计数。两者均不提供同组双命中的路号、基准排名或本拍排名更新资格。</p><p class="xnu-citation"><code>rank values</code> · <code>cache way</code> · <code>feedback register</code> · <code>cachelinesize</code> · <code>kpc_get_curcpu_counters</code><br><code>bsd/kern/kern_mib.c</code> · <code>osfmk/arm/cpuid.c</code> · <code>osfmk/arm64/cpc_arm64_events.c</code> · <code>osfmk/kern/kpc_common.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="ports-and-sets" tabindex="-1" class="article-section reading-chapter" aria-labelledby="ports-and-sets-title"><h2 id="ports-and-sets-title">判断两笔命中是否共用一份替换元数据</h2><p>沿图 1 的两个请求端口先走到标签查找。两个请求各自得到命中与否；每次命中还提供缓存组和路号。缓存控制器只在组号相同时用阈值化解名次更新冲突。这个选择不阻挡两个端口读取已经命中的数据。</p><p>组号不同时，每组有自己的名次记录。原图 7 的独立更新例中，组 A 和组 B 同时把各自命中的路提升为 MRU，即使其中一路不符合本组的易逐出阈值。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -96,7 +96,7 @@
   <p class="figure-evidence">原图 1、2、7；说明书归档段 0026、0029、0031、0032、0038、0039、0040、0066、0067、0068、0069；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>可向缓存发请求的两路请求电路</dt><dd>120a、120b</dd></div><div><dt>负责匹配与组内名次更新的缓存控制器</dt><dd>201</dd></div><div><dt>分别维护替换次序的缓存组</dt><dd>216a、216b</dd></div><div><dt>逐组名次记录与阈值</dt><dd>240a、240b；245a、245b</dd></div></dl></details>
-</figure></section><section id="rank-update" class="article-section reading-chapter" aria-labelledby="rank-update-title"><h2 id="rank-update-title">同组先处理更接近 LRU 的命中</h2><p>图 2 采用说明书原图 3 的第 1–8 名记法。第 1 名为最近使用（MRU），第 8 名为最近最少使用（LRU），阈值放在第 4、5 名之间。两次命中都根据进入访问周期时的次序比较。文中所说“提升 rank”指向 MRU 移动，数值名次会从 6 变为 1。</p><p>本轮命中 c 和 f，只有 f 的第 6 名进入易逐出区间。f 移到队首，原来在它前面的 a 到 e 各后移一位。c 刚刚命中，名次仍由第 3 变成第 4。这个例子给出了精确 LRU 与该策略会产生不同替换次序的条件。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="rank-update" tabindex="-1" class="article-section reading-chapter" aria-labelledby="rank-update-title"><h2 id="rank-update-title">同组先处理更接近 LRU 的命中</h2><p>图 2 采用说明书原图 3 的第 1–8 名记法。第 1 名为最近使用（MRU），第 8 名为最近最少使用（LRU），阈值放在第 4、5 名之间。两次命中都根据进入访问周期时的次序比较。文中所说“提升 rank”指向 MRU 移动，数值名次会从 6 变为 1。</p><p>本轮命中 c 和 f，只有 f 的第 6 名进入易逐出区间。f 移到队首，原来在它前面的 a 到 e 各后移一位。c 刚刚命中，名次仍由第 3 变成第 4。这个例子给出了精确 LRU 与该策略会产生不同替换次序的条件。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -164,7 +164,7 @@
   <p class="figure-evidence">原图 3、8；说明书归档段 0048、0049、0050、0051、0052、0075、0076；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">只有 f 达到阈值</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>八路共同的名次快照</dt><dd>140</dd></div><div><dt>区分最近使用区间和接近 LRU 区间的阈值</dt><dd>145</dd></div><div><dt>分别命中 c 和 f 的请求</dt><dd>330a、330b</dd></div></dl></details>
-</figure></section><section id="defer-rank" class="article-section reading-chapter" aria-labelledby="defer-rank-title"><h2 id="defer-rank-title">两路都容易被逐出时，反馈记录未处理的一路</h2><p>图 3 从上一轮的结果继续走。t3 同时命中 e 和 g。g 更接近 LRU，控制器先提升 g；带反馈的实现保存 e 的路号。到 t4，两个新命中 a、g 都没有达到阈值，控制器可以用本轮的名次更新位置把 e 移到 MRU。</p><p>t4 如果命中的是更接近 LRU 的 h，说明书的另一条路径允许先提升 h 并继续保存 e。反馈处理依赖后续请求模式。说明书也有两次命中都在安全区便不改名次的实施例，因此名次记录只近似实际访问顺序。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="defer-rank" tabindex="-1" class="article-section reading-chapter" aria-labelledby="defer-rank-title"><h2 id="defer-rank-title">两路都容易被逐出时，反馈记录未处理的一路</h2><p>图 3 从上一轮的结果继续走。t3 同时命中 e 和 g。g 更接近 LRU，控制器先提升 g；带反馈的实现保存 e 的路号。到 t4，两个新命中 a、g 都没有达到阈值，控制器可以用本轮的名次更新位置把 e 移到 MRU。</p><p>t4 如果命中的是更接近 LRU 的 h，说明书的另一条路径允许先提升 h 并继续保存 e。反馈处理依赖后续请求模式。说明书也有两次命中都在安全区便不改名次的实施例，因此名次记录只近似实际访问顺序。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -204,7 +204,7 @@
   <p class="figure-evidence">原图 2、4、6、8；说明书归档段 0043、0044、0054、0055、0056、0057、0058、0059、0063、0064、0065、0077；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11144476B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">反馈记录路标识</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>暂存未提升的路 e 的反馈记录</dt><dd>450</dd></div><div><dt>t3 命中 e 和 g</dt><dd>430c、430d</dd></div><div><dt>t4 主线中命中 a 和 g</dt><dd>430e、430f</dd></div></dl></details>
-</figure></section><section id="victim-selection" class="article-section reading-chapter" aria-labelledby="victim-selection-title"><h2 id="victim-selection-title">同周期出现缺失时，逐出选择依赖哪份名次</h2><p>图 4 把两路操作放在同一张图上：一个端口命中当前 LRU 路 h，另一个端口缺失。先把 h 提升后，d 才成为新的 LRU。缺失回填使用 d，回填完成后再把 d 提升为 MRU。使用旧名次选择逐出位置会选到刚命中的 h。</p><p>用原图 3–6 的快照建模，可以复算 t3 保存 e，t4 提升 e，t5 将逐出对象从 h 改为 d，t6 回填后 d 到 MRU。只枚举两路命中与 8 路名次变化。访问周期内的组合逻辑面积、端口数和时钟周期都由实际实现决定。</p><p>权利要求 1 写明基准名次与阈值的比较，权利要求 4–6 再加待提升路标识与后续处理的条件。权利要求 18 单独列出命中、缺失、逐出及回填的组合，权利要求 20 列出不同组的两路提升。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="victim-selection" tabindex="-1" class="article-section reading-chapter" aria-labelledby="victim-selection-title"><h2 id="victim-selection-title">同周期出现缺失时，逐出选择依赖哪份名次</h2><p>图 4 把两路操作放在同一张图上：一个端口命中当前 LRU 路 h，另一个端口缺失。先把 h 提升后，d 才成为新的 LRU。缺失回填使用 d，回填完成后再把 d 提升为 MRU。使用旧名次选择逐出位置会选到刚命中的 h。</p><p>用原图 3–6 的快照建模，可以复算 t3 保存 e，t4 提升 e，t5 将逐出对象从 h 改为 d，t6 回填后 d 到 MRU。只枚举两路命中与 8 路名次变化。访问周期内的组合逻辑面积、端口数和时钟周期都由实际实现决定。</p><p>权利要求 1 写明基准名次与阈值的比较，权利要求 4–6 再加待提升路标识与后续处理的条件。权利要求 18 单独列出命中、缺失、逐出及回填的组合，权利要求 20 列出不同组的两路提升。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -247,7 +247,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-3">选择更新后的组尾路 d</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>同访问周期命中旧 LRU h 的请求</dt><dd>530g</dd></div><div><dt>需要从上一层取数的缺失请求</dt><dd>530h</dd></div><div><dt>实际被逐出并回填的路 d</dt><dd>112d</dd></div><div><dt>在逐出前移到 MRU 的命中路 h</dt><dd>112h</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、15 项；全文核对覆盖 96 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -282,7 +282,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11144476B2#knowledge">在关系图谱中定位 US11144476B2 →</a>

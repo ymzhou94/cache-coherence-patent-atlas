@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12222875B1 用插入与提升向量更新缓存替换顺序 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#which-vector">先选策略，再根据事件读向量元素</a></li><li><a href="#implement">多路选择器如何更新一组替换数据</a></li><li><a href="#trace-rank">沿着一笔 rank 3 命中跟踪每个位置</a></li><li><a href="#partition">近远分区让排名变化可能带来数据搬运</a></li><li><a href="#scope">授权范围与可编程策略的关系</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">关键性选择一套插入／提升向量（IPV）。命中用当前 rank 索引 P 元素，回填使用 I 元素。更新电路再根据目标 rank 生成掩码，让各位置保持、接收相邻位置的记录，或放入被移动的行。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>命中后按行关键性选择 IPV，用当前 rank 查到提升位置，并移动受影响的其余排名。</h3><p class="xnu-citation"><a href="#fig-1-hit" data-reading-target="fig-1-hit">图 1 · 命中从当前排名读取 P 元素</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://patents.google.com/patent/US12222875B1/en">说明书</a>归档段 0042</p><p>同一 PA 映射或同一 perflevel 能排除地址和容量差异，无法选择命中行的关键性，也无法知道访问前的 rank。</p><p class="xnu-boundary">需有选中的 IPV 和更新前后 rank，才能区分规则切换与逐出历史不同。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>缺失回填按该行当时的关键性选择 IPV，并用独立的插入位置字段决定初始 rank。</h3><p class="xnu-citation"><a href="#fig-1-fill" data-reading-target="fig-1-fill">图 1 · 回填读取独立插入元素 I</a> · <a href="#claim-3">权利要求 3</a> · <a href="https://patents.google.com/patent/US12222875B1/en">说明书</a>归档段 0043</p><p>映射创建可改变翻译与内存类型，不会把独立插入字段交给回填通路。</p><p class="xnu-boundary">测试只看到旧行是否留下时，无法区分插入位置、后来命中提升与跨分区的物理迁移。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>页表入口传入页级 VA、PA、保护和映射条件。公开结果未显示行关键等级、IPV 存储或近远阵列迁移控制。</p><p class="xnu-citation"><code>insertion and promotion vector</code> · <code>replacement data</code> · <code>criticality</code> · <code>near far cache</code> · <code>pmap_enter_options_internal</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/kpc.c</code> · <code>bsd/kern/kern_mib.c</code> · <code>osfmk/arm/cpuid.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="which-vector" class="article-section reading-chapter" aria-labelledby="which-vector-title"><h2 id="which-vector-title">先选策略，再根据事件读向量元素</h2><p>图 1 中，命中可以从标签拿已保存的关键等级。缺失回填时，控制器按请求来源及队列条件定关键性。选择器据此从时钟存储元件中选一套 IPV。可以为不同等级分配不同向量，也可以共享。</p><p>一套向量包含每个当前排名的 P 元素和专用于回填的 I 元素。命中时才有当前 rank，例如命中 rank 3 就查 P3。回填没有当前 rank，读取 I。原图 4A 的 LRU 向量把 P 与 I 都设为 MRU，原图 4B 示范不同目标，甚至可让命中的行靠近逐出端。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>命中后按行关键性选择 IPV，用当前 rank 查到提升位置，并移动受影响的其余排名。</h3><p class="xnu-citation"><a href="#fig-1-hit" data-reading-target="fig-1-hit">图 1 · 命中从当前排名读取 P 元素</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://patents.google.com/patent/US12222875B1/en">说明书</a>归档段 0042</p><p>同一 PA 映射或同一 perflevel 能排除地址和容量差异，无法选择命中行的关键性，也无法知道访问前的 rank。</p><p class="xnu-boundary">需有选中的 IPV 和更新前后 rank，才能区分规则切换与逐出历史不同。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>缺失回填按该行当时的关键性选择 IPV，并用独立的插入位置字段决定初始 rank。</h3><p class="xnu-citation"><a href="#fig-1-fill" data-reading-target="fig-1-fill">图 1 · 回填读取独立插入元素 I</a> · <a href="#claim-3">权利要求 3</a> · <a href="https://patents.google.com/patent/US12222875B1/en">说明书</a>归档段 0043</p><p>映射创建可改变翻译与内存类型，不会把独立插入字段交给回填通路。</p><p class="xnu-boundary">测试只看到旧行是否留下时，无法区分插入位置、后来命中提升与跨分区的物理迁移。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>页表入口传入页级 VA、PA、保护和映射条件。公开结果未显示行关键等级、IPV 存储或近远阵列迁移控制。</p><p class="xnu-citation"><code>insertion and promotion vector</code> · <code>replacement data</code> · <code>criticality</code> · <code>near far cache</code> · <code>pmap_enter_options_internal</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/kpc.c</code> · <code>bsd/kern/kern_mib.c</code> · <code>osfmk/arm/cpuid.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="which-vector" tabindex="-1" class="article-section reading-chapter" aria-labelledby="which-vector-title"><h2 id="which-vector-title">先选策略，再根据事件读向量元素</h2><p>图 1 中，命中可以从标签拿已保存的关键等级。缺失回填时，控制器按请求来源及队列条件定关键性。选择器据此从时钟存储元件中选一套 IPV。可以为不同等级分配不同向量，也可以共享。</p><p>一套向量包含每个当前排名的 P 元素和专用于回填的 I 元素。命中时才有当前 rank，例如命中 rank 3 就查 P3。回填没有当前 rank，读取 I。原图 4A 的 LRU 向量把 P 与 I 都设为 MRU，原图 4B 示范不同目标，甚至可让命中的行靠近逐出端。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -93,7 +93,7 @@
   <p class="figure-evidence">原图 1、2、3、6、7；说明书归档段 0017、0018、0022、0024、0025、0026、0027、0028、0039、0042、0043、0065、0067；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">命中从当前排名读取 P 元素</a> · <a href="#xnu-match-2">回填读取独立插入元素 I</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>缓存标签与关键性字段</dt><dd>28 / 44</dd></div><div><dt>组内替换顺序状态</dt><dd>32</dd></div><div><dt>可存储的 IPV</dt><dd>34 / 50</dd></div><div><dt>按关键性选 IPV</dt><dd>620</dd></div><div><dt>按旧排名查提升位置或按 I 查插入位置</dt><dd>64 / 72</dd></div></dl></details>
-</figure></section><section id="implement" class="article-section reading-chapter" aria-labelledby="implement-title"><h2 id="implement-title">多路选择器如何更新一组替换数据</h2><p>图 2 放大组内一个排名位置 i。P/I 掩码标出唯一要直接接收当前行的位置。移动掩码标出其余需要挪动的位置。比较目标与旧位置，生成表示移动方向的位。</p><p>从图左侧逐项看，位置 i 可以接收 Wi−1、保持 Wi 或接收 Wi+1。P/I 置位时选当前命中／填入行的替换记录。每个位置有相应选择器，各自算完后形成同一组的新顺序。命中更新的是替换记录。缓存行数据并不随这些小记录的更新而在物理路之间交换。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="implement" tabindex="-1" class="article-section reading-chapter" aria-labelledby="implement-title"><h2 id="implement-title">多路选择器如何更新一组替换数据</h2><p>图 2 放大组内一个排名位置 i。P/I 掩码标出唯一要直接接收当前行的位置。移动掩码标出其余需要挪动的位置。比较目标与旧位置，生成表示移动方向的位。</p><p>从图左侧逐项看，位置 i 可以接收 Wi−1、保持 Wi 或接收 Wi+1。P/I 置位时选当前命中／填入行的替换记录。每个位置有相应选择器，各自算完后形成同一组的新顺序。命中更新的是替换记录。缓存行数据并不随这些小记录的更新而在物理路之间交换。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -136,7 +136,7 @@
   <p class="figure-evidence">原图 2、3、6；说明书归档段 0020、0039、0042、0043、0064、0065、0066、0068、0069、0070、0071、0072、0076；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>移动范围与掩码生成</dt><dd>630</dd></div><div><dt>提升／降低方向</dt><dd>635</dd></div><div><dt>放置与移动掩码</dt><dd>640 / 650</dd></div><div><dt>每个排名位置的多路选择器</dt><dd>M0–M7</dd></div><div><dt>更新前与更新后的替换状态</dt><dd>632 / 632′</dd></div><div><dt>被移动或插入的缓存行记录</dt><dd>665</dd></div></dl></details>
-</figure></section><section id="trace-rank" class="article-section reading-chapter" aria-labelledby="trace-rank-title"><h2 id="trace-rank-title">沿着一笔 rank 3 命中跟踪每个位置</h2><p>图 3 采用原图 4B 的 P3=1，只展开受影响的前四个排名。D 命中前在 rank 3。P/I 选择让 D 写入 rank 1。rank 2、3 的移动掩码打开，各自填入旧的左邻记录 B、C。rank 0 的 A 不动，更靠近逐出端的其他位置也保持原有顺序。</p><p>换成原图 4A 的 LRU 向量，D 则到 rank 0，A、B、C 都后移。若新位置比旧位置更靠近逐出端，受影响的记录往另一方向移。例如原图 4B 的 rank 5 命中可以降到 rank 6。两幅原图都以 rank 0 表示 MRU。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="trace-rank" tabindex="-1" class="article-section reading-chapter" aria-labelledby="trace-rank-title"><h2 id="trace-rank-title">沿着一笔 rank 3 命中跟踪每个位置</h2><p>图 3 采用原图 4B 的 P3=1，只展开受影响的前四个排名。D 命中前在 rank 3。P/I 选择让 D 写入 rank 1。rank 2、3 的移动掩码打开，各自填入旧的左邻记录 B、C。rank 0 的 A 不动，更靠近逐出端的其他位置也保持原有顺序。</p><p>换成原图 4A 的 LRU 向量，D 则到 rank 0，A、B、C 都后移。若新位置比旧位置更靠近逐出端，受影响的记录往另一方向移。例如原图 4B 的 rank 5 命中可以降到 rank 6。两幅原图都以 rank 0 表示 MRU。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -177,7 +177,7 @@
   <p class="figure-evidence">原图 4A、4B、5B、6；说明书归档段 0045、0046、0048、0052、0053、0063、0070、0071、0072、0076；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00011" aria-label="原文权利要求 11">11</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>非 LRU 示例：命中原 rank 3</dt><dd>456-3</dd></div><div><dt>向量中的 rank 3 元素 P3</dt><dd>470-3</dd></div><div><dt>目标位置与受影响位置掩码</dt><dd>640 / 650</dd></div></dl></details>
-</figure></section><section id="partition" class="article-section reading-chapter" aria-labelledby="partition-title"><h2 id="partition-title">近远分区让排名变化可能带来数据搬运</h2><p>基本的 IPV 更新针对组内排名。若实现有访问延迟不同的 near／far 分区，排名还可能决定数据留在哪个物理分区。图 4 展开这个可选实施例。排名在原分区内移动时可以只改替换状态。跨分界时才会产生相应数据移动。图中的 C 进入 near 后，原先的 B 被推到 far，因而跨界的有两条行记录所对应的数据。</p><p>选择向量时，关键性判断错误可能让低复用行进入高保留位置。表 5 固定总访问和逐出端，只改向量分配，观察 A、B 能否保留。模型不计算分区迁移。若评估分区实现，还需分别记录跨界搬运量、近端命中与远端命中延迟。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="partition" tabindex="-1" class="article-section reading-chapter" aria-labelledby="partition-title"><h2 id="partition-title">近远分区让排名变化可能带来数据搬运</h2><p>基本的 IPV 更新针对组内排名。若实现有访问延迟不同的 near／far 分区，排名还可能决定数据留在哪个物理分区。图 4 展开这个可选实施例。排名在原分区内移动时可以只改替换状态。跨分界时才会产生相应数据移动。图中的 C 进入 near 后，原先的 B 被推到 far，因而跨界的有两条行记录所对应的数据。</p><p>选择向量时，关键性判断错误可能让低复用行进入高保留位置。表 5 固定总访问和逐出端，只改向量分配，观察 A、B 能否保留。模型不计算分区迁移。若评估分区实现，还需分别记录跨界搬运量、近端命中与远端命中延迟。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -239,8 +239,8 @@
   <p class="figure-evidence">原图 3、4A、4B、5A、5B；说明书归档段 0020、0021、0042、0043、0047、0048、0052、0053、0056、0063；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12222875B1/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   
 
-</figure></section><section id="scope" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">授权范围与可编程策略的关系</h2><p>独立权利要求 1、9、16 关注按关键性选择存储的 IPV 并更新替换数据。权利要求 2、10–12 分别写入排名元素与插入元素的用法。不同关键等级可以各有向量，也可共享。near／far 分区及搬运属于说明书举出的实现条件。</p></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+</figure></section><section id="scope" tabindex="-1" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">授权范围与可编程策略的关系</h2><p>独立权利要求 1、9、16 关注按关键性选择存储的 IPV 并更新替换数据。权利要求 2、10–12 分别写入排名元素与插入元素的用法。不同关键等级可以各有向量，也可共享。near／far 分区及搬运属于说明书举出的实现条件。</p></section></div>
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、9、16 项；全文核对覆盖 139 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -275,7 +275,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12222875B1#knowledge">在关系图谱中定位 US12222875B1 →</a>

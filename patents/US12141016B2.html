@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12141016B2 CPU 断电期间保留 AP 的取帧与内存路径 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#domains">CPU、显示和内存控制器各自有供电边界</a></li><li><a href="#wakeup">帧间有两级断电，取帧前恢复 DRAM 访问</a></li><li><a href="#composition">显示侧在取帧窗口完成局部修改</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">把预渲染帧先存入 DRAM，显示控制器以保留的互连段自行读取和修改。帧间隔足够长时关闭显示与内存控制器域，由 always-on 定时器提前恢复取帧路径。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>CPU 至少部分断电时，显示控制器沿仍供电的互连与内存控制器读取预制帧，再对帧作局部合成。</h3><p class="xnu-citation"><a href="#us12141016b2-fig-1-fabric" data-reading-target="us12141016b2-fig-1-fabric">图 1 · 取帧所需的互连区段保留</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US12141016B2/en">说明书</a>归档段 0038</p><p>检查显示读取期间是否有 CPU 执行，并用显示请求、内存响应和 CPU 域电源的共同时间线判断是否真正绕过主核。服务唤醒确认无法确定读取发生在哪个域。</p><p class="xnu-boundary">需要取帧发起方、动态内容标记、段级电源保持和 CPU 域电状态。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>CPU 不必复电时，常开逻辑可请求显示与内存路径局部恢复，供下一次取帧。</h3><p class="xnu-citation"><a href="#us12141016b2-fig-2-ao" data-reading-target="us12141016b2-fig-2-ao">图 2 · always-on 部件请求局部唤醒</a> · <a href="https://patents.google.com/patent/US12141016B2/en">说明书</a>归档段 0057</p><p>可用预制帧是否用完来区分一次局部恢复和主 CPU 参与补帧。须同时确认显示侧下一个 deadline 和各域真正可访问的时间。</p><p class="xnu-boundary">缺可用帧数、常开定时器、DRAM 保持和局部唤醒确认。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>IOKit 可声明服务目标并收驱动确认。未找到其与预制帧消费进度、局部互连隔离或内存控制器复电之间的公开对应。</p><p class="xnu-citation"><code>prerendered frames</code> · <code>display controller</code> · <code>memory-only</code> · <code>interconnect power down</code> · <code>AOT mode</code> · <code>acknowledgePowerChange</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/pwr_mgt</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="domains" class="article-section reading-chapter" aria-labelledby="domains-title"><h2 id="domains-title">CPU、显示和内存控制器各自有供电边界</h2><p>原图 1、2、7 披露手机 AP 关闭 CPU 域时保留显示与内存通路。权项 1 限定可穿戴设备，权项 17、20 分别采用计算设备方法和装置表述。分析聚焦 AP 电源域、互连、内存保持与唤醒。</p><p>图 1 中 DRAM 与内存控制器分开，CPU complex 也有独立的供电控制。低功耗显示状态只保留显示侧到内存控制器所需的互连区段。权项 1、17、20 要求部分互连与处理器断电，主处理器停止写入后续帧。</p><p>实际的 Sleep 1 实例允许整个 CPU 域断电。原图 7 给出手机显示的实施例，权项 1 单独限定可穿戴设备，方法权项 17 没有该设备类型限定。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>CPU 至少部分断电时，显示控制器沿仍供电的互连与内存控制器读取预制帧，再对帧作局部合成。</h3><p class="xnu-citation"><a href="#us12141016b2-fig-1-fabric" data-reading-target="us12141016b2-fig-1-fabric">图 1 · 取帧所需的互连区段保留</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US12141016B2/en">说明书</a>归档段 0038</p><p>检查显示读取期间是否有 CPU 执行，并用显示请求、内存响应和 CPU 域电源的共同时间线判断是否真正绕过主核。服务唤醒确认无法确定读取发生在哪个域。</p><p class="xnu-boundary">需要取帧发起方、动态内容标记、段级电源保持和 CPU 域电状态。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>CPU 不必复电时，常开逻辑可请求显示与内存路径局部恢复，供下一次取帧。</h3><p class="xnu-citation"><a href="#us12141016b2-fig-2-ao" data-reading-target="us12141016b2-fig-2-ao">图 2 · always-on 部件请求局部唤醒</a> · <a href="https://patents.google.com/patent/US12141016B2/en">说明书</a>归档段 0057</p><p>可用预制帧是否用完来区分一次局部恢复和主 CPU 参与补帧。须同时确认显示侧下一个 deadline 和各域真正可访问的时间。</p><p class="xnu-boundary">缺可用帧数、常开定时器、DRAM 保持和局部唤醒确认。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>IOKit 可声明服务目标并收驱动确认。未找到其与预制帧消费进度、局部互连隔离或内存控制器复电之间的公开对应。</p><p class="xnu-citation"><code>prerendered frames</code> · <code>display controller</code> · <code>memory-only</code> · <code>interconnect power down</code> · <code>AOT mode</code> · <code>acknowledgePowerChange</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/pwr_mgt</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="domains" tabindex="-1" class="article-section reading-chapter" aria-labelledby="domains-title"><h2 id="domains-title">CPU、显示和内存控制器各自有供电边界</h2><p>原图 1、2、7 披露手机 AP 关闭 CPU 域时保留显示与内存通路。权项 1 限定可穿戴设备，权项 17、20 分别采用计算设备方法和装置表述。分析聚焦 AP 电源域、互连、内存保持与唤醒。</p><p>图 1 中 DRAM 与内存控制器分开，CPU complex 也有独立的供电控制。低功耗显示状态只保留显示侧到内存控制器所需的互连区段。权项 1、17、20 要求部分互连与处理器断电，主处理器停止写入后续帧。</p><p>实际的 Sleep 1 实例允许整个 CPU 域断电。原图 7 给出手机显示的实施例，权项 1 单独限定可穿戴设备，方法权项 17 没有该设备类型限定。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -90,7 +90,7 @@
   <p class="figure-evidence">原图 1、2、3；说明书归档段 0005、0026、0027、0028、0029、0033、0036、0037、0038、0039、0040、0041、0042、0044、0046、0048、0049、0050、0055、0057、0088、0089、0090；权利要求 1、5、13、15、17、20</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">取帧所需的互连区段保留</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>CPU complex 与各核</dt><dd>原图 1：14、30</dd></div><div><dt>always-on 部件</dt><dd>原图 1：16、24</dd></div><div><dt>内存与控制器</dt><dd>原图 1：12、22、26</dd></div><div><dt>互连</dt><dd>原图 1：27</dd></div><div><dt>显示控制器和局部处理器</dt><dd>原图 1：34、28、36</dd></div><div><dt>PMGR 与 PMU</dt><dd>原图 1：32、156</dd></div></dl></details>
-</figure></section><section id="wakeup" class="article-section reading-chapter" aria-labelledby="wakeup-title"><h2 id="wakeup-title">帧间有两级断电，取帧前恢复 DRAM 访问</h2><p>Sleep 2 关闭显示控制器，内存控制器仍可供 always-on 部件用。Sleep 3 还关闭内存控制器，DRAM 继续 self-refresh 保存帧。图 2 中定时器触发后的上电范围不包括 CPU 域。</p><p>图 3 从帧的显示时间倒推唤醒时间，包含复电、初始化、DRAM 退出自刷新、取帧及处理。只有未显示帧不足或产生用户交互等事件时，才需要另一条 CPU 唤醒路径。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="wakeup" tabindex="-1" class="article-section reading-chapter" aria-labelledby="wakeup-title"><h2 id="wakeup-title">帧间有两级断电，取帧前恢复 DRAM 访问</h2><p>Sleep 2 关闭显示控制器，内存控制器仍可供 always-on 部件用。Sleep 3 还关闭内存控制器，DRAM 继续 self-refresh 保存帧。图 2 中定时器触发后的上电范围不包括 CPU 域。</p><p>图 3 从帧的显示时间倒推唤醒时间，包含复电、初始化、DRAM 退出自刷新、取帧及处理。只有未显示帧不足或产生用户交互等事件时，才需要另一条 CPU 唤醒路径。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -207,7 +207,7 @@
   <p class="figure-evidence">原图 1、4、5、9；说明书归档段 0036、0037、0038、0039、0040、0041、0055、0056、0057、0062、0063、0064、0065、0066、0067、0068、0069、0070、0071、0083、0084；权利要求 1、12、13、14、15、17、20</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>预渲染与写入</dt><dd>原图 4：84</dd></div><div><dt>定时器设定</dt><dd>原图 4：90、104</dd></div><div><dt>状态切换</dt><dd>原图 4：92、98、106</dd></div><div><dt>复电与取帧</dt><dd>原图 4：100、102</dd></div><div><dt>外部感测唤醒</dt><dd>原图 9：168–178</dd></div></dl></details>
-</figure></section><section id="composition" class="article-section reading-chapter" aria-labelledby="composition-title"><h2 id="composition-title">显示侧在取帧窗口完成局部修改</h2><p>独立权项包括基于动态内容位置修改预渲染帧，并显示包含该帧的序列。图 4 用时间素材说明显示侧可在当前显示窗口准备下一帧，避免每次小改动将主 CPU 唤醒。</p><p>对是否值得再进入低功耗状态，可用 t_idle·(P_on−P_sleep)&gt;E_transition 做一阶判断。t_idle 是扣除复电到交付帧所需延迟后的有效关断时长，E_transition 为一次关断与重启的额外能量。该式是工程估算，原文只给收益比较和延迟组成。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="composition" tabindex="-1" class="article-section reading-chapter" aria-labelledby="composition-title"><h2 id="composition-title">显示侧在取帧窗口完成局部修改</h2><p>独立权项包括基于动态内容位置修改预渲染帧，并显示包含该帧的序列。图 4 用时间素材说明显示侧可在当前显示窗口准备下一帧，避免每次小改动将主 CPU 唤醒。</p><p>对是否值得再进入低功耗状态，可用 t_idle·(P_on−P_sleep)&gt;E_transition 做一阶判断。t_idle 是扣除复电到交付帧所需延迟后的有效关断时长，E_transition 为一次关断与重启的额外能量。该式是工程估算，原文只给收益比较和延迟组成。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -249,7 +249,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>当前帧读出和提交</dt><dd>原图 5：120、122</dd></div><div><dt>动态内容识别及渲染</dt><dd>原图 5：124、126</dd></div><div><dt>素材的局部显示区</dt><dd>原图 6、7：132A–D、136A–E</dd></div><div><dt>唤醒定时和下电</dt><dd>原图 4：88、90、94、104、108</dd></div><div><dt>显示输出</dt><dd>原图 1：40、42</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、17、20 项；全文核对覆盖 91 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -284,7 +284,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12141016B2#knowledge">在关系图谱中定位 US12141016B2 →</a>

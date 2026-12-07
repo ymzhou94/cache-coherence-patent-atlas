@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US10621100B1 由一份访问图组织多级缓存预取 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#topology">两个目的缓存，共用一份访问历史</a></li><li><a href="#match">先对齐访问位置，再分配预取目的缓存</a></li><li><a href="#granularity">越过长度阈值后，旧位图何时清除</a></li><li><a href="#quality">AQF 和 BQF 的事件方向</a></li><li><a href="#address">访问图查找和移位分别消耗哪些地址位</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">预取器把区域内的访存记录对齐到当前访问位置，再用预置模式选择各缓存层的候选。在同一地址区域中，AQF 和 BQF 分别控制两路预取；持续匹配较长访问模式时，控制器可用较粗的粒度重新建立该区域的访问图。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>共用访问图可产生不同目标层的预取。外层预取可绕过核内数据缓存，由外部接口发送。</h3><p class="xnu-citation"><a href="#us10621100b1-fig-2-enqueue-outer" data-reading-target="us10621100b1-fig-2-enqueue-outer">图 2 · L：AP +4、+5</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://patents.google.com/patent/US10621100B1/en">说明书</a>归档段 0068</p><p>软件能用后续 load 延迟探测热度，仍需确认该行是从外层命中，且由此次预取进入目标层。</p><p class="xnu-boundary">无公开的 AMPM 图项、目标层选择和核内缓存被绕过的记录。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>访问图达到模式长度门槛时可进入粒度切换流程，改变图中相邻位置代表的地址间隔。</h3><p class="xnu-citation"><a href="#us10621100b1-fig-3-potential" data-reading-target="us10621100b1-fig-3-potential">图 3 · 本次读触发切换条件？</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US10621100B1/en">说明书</a>归档段 0089</p><p>增加跨行访问次数也会改变缓存行驻留和预测置信。观察步长更大时收益出现，并不能确认图完成了切换。</p><p class="xnu-boundary">粒度切换资格、pending 位和图内容重置未见读出。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>预取器跟踪访问图对两级缓存分别使用的质量值。示例以外层缺失给外层额度充值，生成外层请求再消耗额度。</h3><p class="xnu-citation"><a href="#fig-4-outer-miss" data-reading-target="fig-4-outer-miss">表 4 · 外层的初次或后续预取缺失</a> · <a href="#claim-10">权利要求 10</a> · <a href="https://patents.google.com/patent/US10621100B1/en">说明书</a>归档段 0084</p><p>维护数据缓存可改变下一次需求访问是否命中，但内核拿不到外层预取器认定的初次或后续缺失。</p><p class="xnu-boundary">两级额度和每条访问对应的扣增动作属于预取器。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到按区域记录两层预取质量或切换偏移粒度的 CPU 控制状态。</p><p class="xnu-citation"><code>access map</code> · <code>granularity switch</code> · <code>AQF</code> · <code>BQF</code> · <code>outer prefetch queue</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>osfmk/kern</code></p></li><li><p>缓存维护和软件指定的 FTE 预取不传递 AMPM 区域图、上下层候选位或质量额度。</p><p class="xnu-citation"><code>flush_dcache</code> · <code>sptm_prefetch_fte</code> · <code>kpc_set_config</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="topology" class="article-section reading-chapter" aria-labelledby="topology-title"><h2 id="topology-title">两个目的缓存，共用一份访问历史</h2><p>原图 1 的核内数据缓存与核外缓存各有请求路径。预取器与数据缓存同时接收选出的访存操作。近层候选入近层预取队列，再与需求访存一起进入数据缓存的仲裁。直接投向外层的候选进入外部接口单元的预取队列，绕过核内数据缓存，再进入外层缓存的请求队列。</p><p>每份访问图（access map）记录一个虚拟区域内各缓存块的访问符号。一种实现每个位置用三位编码。外层缓存可以是 L2，也可以在核内另设 L2 时成为 L3。原图 2 的输入筛选缓冲可把同一访问图的请求合并，并用稍后抵达的物理地址生成外层请求。图 1 的两条输出因此既分填充层级，也分请求仲裁路径。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>共用访问图可产生不同目标层的预取。外层预取可绕过核内数据缓存，由外部接口发送。</h3><p class="xnu-citation"><a href="#us10621100b1-fig-2-enqueue-outer" data-reading-target="us10621100b1-fig-2-enqueue-outer">图 2 · L：AP +4、+5</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://patents.google.com/patent/US10621100B1/en">说明书</a>归档段 0068</p><p>软件能用后续 load 延迟探测热度，仍需确认该行是从外层命中，且由此次预取进入目标层。</p><p class="xnu-boundary">无公开的 AMPM 图项、目标层选择和核内缓存被绕过的记录。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>访问图达到模式长度门槛时可进入粒度切换流程，改变图中相邻位置代表的地址间隔。</h3><p class="xnu-citation"><a href="#us10621100b1-fig-3-potential" data-reading-target="us10621100b1-fig-3-potential">图 3 · 本次读触发切换条件？</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US10621100B1/en">说明书</a>归档段 0089</p><p>增加跨行访问次数也会改变缓存行驻留和预测置信。观察步长更大时收益出现，并不能确认图完成了切换。</p><p class="xnu-boundary">粒度切换资格、pending 位和图内容重置未见读出。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>预取器跟踪访问图对两级缓存分别使用的质量值。示例以外层缺失给外层额度充值，生成外层请求再消耗额度。</h3><p class="xnu-citation"><a href="#fig-4-outer-miss" data-reading-target="fig-4-outer-miss">表 4 · 外层的初次或后续预取缺失</a> · <a href="#claim-10">权利要求 10</a> · <a href="https://patents.google.com/patent/US10621100B1/en">说明书</a>归档段 0084</p><p>维护数据缓存可改变下一次需求访问是否命中，但内核拿不到外层预取器认定的初次或后续缺失。</p><p class="xnu-boundary">两级额度和每条访问对应的扣增动作属于预取器。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到按区域记录两层预取质量或切换偏移粒度的 CPU 控制状态。</p><p class="xnu-citation"><code>access map</code> · <code>granularity switch</code> · <code>AQF</code> · <code>BQF</code> · <code>outer prefetch queue</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>osfmk/kern</code></p></li><li><p>缓存维护和软件指定的 FTE 预取不传递 AMPM 区域图、上下层候选位或质量额度。</p><p class="xnu-citation"><code>flush_dcache</code> · <code>sptm_prefetch_fte</code> · <code>kpc_set_config</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="topology" tabindex="-1" class="article-section reading-chapter" aria-labelledby="topology-title"><h2 id="topology-title">两个目的缓存，共用一份访问历史</h2><p>原图 1 的核内数据缓存与核外缓存各有请求路径。预取器与数据缓存同时接收选出的访存操作。近层候选入近层预取队列，再与需求访存一起进入数据缓存的仲裁。直接投向外层的候选进入外部接口单元的预取队列，绕过核内数据缓存，再进入外层缓存的请求队列。</p><p>每份访问图（access map）记录一个虚拟区域内各缓存块的访问符号。一种实现每个位置用三位编码。外层缓存可以是 L2，也可以在核内另设 L2 时成为 L3。原图 2 的输入筛选缓冲可把同一访问图的请求合并，并用稍后抵达的物理地址生成外层请求。图 1 的两条输出因此既分填充层级，也分请求仲裁路径。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -89,7 +89,7 @@
   <p class="figure-evidence">原图 1、2、6；说明书归档段 0026、0032、0034、0035、0037、0038、0039、0040、0043、0044、0045、0046、0074、0075；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00012" aria-label="原文权利要求 12">12</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>访存执行单元</dt><dd>18A–18N</dd></div><div><dt>访问图预取器</dt><dd>20</dd></div><div><dt>近层预取队列</dt><dd>26</dd></div><div><dt>数据缓存访问多路器</dt><dd>28</dd></div><div><dt>核内数据缓存</dt><dd>30</dd></div><div><dt>外部接口单元</dt><dd>32</dd></div><div><dt>外层缓存</dt><dd>34</dd></div><div><dt>外层请求队列</dt><dd>36</dd></div><div><dt>外部接口预取队列</dt><dd>38</dd></div></dl></details>
-</figure></section><section id="match" class="article-section reading-chapter" aria-labelledby="match-title"><h2 id="match-title">先对齐访问位置，再分配预取目的缓存</h2><p>访问的虚拟地址分出区域标签和块偏移。标签查找命中时，移位器把当前访问偏移对齐到模式的访问点 AP，前向、后向或不规则模式才在同一坐标下比较。说明书的原图 3 对密集顺序访问列出混合模式，AP 之后第 1–3 个缓存块发近层候选 P，第 4–5 个发外层候选 L。图 2 标出这两个输出。近层命中反馈沿图 1 的虚线返回。</p><p>A 记需求访问，P/L 区分预取目标，S 记已经被需求访问使用的预取，点号表示当前位图没有访问记录。控制器可以屏蔽位图内已生成的同位置预取；可选的在途符号也能防止重发。若访问图刚缺失，先分配表项并在当前访问位置记 A，等待后续访问积累证据。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="match" tabindex="-1" class="article-section reading-chapter" aria-labelledby="match-title"><h2 id="match-title">先对齐访问位置，再分配预取目的缓存</h2><p>访问的虚拟地址分出区域标签和块偏移。标签查找命中时，移位器把当前访问偏移对齐到模式的访问点 AP，前向、后向或不规则模式才在同一坐标下比较。说明书的原图 3 对密集顺序访问列出混合模式，AP 之后第 1–3 个缓存块发近层候选 P，第 4–5 个发外层候选 L。图 2 标出这两个输出。近层命中反馈沿图 1 的虚线返回。</p><p>A 记需求访问，P/L 区分预取目标，S 记已经被需求访问使用的预取，点号表示当前位图没有访问记录。控制器可以屏蔽位图内已生成的同位置预取；可选的在途符号也能防止重发。若访问图刚缺失，先分配表项并在当前访问位置记 A，等待后续访问积累证据。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -129,7 +129,7 @@
   <p class="figure-evidence">原图 2、3、4、5；说明书归档段 0043、0044、0045、0046、0047、0048、0050、0052、0053、0054、0055、0056、0058、0067、0068、0069、0070、0071、0072、0073；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">L：AP +4、+5</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>虚拟区域标签阵列／访问图阵列</dt><dd>40A/40B</dd></div><div><dt>访问点对齐移位器</dt><dd>42</dd></div><div><dt>模式存储器</dt><dd>44</dd></div><div><dt>分层预取控制</dt><dd>46</dd></div><div><dt>输入筛选缓冲（原图 2）／通配符示例（原图 3）</dt><dd>48</dd></div><div><dt>查表、分配或对齐匹配、更新位图</dt><dd>50–64</dd></div></dl></details>
-</figure></section><section id="granularity" class="article-section reading-chapter" aria-labelledby="granularity-title"><h2 id="granularity-title">越过长度阈值后，旧位图何时清除</h2><p>原图 9 采用两次读之间的“待切换”状态。某次读取看到模式满足条件时，只为同一表项置待切换。后续读取发现已有待切换状态，清除细粒度的访问符号、按粗粒度重新使用该表项，并使覆盖重叠区域的其他表项失效。独立权利要求 1 选定长度超过阈值这一条件，从属权利要求 6 另加单位步长。</p><p>原文以 64 B 和 128 B 为例。每个符号改记两个相邻的 64 B 块，符号数不变时同一位图覆盖的字节区间翻倍。对于稳定顺序访问，同偏移的候选可以领先更远；切换时旧符号被清除，短暂阶段要重新学习，较粗粒度也可能把实际只需要一半的数据一起预取。原文未给定应用的准确率或平均延迟。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="granularity" tabindex="-1" class="article-section reading-chapter" aria-labelledby="granularity-title"><h2 id="granularity-title">越过长度阈值后，旧位图何时清除</h2><p>原图 9 采用两次读之间的“待切换”状态。某次读取看到模式满足条件时，只为同一表项置待切换。后续读取发现已有待切换状态，清除细粒度的访问符号、按粗粒度重新使用该表项，并使覆盖重叠区域的其他表项失效。独立权利要求 1 选定长度超过阈值这一条件，从属权利要求 6 另加单位步长。</p><p>原文以 64 B 和 128 B 为例。每个符号改记两个相邻的 64 B 块，符号数不变时同一位图覆盖的字节区间翻倍。对于稳定顺序访问，同偏移的候选可以领先更远；切换时旧符号被清除，短暂阶段要重新学习，较粗粒度也可能把实际只需要一半的数据一起预取。原文未给定应用的准确率或平均延迟。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -169,7 +169,7 @@
   <p class="figure-evidence">原图 6、9；说明书归档段 0049、0074、0087、0088、0089、0090；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">本次读触发切换条件？</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>检测粒度切换条件</dt><dd>90</dd></div><div><dt>置待切换</dt><dd>92</dd></div><div><dt>检查是否待切换</dt><dd>94</dd></div><div><dt>清除细粒度访问符号</dt><dd>96</dd></div><div><dt>重用表项并设置粗粒度</dt><dd>98</dd></div><div><dt>使重叠访问图失效</dt><dd>100</dd></div></dl></details>
-</figure></section><section id="quality" class="article-section reading-chapter" aria-labelledby="quality-title"><h2 id="quality-title">AQF 和 BQF 的事件方向</h2><p>近层以准确性质量因子（AQF）限制预取数量，外层以带宽质量因子（BQF）限制。它们是每份访问图的控制额度。说明书的原图 7、8 允许外层预取同时消耗两种额度。表 4 还区分已在缓存的重复预取、需求访问合并到在途预取、实际使用已回填预取三个结果。</p><p>原图 7 以位图长度是否低于质量因子阈值决定要不要查额度。它的分支与图 3 的粒度切换条件相互独立。原文给出按预取事件加减额度的示例值，也明确允许改变额度上限和初值。在布置验证时可分别观察两层发出的预取数、两层需求命中、近层缺失后的外层响应时间，以及外层请求带宽。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="quality" tabindex="-1" class="article-section reading-chapter" aria-labelledby="quality-title"><h2 id="quality-title">AQF 和 BQF 的事件方向</h2><p>近层以准确性质量因子（AQF）限制预取数量，外层以带宽质量因子（BQF）限制。它们是每份访问图的控制额度。说明书的原图 7、8 允许外层预取同时消耗两种额度。表 4 还区分已在缓存的重复预取、需求访问合并到在途预取、实际使用已回填预取三个结果。</p><p>原图 7 以位图长度是否低于质量因子阈值决定要不要查额度。它的分支与图 3 的粒度切换条件相互独立。原文给出按预取事件加减额度的示例值，也明确允许改变额度上限和初值。在布置验证时可分别观察两层发出的预取数、两层需求命中、近层缺失后的外层响应时间，以及外层请求带宽。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -186,7 +186,7 @@
   <p class="figure-evidence">原图 6、7、8；说明书归档段 0074、0075、0076、0077、0078、0079、0080、0081、0082、0083、0084、0085、0086；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US10621100B1/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-3">外层的初次或后续预取缺失</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>按位图长度选择是否查额度</dt><dd>72</dd></div><div><dt>检查候选</dt><dd>76</dd></div><div><dt>检查额度</dt><dd>78</dd></div><div><dt>消耗额度</dt><dd>82</dd></div><div><dt>检测预取被使用并恢复额度</dt><dd>84–86</dd></div></dl></details>
-</figure></section><section id="address" class="article-section reading-chapter" aria-labelledby="address-title"><h2 id="address-title">访问图查找和移位分别消耗哪些地址位</h2><p>原图 2 将虚拟地址拆开使用。高段 VA[M:P+1] 用作区域标签，进入标签阵列；低一段 VA[P:N] 标识该区域内的缓存块，进入对齐移位器。更低的块内偏移未参与缓存块级访问图匹配。图 5 显示两路如何会合。</p><p>原图 2 的实施例先按标签选出访问图与状态，然后把命中的访问图移位，令当前块落在 AP。模式匹配器比较对齐后的符号，可能再从多个命中模式中选最长项。原文允许按需把后到的物理地址登记给外层请求。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="address" tabindex="-1" class="article-section reading-chapter" aria-labelledby="address-title"><h2 id="address-title">访问图查找和移位分别消耗哪些地址位</h2><p>原图 2 将虚拟地址拆开使用。高段 VA[M:P+1] 用作区域标签，进入标签阵列；低一段 VA[P:N] 标识该区域内的缓存块，进入对齐移位器。更低的块内偏移未参与缓存块级访问图匹配。图 5 显示两路如何会合。</p><p>原图 2 的实施例先按标签选出访问图与状态，然后把命中的访问图移位，令当前块落在 AP。模式匹配器比较对齐后的符号，可能再从多个命中模式中选最长项。原文允许按需把后到的物理地址登记给外层请求。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -229,7 +229,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>区域标签阵列</dt><dd>40A</dd></div><div><dt>访问图阵列与状态</dt><dd>40B</dd></div><div><dt>访问点对齐移位器</dt><dd>42</dd></div><div><dt>模式存储器及比较</dt><dd>44</dd></div><div><dt>访存输入筛选（原图 2）</dt><dd>48</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、10 项；全文核对覆盖 95 个说明书归档段与 16 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -257,7 +257,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US10621100B1#knowledge">在关系图谱中定位 US10621100B1 →</a>

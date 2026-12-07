@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11614791B2 应用处理器关断时，显示流水线如何继续呈现预制帧 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#prepare">先在应用处理器关断前写好帧与配置</a></li><li><a href="#rails">面板需要持续供电，供电轨可以换</a></li><li><a href="#gating">从目标呈现时刻倒推何时恢复供电</a></li><li><a href="#exit">下一批预制帧和真实交互有不同的唤醒要求</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">应用处理器把帧、配置和时刻提前写入内存。下一帧已在队列中时，定时器可只唤醒显示流水线；系统控制器另按面板负载选择供电。补充预制帧或恢复实时交互时，图像源再上电生成新画面。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>显示流水线在两帧中间空闲时将面板从 PMIC 轨切到显示本地电源。</h3><p class="xnu-citation"><a href="#us11614791b2-fig-2-mux" data-reading-target="us11614791b2-fig-2-mux">图 2 · 供电选择开关</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11614791B2/en">说明书</a>归档段 0073</p><p>对同一预制帧序列观察两帧交替供电，记录面板切轨和配置载入何时开始。相同的显示服务状态可能包含多次物理切轨。</p><p class="xnu-boundary">缺显示侧取帧计数、PMIC 和显示本地轨、面板电源选择及 AP 是否继续生成帧。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>有显示服务通用的状态协议。未找到预制帧时间戳队列或 PMIC 与显示本地供电之间的物理选择信号。</p><p class="xnu-citation"><code>flip-book</code> · <code>display local power rail</code> · <code>image source</code> · <code>medium power operational mode</code> · <code>requestPowerState</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="prepare" class="article-section reading-chapter" aria-labelledby="prepare-title"><h2 id="prepare-title">先在应用处理器关断前写好帧与配置</h2><p>常亮显示（always-on display，AOD）中的时钟或其他可预先确定的内容，可以由应用处理器一次预渲染一批。专利把这批有明确播放顺序的预制帧称为 flip-book。每帧有像素数据、逐帧配置和目标呈现时间。应用处理器还可保存显示流水线上电后要使用的恢复配置，通知系统控制器预制数据就绪。</p><p>沿图 1 从时间戳队列读起。队头的时间戳给出下一帧的目标呈现时刻，配置指针告诉 DMA 到外部内存的哪个位置取寄存器配置。配置缓冲区先更新流水线，取数模块再通过 DMA 取像素供处理。完成后，输出缓冲区把处理后的数据交给显示驱动。能否关断应用处理器取决于现有帧能否覆盖这段时间，以及流水线需要读内存时访问路径能否恢复。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>显示流水线在两帧中间空闲时将面板从 PMIC 轨切到显示本地电源。</h3><p class="xnu-citation"><a href="#us11614791b2-fig-2-mux" data-reading-target="us11614791b2-fig-2-mux">图 2 · 供电选择开关</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11614791B2/en">说明书</a>归档段 0073</p><p>对同一预制帧序列观察两帧交替供电，记录面板切轨和配置载入何时开始。相同的显示服务状态可能包含多次物理切轨。</p><p class="xnu-boundary">缺显示侧取帧计数、PMIC 和显示本地轨、面板电源选择及 AP 是否继续生成帧。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>有显示服务通用的状态协议。未找到预制帧时间戳队列或 PMIC 与显示本地供电之间的物理选择信号。</p><p class="xnu-citation"><code>flip-book</code> · <code>display local power rail</code> · <code>image source</code> · <code>medium power operational mode</code> · <code>requestPowerState</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="prepare" tabindex="-1" class="article-section reading-chapter" aria-labelledby="prepare-title"><h2 id="prepare-title">先在应用处理器关断前写好帧与配置</h2><p>常亮显示（always-on display，AOD）中的时钟或其他可预先确定的内容，可以由应用处理器一次预渲染一批。专利把这批有明确播放顺序的预制帧称为 flip-book。每帧有像素数据、逐帧配置和目标呈现时间。应用处理器还可保存显示流水线上电后要使用的恢复配置，通知系统控制器预制数据就绪。</p><p>沿图 1 从时间戳队列读起。队头的时间戳给出下一帧的目标呈现时刻，配置指针告诉 DMA 到外部内存的哪个位置取寄存器配置。配置缓冲区先更新流水线，取数模块再通过 DMA 取像素供处理。完成后，输出缓冲区把处理后的数据交给显示驱动。能否关断应用处理器取决于现有帧能否覆盖这段时间，以及流水线需要读内存时访问路径能否恢复。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -95,7 +95,7 @@
   <p class="figure-evidence">原图 6、7、8、9、10；说明书归档段 0034、0037、0038、0040、0041、0042、0044、0045、0046、0049、0051、0052、0053、0054、0056、0064、0065、0066；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">10 项</span></summary><dl><div><dt>应用处理器</dt><dd>FIG. 6 · 52</dd></div><div><dt>外部内存</dt><dd>FIG. 6 · 40</dd></div><div><dt>DMA</dt><dd>FIG. 6 · 64</dd></div><div><dt>配置缓冲区</dt><dd>FIG. 6 · 66</dd></div><div><dt>图像处理模块／取数模块</dt><dd>FIG. 6 · 46 / 70</dd></div><div><dt>输出缓冲区／显示驱动</dt><dd>FIG. 6 · 68 / 42</dd></div><div><dt>生成并存储上电恢复配置；预制帧就绪指示</dt><dd>FIG. 7 · 112–116</dd></div><div><dt>时间戳队列／条目／目标呈现时间／配置指针</dt><dd>FIG. 8 · 72 / 156 / 162 / 168</dd></div><div><dt>按指针取配置、配置流水线、处理并输出图像</dt><dd>FIG. 9 · 206–212</dd></div><div><dt>数据路径、逐帧记录与呈现时刻。B2 用列定位，站内数值是归档段。</dt><dd>授权 PDF 说明书第 8–15 栏</dd></div></dl></details>
-</figure></section><section id="rails" class="article-section reading-chapter" aria-labelledby="rails-title"><h2 id="rails-title">面板需要持续供电，供电轨可以换</h2><p>图 2 从面板向左看，有两条可选电源。电源管理集成电路（PMIC）可向显示面板提供较高的供电能力；预计面板负载较低时，系统控制器可把面板接到显示本地电源。该电源也可供显示驱动电路使用，部分实施例把它放在显示驱动集成电路（DDIC）里。切换到本地供电后，PMIC 可以降低相关输出或关断该面板供电轨，其余轨仍可能在供电。</p><p>决定换源的是下一帧的供电需求。说明书举例，刷新率低于 60 Hz、全局亮度不超过最大设置值的一半，或下一帧中超过一半的数据低于灰阶 20，可作为判断的输入。门槛如何组合由实施例决定。一批预制帧中若出现高亮或较快更新，面板可以单独切回 PMIC。它不改变图 1 里像素的来源。</p><p>这里按供电来源称呼两条轨。同一份授权文本中，权项 1 里的 PMIC 面板供电轨叫第二供电轨，权项 10 和 14 各自称第一供电轨。核对那些权项时，先找供电端和面板连接，再看轨号。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="rails" tabindex="-1" class="article-section reading-chapter" aria-labelledby="rails-title"><h2 id="rails-title">面板需要持续供电，供电轨可以换</h2><p>图 2 从面板向左看，有两条可选电源。电源管理集成电路（PMIC）可向显示面板提供较高的供电能力；预计面板负载较低时，系统控制器可把面板接到显示本地电源。该电源也可供显示驱动电路使用，部分实施例把它放在显示驱动集成电路（DDIC）里。切换到本地供电后，PMIC 可以降低相关输出或关断该面板供电轨，其余轨仍可能在供电。</p><p>决定换源的是下一帧的供电需求。说明书举例，刷新率低于 60 Hz、全局亮度不超过最大设置值的一半，或下一帧中超过一半的数据低于灰阶 20，可作为判断的输入。门槛如何组合由实施例决定。一批预制帧中若出现高亮或较快更新，面板可以单独切回 PMIC。它不改变图 1 里像素的来源。</p><p>这里按供电来源称呼两条轨。同一份授权文本中，权项 1 里的 PMIC 面板供电轨叫第二供电轨，权项 10 和 14 各自称第一供电轨。核对那些权项时，先找供电端和面板连接，再看轨号。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -143,7 +143,7 @@
   <p class="figure-evidence">原图 11、12、13；说明书归档段 0009、0017、0018、0072、0073、0076、0078、0081、0082、0083、0084、0085、0086、0087、0088、0089；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">供电选择开关</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>系统电源</dt><dd>FIG. 12 · 257</dd></div><div><dt>PMIC／PMIC 面板供电轨</dt><dd>FIG. 12 · 256 / 254</dd></div><div><dt>显示本地电源／显示本地供电轨</dt><dd>FIG. 12 · 258 / 260</dd></div><div><dt>供电选择开关／显示面板</dt><dd>FIG. 12 · 250 / 251</dd></div><div><dt>系统控制器</dt><dd>FIG. 12 · 44</dd></div><div><dt>确定下一帧、检查换源条件、条件成立、发送换源控制</dt><dd>FIG. 13 · 272 / 274 / 276 / 278</dd></div><div><dt>功耗状态、换源连接和内容条件。</dt><dd>授权 PDF 说明书第 16–21 栏</dd></div><div><dt>PMIC 轨在权项 1 中称第二供电轨，在权项 10 和 14 中称第一供电轨。</dt><dd>权项 1、10、14</dd></div></dl></details>
-</figure></section><section id="gating" class="article-section reading-chapter" aria-labelledby="gating-title"><h2 id="gating-title">从目标呈现时刻倒推何时恢复供电</h2><p>显示流水线空闲时，流水线控制器检查距下一帧呈现还有多久。图 3 有两条通往低功耗的路径。下一帧时间已知且足够远时，可以在预留恢复时间后关断部分电路；如果下一帧时间未知或太近，只有策略允许晚呈现时才继续请求低功耗。时钟动画一类要求准时更新的内容会留在重查分支。</p><p>图 4 示出一次预制帧处理。系统控制器或常开逻辑设置定时器，倒推出恢复供电时刻。定时器到期后，流水线回到中等功耗模式，再取配置、处理像素并输出。收到输出完成后的空闲指示，系统控制器可将流水线降回低功耗。应用处理器在这一轮可保持关断。说明书同时列出需要恢复图像源的其他实施方式，权项 12 就规定了该动作。</p><p>设前一帧输出完成到下一帧目标呈现的间隔为 Δt。以 3 mW 流水线工作功耗、0.6 mW 低功耗驻留、6 µJ 进出状态切换能耗和 2 ms 恢复及逐帧处理时间为简化参照，相同帧下门控净节省 2.4 mW × (Δt − 2 ms) − 6 µJ。</p><p>由此可见：Δt 为 3 ms 时虽能按时恢复，反而多耗 3.6 µJ；达到 4.5 ms 才刚好抵消切换开销；延至 8 ms 则可净省 8.4 µJ。以上数值均为仅计流水线的模型输入，应用处理器与面板供电需另行计量。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="gating" tabindex="-1" class="article-section reading-chapter" aria-labelledby="gating-title"><h2 id="gating-title">从目标呈现时刻倒推何时恢复供电</h2><p>显示流水线空闲时，流水线控制器检查距下一帧呈现还有多久。图 3 有两条通往低功耗的路径。下一帧时间已知且足够远时，可以在预留恢复时间后关断部分电路；如果下一帧时间未知或太近，只有策略允许晚呈现时才继续请求低功耗。时钟动画一类要求准时更新的内容会留在重查分支。</p><p>图 4 示出一次预制帧处理。系统控制器或常开逻辑设置定时器，倒推出恢复供电时刻。定时器到期后，流水线回到中等功耗模式，再取配置、处理像素并输出。收到输出完成后的空闲指示，系统控制器可将流水线降回低功耗。应用处理器在这一轮可保持关断。说明书同时列出需要恢复图像源的其他实施方式，权项 12 就规定了该动作。</p><p>设前一帧输出完成到下一帧目标呈现的间隔为 Δt。以 3 mW 流水线工作功耗、0.6 mW 低功耗驻留、6 µJ 进出状态切换能耗和 2 ms 恢复及逐帧处理时间为简化参照，相同帧下门控净节省 2.4 mW × (Δt − 2 ms) − 6 µJ。</p><p>由此可见：Δt 为 3 ms 时虽能按时恢复，反而多耗 3.6 µJ；达到 4.5 ms 才刚好抵消切换开销；延至 8 ms 则可净省 8.4 µJ。以上数值均为仅计流水线的模型输入，应用处理器与面板供电需另行计量。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -264,7 +264,7 @@
   <p class="figure-evidence">原图 8、9、10、11、15；说明书归档段 0045、0052、0053、0061、0062、0066、0069、0096、0097、0098、0099、0100、0101、0102；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11614791B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>准备预制序列／应用处理器关断</dt><dd>FIG. 15 · 322 / 326</dd></div><div><dt>开始计时／定时器到期</dt><dd>FIG. 15 · 332 / 340</dd></div><div><dt>恢复中等功耗状态／增加 PMIC 输出</dt><dd>FIG. 15 · 342 / 344</dd></div><div><dt>送出已处理帧／报告流水线空闲／计后续时段</dt><dd>FIG. 15 · 346 / 348 / 350</dd></div><div><dt>目标呈现时间／配置指针</dt><dd>FIG. 8 · 162 / 168</dd></div><div><dt>预制重放与帧间唤醒次序。</dt><dd>授权 PDF 说明书第 23–24 栏</dd></div></dl></details>
-</figure></section><section id="exit" class="article-section reading-chapter" aria-labelledby="exit-title"><h2 id="exit-title">下一批预制帧和真实交互有不同的唤醒要求</h2><p>旧序列即将用完时，系统控制器可提前唤醒应用处理器。图 5 左侧从旧序列的提前量读起：已有帧继续按时输出，应用处理器同时为后续序列准备像素、配置和时刻，将条目放入时间戳队列，随后可再次关断。提前量至少应覆盖处理器恢复、生成后续序列及更新队列的时间，否则常显帧会等新数据。</p><p>图 5 右侧是触摸等中断提前结束预制序列的情形。流水线控制器可以先排入备选帧，遮住一部分恢复等待，应用处理器随后生成实时内容并更新队列。原文允许把失效的预制条目清除。评估交互延迟时，应同时记录输入到备选帧可见的时间和输入到实时响应帧可见的时间；两个值回答用户何时感到反馈和内容何时真正更新。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="exit" tabindex="-1" class="article-section reading-chapter" aria-labelledby="exit-title"><h2 id="exit-title">下一批预制帧和真实交互有不同的唤醒要求</h2><p>旧序列即将用完时，系统控制器可提前唤醒应用处理器。图 5 左侧从旧序列的提前量读起：已有帧继续按时输出，应用处理器同时为后续序列准备像素、配置和时刻，将条目放入时间戳队列，随后可再次关断。提前量至少应覆盖处理器恢复、生成后续序列及更新队列的时间，否则常显帧会等新数据。</p><p>图 5 右侧是触摸等中断提前结束预制序列的情形。流水线控制器可以先排入备选帧，遮住一部分恢复等待，应用处理器随后生成实时内容并更新队列。原文允许把失效的预制条目清除。评估交互延迟时，应同时记录输入到备选帧可见的时间和输入到实时响应帧可见的时间；两个值回答用户何时感到反馈和内容何时真正更新。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -308,7 +308,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>生成后续序列、预约应用处理器唤醒、定时器到期</dt><dd>FIG. 16 · 364 / 366 / 368</dd></div><div><dt>载入后续序列、更新队列、检查流水线空闲、回报可降功耗</dt><dd>FIG. 16 · 370 / 372 / 376 / 378</dd></div><div><dt>再次降低功耗、设定时器、定时到期恢复</dt><dd>FIG. 16 · 380 / 382 / 384</dd></div><div><dt>收到中断、控制器恢复、识别中断类型</dt><dd>FIG. 17 · 402 / 404 / 406</dd></div><div><dt>为掩蔽等待改队列／处理中断并更新实时队列</dt><dd>FIG. 17 · 408 / 410</dd></div><div><dt>预制序列续载、退出中断、替代帧掩蔽与清除旧队列。</dt><dd>授权 PDF 说明书第 24–27 栏</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、10、14 项；全文核对覆盖 113 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -343,7 +343,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11614791B2#knowledge">在关系图谱中定位 US11614791B2 →</a>

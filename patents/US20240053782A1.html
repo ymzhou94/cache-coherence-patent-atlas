@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20240053782A1 怎样阻止稳压器被纹波连续触发充电脉冲 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#sense">正常稳压参考要决定充电；辅助参考要决定还能不能再开关</a></li><li><a href="#overlap">误触发抬高了纹波峰值，电压禁止可以比计时禁止更久</a></li><li><a href="#frequency">统计的是充电激活频率，调节的是基础时长之后的等待</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">电压路径在输出仍高于辅助参考时禁止再次开关。计时路径根据充电激活频率给基础时长增加等待。在组合实施例里，任何一路有效都挡住下一次开关。误触发后持续越过辅助参考时，电压路径可以比计时路径更晚释放。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>异常充电后关闭稳压开关，直到轨压跌至辅助参考以下才允许下一轮。</h3><p class="xnu-citation"><a href="#us20240053782a1-fig-1-disable" data-reading-target="us20240053782a1-fig-1-disable">图 1 · 稳压器禁用</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US20240053782A1/en">说明书</a>归档段 0037</p><p>在相同轻载电流下，用相同的轨压纹波重放误触发。正常负载唤醒产生的额外充电脉冲也会聚集，需用比较位和禁用信号来区分。</p><p class="xnu-boundary">缺调压参考与辅助参考、异常脉冲识别和下一次充电许可。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>可调延时根据稳压器激活频率缩短或拉长相邻充电之间的禁用时间。</h3><p class="xnu-citation"><a href="#us20240053782a1-fig-1-timer" data-reading-target="us20240053782a1-fig-1-timer">图 1 · 频率检测与延时</a> · <a href="#claim-9">权利要求 9</a> · <a href="https://patents.google.com/patent/US20240053782A1/en">说明书</a>归档段 0060</p><p>保持同一个输出电压参考并改变负载激活频率，核对恢复许可是否先被延时控制改动。这样可区分电压恢复很快和控制器主动缩短等待。</p><p class="xnu-boundary">缺激活事件统计窗口、延时码与实际开关边沿。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>CPU idle 阐明软件何时进入低负载，但没有稳压比较阈值、开关频率或脉冲聚集状态，不能固定该案的错误充电周期。</p><p class="xnu-citation"><code>errant charge cycle</code> · <code>activation frequency</code> · <code>pulse grouping</code> · <code>adjustable delay</code> · <code>cpu_idle_notify</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="sense" class="article-section reading-chapter" aria-labelledby="sense-title"><h2 id="sense-title">正常稳压参考要决定充电；辅助参考要决定还能不能再开关</h2><p>较轻负载下，脉冲频率调制（PFM）实施例允许开关在不同时间发出充电脉冲。当轨压低于正常稳压参考，开关控制器让高、低侧开关通过电感向负载补电。电感电流爬升再衰减，负载端电容与寄生阻抗会引入纹波。纹波、内部噪声或比较器失调可能让后续充电过早发生。</p><p>图 1 从电感输出支路读到轨压。辅助比较器另用较高参考，输出电压超过参考时走电压禁止路径。两栅极活动则经 OR 形成可计数的边沿，走频率和计时路径。第二个 OR 把两个禁止条件合并，返回开关控制器。关闭的是后续充电脉冲，负载原来的输出节点仍保持连接。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>异常充电后关闭稳压开关，直到轨压跌至辅助参考以下才允许下一轮。</h3><p class="xnu-citation"><a href="#us20240053782a1-fig-1-disable" data-reading-target="us20240053782a1-fig-1-disable">图 1 · 稳压器禁用</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US20240053782A1/en">说明书</a>归档段 0037</p><p>在相同轻载电流下，用相同的轨压纹波重放误触发。正常负载唤醒产生的额外充电脉冲也会聚集，需用比较位和禁用信号来区分。</p><p class="xnu-boundary">缺调压参考与辅助参考、异常脉冲识别和下一次充电许可。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>可调延时根据稳压器激活频率缩短或拉长相邻充电之间的禁用时间。</h3><p class="xnu-citation"><a href="#us20240053782a1-fig-1-timer" data-reading-target="us20240053782a1-fig-1-timer">图 1 · 频率检测与延时</a> · <a href="#claim-9">权利要求 9</a> · <a href="https://patents.google.com/patent/US20240053782A1/en">说明书</a>归档段 0060</p><p>保持同一个输出电压参考并改变负载激活频率，核对恢复许可是否先被延时控制改动。这样可区分电压恢复很快和控制器主动缩短等待。</p><p class="xnu-boundary">缺激活事件统计窗口、延时码与实际开关边沿。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>CPU idle 阐明软件何时进入低负载，但没有稳压比较阈值、开关频率或脉冲聚集状态，不能固定该案的错误充电周期。</p><p class="xnu-citation"><code>errant charge cycle</code> · <code>activation frequency</code> · <code>pulse grouping</code> · <code>adjustable delay</code> · <code>cpu_idle_notify</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="sense" tabindex="-1" class="article-section reading-chapter" aria-labelledby="sense-title"><h2 id="sense-title">正常稳压参考要决定充电；辅助参考要决定还能不能再开关</h2><p>较轻负载下，脉冲频率调制（PFM）实施例允许开关在不同时间发出充电脉冲。当轨压低于正常稳压参考，开关控制器让高、低侧开关通过电感向负载补电。电感电流爬升再衰减，负载端电容与寄生阻抗会引入纹波。纹波、内部噪声或比较器失调可能让后续充电过早发生。</p><p>图 1 从电感输出支路读到轨压。辅助比较器另用较高参考，输出电压超过参考时走电压禁止路径。两栅极活动则经 OR 形成可计数的边沿，走频率和计时路径。第二个 OR 把两个禁止条件合并，返回开关控制器。关闭的是后续充电脉冲，负载原来的输出节点仍保持连接。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -101,7 +101,7 @@
   <p class="figure-evidence">原图 3、5、7；说明书归档段 0028、0031、0032、0033、0035、0036、0037、0049、0050、0051、0052、0060、0061；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">稳压器禁用</a> · <a href="#xnu-match-2">频率检测与延时</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">12 项</span></summary><dl><div><dt>PFM 开关控制器</dt><dd>310</dd></div><div><dt>高侧与低侧开关</dt><dd>312 / 314</dd></div><div><dt>TG／BG 栅极驱动</dt><dd>313 / 315</dd></div><div><dt>充电电感</dt><dd>316</dd></div><div><dt>输出轨</dt><dd>115</dd></div><div><dt>辅助参考</dt><dd>321</dd></div><div><dt>辅助电压比较器</dt><dd>322</dd></div><div><dt>电压禁用控制</dt><dd>320</dd></div><div><dt>栅极驱动活动检测</dt><dd>522</dd></div><div><dt>频率检测与延时</dt><dd>524</dd></div><div><dt>禁用信号合并</dt><dd>726</dd></div><div><dt>稳压器禁用</dt><dd>215</dd></div></dl></details>
-</figure></section><section id="overlap" class="article-section reading-chapter" aria-labelledby="overlap-title"><h2 id="overlap-title">误触发抬高了纹波峰值，电压禁止可以比计时禁止更久</h2><p>图 2 对齐原图 8 的两次充电。第一次是正常充电，计时路径先建立禁止。轨压升越辅助参考时电压禁止也有效，之后先于计时退出，合并禁用取较晚的解除点。第二次在仍高于正常稳压电压时误触发，电压峰值进一步抬高。原图中轨压下降穿过辅助参考晚于计时路径解除，禁用延续到那个下穿点。</p><p>表 3 将常规稳压、辅助比较、计时和 OR 分成四个作用对象。原图画的电压越界只给方向和时间关系。设计上要同时测量实际轨压、两个禁止输入及栅极驱动，才能判断一次过高的峰值由前一次电荷转移造成，还是计时解除后又放进了重复脉冲。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="overlap" tabindex="-1" class="article-section reading-chapter" aria-labelledby="overlap-title"><h2 id="overlap-title">误触发抬高了纹波峰值，电压禁止可以比计时禁止更久</h2><p>图 2 对齐原图 8 的两次充电。第一次是正常充电，计时路径先建立禁止。轨压升越辅助参考时电压禁止也有效，之后先于计时退出，合并禁用取较晚的解除点。第二次在仍高于正常稳压电压时误触发，电压峰值进一步抬高。原图中轨压下降穿过辅助参考晚于计时路径解除，禁用延续到那个下穿点。</p><p>表 3 将常规稳压、辅助比较、计时和 OR 分成四个作用对象。原图画的电压越界只给方向和时间关系。设计上要同时测量实际轨压、两个禁止输入及栅极驱动，才能判断一次过高的峰值由前一次电荷转移造成，还是计时解除后又放进了重复脉冲。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -180,7 +180,7 @@
   <p class="figure-evidence">原图 3、5、7、9、10；说明书归档段 0035、0036、0037、0050、0051、0052、0060、0061、0062、0063、0079、0080、0081、0082、0083、0084；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US20240053782A1/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>辅助参考</dt><dd>321</dd></div><div><dt>正常稳压电压</dt><dd>415</dd></div><div><dt>可调延时电路</dt><dd>528</dd></div><div><dt>禁用信号合并</dt><dd>726</dd></div></dl></details>
-</figure></section><section id="frequency" class="article-section reading-chapter" aria-labelledby="frequency-title"><h2 id="frequency-title">统计的是充电激活频率，调节的是基础时长之后的等待</h2><p>图 4 沿 TG 与 BG 的 OR 输出追踪。在观察窗内统计指定边沿，估计单位时间的充电次数。可调延时电路为不同频率区间配置延时元件，频率较高时选择较短等待，较低时选择较长等待。</p><p>图 5 把第一轮充电的四个停止时点对齐。t₁ 处电感电流归零，t₂ 处基础时长结束，t₃ 处计时禁止释放，计数窗一直开到 t₄。附加延时只占 t₂–t₃。第二轮在 t₆–t₉ 重复这一顺序。计数还在继续时，计时路径已经允许控制器重新判断是否需要开关。</p><p>减少误触发有机会减小纹波峰值和可闻噪声。对于快速增长的负载，请同时对比允许再次触发充电的时间和输出轨最低点。等待设得过长，可能推迟真正需要的补电。独权 1、17 约束电压禁止，独权 9 约束频率选择延时。从属权利要求 15 组合两路。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="frequency" tabindex="-1" class="article-section reading-chapter" aria-labelledby="frequency-title"><h2 id="frequency-title">统计的是充电激活频率，调节的是基础时长之后的等待</h2><p>图 4 沿 TG 与 BG 的 OR 输出追踪。在观察窗内统计指定边沿，估计单位时间的充电次数。可调延时电路为不同频率区间配置延时元件，频率较高时选择较短等待，较低时选择较长等待。</p><p>图 5 把第一轮充电的四个停止时点对齐。t₁ 处电感电流归零，t₂ 处基础时长结束，t₃ 处计时禁止释放，计数窗一直开到 t₄。附加延时只占 t₂–t₃。第二轮在 t₆–t₉ 重复这一顺序。计数还在继续时，计时路径已经允许控制器重新判断是否需要开关。</p><p>减少误触发有机会减小纹波峰值和可闻噪声。对于快速增长的负载，请同时对比允许再次触发充电的时间和输出轨最低点。等待设得过长，可能推迟真正需要的补电。独权 1、17 约束电压禁止，独权 9 约束频率选择延时。从属权利要求 15 组合两路。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -290,7 +290,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>双栅极活动 OR 门与合并信号</dt><dd>FIG. 5 · 522 / 523</dd></div><div><dt>充电激活频率检测电路</dt><dd>FIG. 5 · 526</dd></div><div><dt>可调延时电路</dt><dd>FIG. 5 · 528</dd></div><div><dt>输出轨电压 Vout</dt><dd>FIG. 6 · 115</dd></div><div><dt>电感电流 iL</dt><dd>FIG. 6 · 317</dd></div><div><dt>稳压参考 / 辅助参考</dt><dd>FIG. 6 · 415 / 321</dd></div><div><dt>频率计数窗</dt><dd>FIG. 6 · 625</dd></div><div><dt>禁止新充电周期</dt><dd>FIG. 6 · 215</dd></div><div><dt>附加延时</dt><dd>FIG. 6 · 635</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、9、17 项；全文核对覆盖 91 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -325,7 +325,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US20240053782A1#knowledge">在关系图谱中定位 US20240053782A1 →</a>

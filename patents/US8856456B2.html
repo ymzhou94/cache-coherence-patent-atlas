@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US8856456B2 用 BTE 缓存块状态抑制可安全省略的行级 snoop · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#interface">设备侧查表和接口侧合成都有独立的 BTE 表</a></li><li><a href="#permit">没有有效的可省条目就继续询问对端</a></li><li><a href="#responses">返回行数据和返回 BTE 解决两件事</a></li><li><a href="#granularity">组状态用一位约束组内各行的后续 snoop</a></li><li><a href="#contention">争用计数跨过上下阈值时调整粒度</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">发起方查有效 BTE 的对应组，只有状态明确表示对端不可能使用该组时才跳过 snoop。块一致性接口可为仅懂行级协议的对端合成保守的 BTE。收到不确定的结果或等到超时，应保留后续 snoop。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>只有块追踪项有效且目标组明确不需要探测时，发起方才允许跳过行级 snoop。</h3><p class="xnu-citation"><a href="#us8856456b2-fig-2-safe" data-reading-target="us8856456b2-fig-2-safe">图 2 · 明确允许跳过</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://patents.google.com/patent/US8856456B2/en">说明书</a>归档段 0065</p><p>同物理页上的两条地址未必处于同一个所跟踪块或行组。只检查 VA 到 PA 的映射无法决定哪个请求触发直接读内存。</p><p class="xnu-boundary">需对同一物理地址采集 BTE tag、组索引、组状态和实际 snoop 或直达内存事件。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>等待探测响应超时后，整个块改为需要 snoop 的保守状态。</h3><p class="xnu-citation"><a href="#us8856456b2-fig-2-expired" data-reading-target="us8856456b2-fig-2-expired">图 2 · 到期未收响应</a> · <a href="#claim-18">权利要求 18</a> · <a href="https://patents.google.com/patent/US8856456B2/en">说明书</a>归档段 0073</p><p>XNU 的线程超时和 DMA 超时管理软件请求。没有找到相应的硬件 snoop 响应阈值。</p><p class="xnu-boundary">需可注入同一响应的延迟，并观测超时前后该块各组的状态与后续 snoop。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>一致性接口使用独立的 BTE 表，可在对端缺行时返回一组行的使用状态。</h3><p class="xnu-citation"><a href="#us8856456b2-fig-1-iface" data-reading-target="us8856456b2-fig-1-iface">图 1 · 接口侧 BTE 表</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://patents.google.com/patent/US8856456B2/en">说明书</a>归档段 0089</p><p>I/O 映射只建立设备对内存的访问。没有源码证据表明平台把一组 BTE 状态作为 snoop miss 回应交给内核。</p><p class="xnu-boundary">需要区分行数据返回、块追踪项返回和传统设备只提供行级结果。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>块争用过上阈值时拆分追踪项，低于下阈值时按实现合并或增大块范围。</h3><p class="xnu-citation"><a href="#us8856456b2-fig-3-split" data-reading-target="us8856456b2-fig-3-split">图 3 · 超过上阈值后拆细</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US8856456B2/en">说明书</a>归档段 0098</p><p>内核可施加不同物理行间的核间竞争，但耗时变化还受目录、cache set 冲突和互连影响。未找到 BTE 拆分计数或可固定其阈值的公开路径。</p><p class="xnu-boundary">检验需获得同一块在高低竞争两侧的覆盖范围、组位宽、计数及命中变化。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 pmap_find_phys 只把 VA 对应的 PA 转成页号，能控制实验的物理地址。未查到 BTE 的配置、状态及超时接口。</p><p class="xnu-citation"><code>block tracking entr</code> · <code>possibly shared</code> · <code>no-line-snoop-required</code> · <code>snoop suppression</code> · <code>pmap_find_pa</code> · <code>pmap_find_phys</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>iokit/Kernel</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="interface" class="article-section reading-chapter" aria-labelledby="interface-title"><h2 id="interface-title">设备侧查表和接口侧合成都有独立的 BTE 表</h2><p>图 1 按原图 22 画出发起处理器、缓存块一致性接口和仅支持行级 snoop 的设备。发起方在本地缓存缺失后查其 BTE。接口维护第二张表，可将块请求转成行 snoop，再把已知行状态组织为 BTE 响应。</p><p>原图 3 是支持 BTE 的两个原生设备，各自的表分别关联各自的发起或应答逻辑。授权第 1、8、14 项的接口第二张表经原图 22 核对。第 15 项还允许接口在对端缓存缺失时用有效项抑制 snoop。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>只有块追踪项有效且目标组明确不需要探测时，发起方才允许跳过行级 snoop。</h3><p class="xnu-citation"><a href="#us8856456b2-fig-2-safe" data-reading-target="us8856456b2-fig-2-safe">图 2 · 明确允许跳过</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://patents.google.com/patent/US8856456B2/en">说明书</a>归档段 0065</p><p>同物理页上的两条地址未必处于同一个所跟踪块或行组。只检查 VA 到 PA 的映射无法决定哪个请求触发直接读内存。</p><p class="xnu-boundary">需对同一物理地址采集 BTE tag、组索引、组状态和实际 snoop 或直达内存事件。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>等待探测响应超时后，整个块改为需要 snoop 的保守状态。</h3><p class="xnu-citation"><a href="#us8856456b2-fig-2-expired" data-reading-target="us8856456b2-fig-2-expired">图 2 · 到期未收响应</a> · <a href="#claim-18">权利要求 18</a> · <a href="https://patents.google.com/patent/US8856456B2/en">说明书</a>归档段 0073</p><p>XNU 的线程超时和 DMA 超时管理软件请求。没有找到相应的硬件 snoop 响应阈值。</p><p class="xnu-boundary">需可注入同一响应的延迟，并观测超时前后该块各组的状态与后续 snoop。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>一致性接口使用独立的 BTE 表，可在对端缺行时返回一组行的使用状态。</h3><p class="xnu-citation"><a href="#us8856456b2-fig-1-iface" data-reading-target="us8856456b2-fig-1-iface">图 1 · 接口侧 BTE 表</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://patents.google.com/patent/US8856456B2/en">说明书</a>归档段 0089</p><p>I/O 映射只建立设备对内存的访问。没有源码证据表明平台把一组 BTE 状态作为 snoop miss 回应交给内核。</p><p class="xnu-boundary">需要区分行数据返回、块追踪项返回和传统设备只提供行级结果。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>块争用过上阈值时拆分追踪项，低于下阈值时按实现合并或增大块范围。</h3><p class="xnu-citation"><a href="#us8856456b2-fig-3-split" data-reading-target="us8856456b2-fig-3-split">图 3 · 超过上阈值后拆细</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US8856456B2/en">说明书</a>归档段 0098</p><p>内核可施加不同物理行间的核间竞争，但耗时变化还受目录、cache set 冲突和互连影响。未找到 BTE 拆分计数或可固定其阈值的公开路径。</p><p class="xnu-boundary">检验需获得同一块在高低竞争两侧的覆盖范围、组位宽、计数及命中变化。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 pmap_find_phys 只把 VA 对应的 PA 转成页号，能控制实验的物理地址。未查到 BTE 的配置、状态及超时接口。</p><p class="xnu-citation"><code>block tracking entr</code> · <code>possibly shared</code> · <code>no-line-snoop-required</code> · <code>snoop suppression</code> · <code>pmap_find_pa</code> · <code>pmap_find_phys</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>iokit/Kernel</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="interface" tabindex="-1" class="article-section reading-chapter" aria-labelledby="interface-title"><h2 id="interface-title">设备侧查表和接口侧合成都有独立的 BTE 表</h2><p>图 1 按原图 22 画出发起处理器、缓存块一致性接口和仅支持行级 snoop 的设备。发起方在本地缓存缺失后查其 BTE。接口维护第二张表，可将块请求转成行 snoop，再把已知行状态组织为 BTE 响应。</p><p>原图 3 是支持 BTE 的两个原生设备，各自的表分别关联各自的发起或应答逻辑。授权第 1、8、14 项的接口第二张表经原图 22 核对。第 15 项还允许接口在对端缓存缺失时用有效项抑制 snoop。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -92,7 +92,7 @@
   <p class="figure-evidence">原图 3、4、22、23；说明书归档段 0047、0049、0050、0051、0052、0088、0089、0090、0091、0092；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-3">接口侧 BTE 表</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">12 项</span></summary><dl><div><dt>处理器 A</dt><dd>12A</dd></div><div><dt>处理器级缓存</dt><dd>52A</dd></div><div><dt>处理器 A 的 snoop 抑制逻辑</dt><dd>54A</dd></div><div><dt>处理器 A 的 BTE 表</dt><dd>56A</dd></div><div><dt>原生对端处理器的 BTE 表</dt><dd>56B</dd></div><div><dt>缓存块一致性接口</dt><dd>382</dd></div><div><dt>接口侧 snoop 抑制逻辑</dt><dd>54C</dd></div><div><dt>接口侧 BTE 表</dt><dd>56C</dd></div><div><dt>仅支持行级 snoop 的对端</dt><dd>380</dd></div><div><dt>对端缓存</dt><dd>386</dd></div><div><dt>共享内存或通信总线</dt><dd>42／44</dd></div><div><dt>共享内存</dt><dd>14</dd></div></dl></details>
-</figure></section><section id="permit" class="article-section reading-chapter" aria-labelledby="permit-title"><h2 id="permit-title">没有有效的可省条目就继续询问对端</h2><p>图 2 上半部是有效条目允许直接读共享内存的路径。下半部是另一次缺失。无有效项，或组状态为 line-snoop-required，发起方可发送行 snoop、BTE 请求或二者，视实现和请求条件而定。授权第 2、3、19 项限定这些条件。</p><p>第 18 项把超时写入方法。到期没有收到所需响应时，将所涉块的所有组标为 line-snoop-required。下一次访问不能再依靠旧记录跳过 snoop。原图 14 描述没有 BTE 返回的具体实施方式。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="permit" tabindex="-1" class="article-section reading-chapter" aria-labelledby="permit-title"><h2 id="permit-title">没有有效的可省条目就继续询问对端</h2><p>图 2 上半部是有效条目允许直接读共享内存的路径。下半部是另一次缺失。无有效项，或组状态为 line-snoop-required，发起方可发送行 snoop、BTE 请求或二者，视实现和请求条件而定。授权第 2、3、19 项限定这些条件。</p><p>第 18 项把超时写入方法。到期没有收到所需响应时，将所涉块的所有组标为 line-snoop-required。下一次访问不能再依靠旧记录跳过 snoop。原图 14 描述没有 BTE 返回的具体实施方式。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -132,7 +132,7 @@
   <p class="figure-evidence">原图 10、11、12、13、14；说明书归档段 0050、0051、0063、0064、0065、0066、0067、0072、0073；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">明确允许跳过</a> · <a href="#xnu-match-2">到期未收响应</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>处理器 A 的 snoop 抑制逻辑</dt><dd>54A</dd></div><div><dt>处理器 A 的 BTE 表</dt><dd>56A</dd></div><div><dt>缓存行 snoop 请求</dt><dd>80</dd></div><div><dt>BTE 请求</dt><dd>84</dd></div><div><dt>BTE 响应</dt><dd>86</dd></div><div><dt>共享内存</dt><dd>14</dd></div></dl></details>
-</figure></section><section id="responses" class="article-section reading-chapter" aria-labelledby="responses-title"><h2 id="responses-title">返回行数据和返回 BTE 解决两件事</h2><p>表 4 对照对端命中、未命中和返回两个响应的情形。请求行数据供当前事务，BTE 给同块多组建立保守状态。有 BTE 而没有行数据时，发起方还需要按协议从共享内存取所需行。</p><p>原图 7–9 用类型指示区分同一数据通路上的行和 BTE。第 9 项限定未命中时的响应仅含 BTE 且等于通信总线宽度，第 10 项对应命中返回行，第 11、12 项允许收到两个响应。保守 Bloom filter 可以多报可能使用，不能漏报实际驻留行。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="responses" tabindex="-1" class="article-section reading-chapter" aria-labelledby="responses-title"><h2 id="responses-title">返回行数据和返回 BTE 解决两件事</h2><p>表 4 对照对端命中、未命中和返回两个响应的情形。请求行数据供当前事务，BTE 给同块多组建立保守状态。有 BTE 而没有行数据时，发起方还需要按协议从共享内存取所需行。</p><p>原图 7–9 用类型指示区分同一数据通路上的行和 BTE。第 9 项限定未命中时的响应仅含 BTE 且等于通信总线宽度，第 10 项对应命中返回行，第 11、12 项允许收到两个响应。保守 Bloom filter 可以多报可能使用，不能漏报实际驻留行。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -149,7 +149,7 @@
   <p class="figure-evidence">原图 7、8、9、12、13；说明书归档段 0058、0059、0060、0061、0068、0070、0071、0077、0080；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00012" aria-label="原文权利要求 12">12</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>缓存行 snoop 请求</dt><dd>80</dd></div><div><dt>缓存行 snoop 响应</dt><dd>82</dd></div><div><dt>BTE 请求</dt><dd>84</dd></div><div><dt>BTE 响应</dt><dd>86</dd></div><div><dt>响应类型指示</dt><dd>112</dd></div></dl></details>
-</figure></section><section id="granularity" class="article-section reading-chapter" aria-labelledby="granularity-title"><h2 id="granularity-title">组状态用一位约束组内各行的后续 snoop</h2><p>图 5 按原图 6 的两行一组解释。先匹配块 tag，并检查 BTE 有效位，再用块内行号选择状态字段。组 A 为 0 时两行都可以跳过。组 B 有一条行可能驻留，即使第二条行实际上没有副本，粗粒度状态也会让其接受 snoop。</p><p>枚举四行的小模型。如果只有组 B 的第一条行实际驻留，两行一组时组 B 的两条行都送 snoop；每行独立时仅这一条行送 snoop。模型断言两种粒度都不会跳过有副本的行。原文也考虑收到可能改变对端驻留的事务时重新把对应状态标为需要 snoop。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="granularity" tabindex="-1" class="article-section reading-chapter" aria-labelledby="granularity-title"><h2 id="granularity-title">组状态用一位约束组内各行的后续 snoop</h2><p>图 5 按原图 6 的两行一组解释。先匹配块 tag，并检查 BTE 有效位，再用块内行号选择状态字段。组 A 为 0 时两行都可以跳过。组 B 有一条行可能驻留，即使第二条行实际上没有副本，粗粒度状态也会让其接受 snoop。</p><p>枚举四行的小模型。如果只有组 B 的第一条行实际驻留，两行一组时组 B 的两条行都送 snoop；每行独立时仅这一条行送 snoop。模型断言两种粒度都不会跳过有副本的行。原文也考虑收到可能改变对端驻留的事务时重新把对应状态标为需要 snoop。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -192,7 +192,7 @@
   <p class="figure-evidence">原图 5、6、10；说明书归档段 0054、0055、0056、0057、0064、0065、0069、0074；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US8856456B2/en#CLM-00007" aria-label="原文权利要求 7">7</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>处理器 A 的 BTE 表</dt><dd>56A</dd></div><div><dt>块 tag</dt><dd>92</dd></div><div><dt>BTE 有效位</dt><dd>94</dd></div><div><dt>每组缓存行状态</dt><dd>96</dd></div></dl></details>
-</figure></section><section id="contention" class="article-section reading-chapter" aria-labelledby="contention-title"><h2 id="contention-title">争用计数跨过上下阈值时调整粒度</h2><p>图 3 展开原图 25。超过上阈值时，控制器可以拆成较小的块条目、改用较少行的状态组。低于下阈值时，可以用更粗粒度，有些实施例会合并相邻块。介于两个门限时维持已有粒度并继续监测。</p><p>授权第 13 项按争用决定条目覆盖的块大小。第 16、17 项分别限定超过阈值后块和组的粒度。性能核对应按请求流记录被省略或仍需要的 snoop、额外 BTE 往返和表占用。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="contention" tabindex="-1" class="article-section reading-chapter" aria-labelledby="contention-title"><h2 id="contention-title">争用计数跨过上下阈值时调整粒度</h2><p>图 3 展开原图 25。超过上阈值时，控制器可以拆成较小的块条目、改用较少行的状态组。低于下阈值时，可以用更粗粒度，有些实施例会合并相邻块。介于两个门限时维持已有粒度并继续监测。</p><p>授权第 13 项按争用决定条目覆盖的块大小。第 16、17 项分别限定超过阈值后块和组的粒度。性能核对应按请求流记录被省略或仍需要的 snoop、额外 BTE 往返和表占用。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -233,7 +233,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-4">超过上阈值后拆细</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>BTE 争用计数器</dt><dd>402</dd></div><div><dt>细粒度 BTE</dt><dd>404</dd></div><div><dt>粗粒度 BTE</dt><dd>406</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、13、18 项；全文核对覆盖 107 个说明书归档段与 28 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -275,7 +275,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US8856456B2#knowledge">在关系图谱中定位 US8856456B2 →</a>

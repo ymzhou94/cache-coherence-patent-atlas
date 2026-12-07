@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12578774B2 用内存与计算侧功率比控制 DVFM · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#inputs">先把三种功率放回各自的观测位置</a></li><li><a href="#constraints">四条档位请求从 max 到 min 各经历了什么</a></li><li><a href="#result">在哪里观察更多 stall，在哪里计算封装能耗</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">专利用内存功率与计算侧功率之比约束内存 DVFM。互连可同时使用自己的比值和阈值。中间的性能控制器保留按 P 核、E 核和资源域分组的性能请求，最终由电源管理控制器选档。固定工作量的能耗变化要同时检查平均功率和完成时间。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>控制器用同窗内存功率除计算侧功率，满足阈值后改变内存 DVFM；计算 stall 可增加而整包能效改善。</h3><p class="xnu-citation"><a href="#fig-1-memory-ratio" data-reading-target="fig-1-memory-ratio">图 1 · 内存功率除以计算功率</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12578774B2/en">说明书</a>归档段 0038</p><p>公开 XNU 的线程能量以 nJ 累积。未确认它等于控制器使用的计算域功率，也未找到对应的内存域分子。只读 CPU 能量和启动 memory-frequency 不能复算该比。</p><p class="xnu-boundary">至少需要两供电域的同步功率采样、阈值命中、内存运行点生效时刻及固定工作量。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>P 核和 E 核活动路径分别把性能需求与功率约束合并，输出内存状态 floor。</h3><p class="xnu-citation"><a href="#fig-2-lim-memory" data-reading-target="fig-2-lim-memory">图 2 · 同一路功率候选影响两种核型</a> · <a href="#claim-5">权利要求 5</a> · <a href="https://patents.google.com/patent/US12578774B2/en">说明书</a>归档段 0056</p><p>推荐核集和调度线程统计不会公开这些 floor 或功率候选。软件上的两个 cluster 活跃计数不等于两路内存 DVFM 请求。</p><p class="xnu-boundary">需区分每路提出的状态下界、合并结果与最终硬件档位。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>计算功率落入低门槛时可绕开这一路功率比约束，保留性能路径。</h3><p class="xnu-citation"><a href="#fig-3-low" data-reading-target="fig-3-low">图 3 · 低门槛比较使用计算侧功率</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://patents.google.com/patent/US12578774B2/en">说明书</a>归档段 0043</p><p>XNU 可见的功耗等级或工作调度策略不能说明该控制器在该采样点让某一路退出。</p><p class="xnu-boundary">核验同一计算负载跨门槛前后的实际输入输出，同时记录性能路径。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 Recount 是 CPU 线程能量，沿回调可追到 data.energy_estimate_nj，但没有同步的 DRAM/Fabric 功率分量。另有启动读取 memory-frequency 属性，未看到运行期 DVFM 写入或功率比阈值。</p><p class="xnu-citation"><code>memory DVFM</code> · <code>memory-compute power ratio</code> · <code>HAS_CPU_DPE_COUNTER</code> · <code>memory-frequency</code> · <code>ru_energy_nj</code><br><code>osfmk/kern/recount.c</code> · <code>osfmk/arm/machine_routines_common.c</code> · <code>osfmk/arm64</code> · <code>pexpert/arm/pe_identify_machine.c</code> · <code>pexpert/pexpert/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="inputs" class="article-section reading-chapter" aria-labelledby="inputs-title"><h2 id="inputs-title">先把三种功率放回各自的观测位置</h2><p>图 1 从数字功率估计器（DPE）出发。内存、片上互连和处理器侧的估计值各有来源。说明书的内存比值用 Pmemory / Pcompute，互连比值用 Pfabric / Pcompute。两个阈值可不同。超过某一路门槛时，功率表可给出较低的 DVFM 候选。这里沿用专利的 DVFM 名称，档位可关联频率、电压或两者。</p><p>性能控制器可以从调度器获得每个线程组的硬件采样。采样用于生成性能需求。电源管理控制器综合候选状态后才决定内存或互连实际运行的档位。把线程组观测当成选核决策，会混淆 OS 调度和内存调频各自的职责。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>控制器用同窗内存功率除计算侧功率，满足阈值后改变内存 DVFM；计算 stall 可增加而整包能效改善。</h3><p class="xnu-citation"><a href="#fig-1-memory-ratio" data-reading-target="fig-1-memory-ratio">图 1 · 内存功率除以计算功率</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12578774B2/en">说明书</a>归档段 0038</p><p>公开 XNU 的线程能量以 nJ 累积。未确认它等于控制器使用的计算域功率，也未找到对应的内存域分子。只读 CPU 能量和启动 memory-frequency 不能复算该比。</p><p class="xnu-boundary">至少需要两供电域的同步功率采样、阈值命中、内存运行点生效时刻及固定工作量。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>P 核和 E 核活动路径分别把性能需求与功率约束合并，输出内存状态 floor。</h3><p class="xnu-citation"><a href="#fig-2-lim-memory" data-reading-target="fig-2-lim-memory">图 2 · 同一路功率候选影响两种核型</a> · <a href="#claim-5">权利要求 5</a> · <a href="https://patents.google.com/patent/US12578774B2/en">说明书</a>归档段 0056</p><p>推荐核集和调度线程统计不会公开这些 floor 或功率候选。软件上的两个 cluster 活跃计数不等于两路内存 DVFM 请求。</p><p class="xnu-boundary">需区分每路提出的状态下界、合并结果与最终硬件档位。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>计算功率落入低门槛时可绕开这一路功率比约束，保留性能路径。</h3><p class="xnu-citation"><a href="#fig-3-low" data-reading-target="fig-3-low">图 3 · 低门槛比较使用计算侧功率</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://patents.google.com/patent/US12578774B2/en">说明书</a>归档段 0043</p><p>XNU 可见的功耗等级或工作调度策略不能说明该控制器在该采样点让某一路退出。</p><p class="xnu-boundary">核验同一计算负载跨门槛前后的实际输入输出，同时记录性能路径。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 Recount 是 CPU 线程能量，沿回调可追到 data.energy_estimate_nj，但没有同步的 DRAM/Fabric 功率分量。另有启动读取 memory-frequency 属性，未看到运行期 DVFM 写入或功率比阈值。</p><p class="xnu-citation"><code>memory DVFM</code> · <code>memory-compute power ratio</code> · <code>HAS_CPU_DPE_COUNTER</code> · <code>memory-frequency</code> · <code>ru_energy_nj</code><br><code>osfmk/kern/recount.c</code> · <code>osfmk/arm/machine_routines_common.c</code> · <code>osfmk/arm64</code> · <code>pexpert/arm/pe_identify_machine.c</code> · <code>pexpert/pexpert/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="inputs" tabindex="-1" class="article-section reading-chapter" aria-labelledby="inputs-title"><h2 id="inputs-title">先把三种功率放回各自的观测位置</h2><p>图 1 从数字功率估计器（DPE）出发。内存、片上互连和处理器侧的估计值各有来源。说明书的内存比值用 Pmemory / Pcompute，互连比值用 Pfabric / Pcompute。两个阈值可不同。超过某一路门槛时，功率表可给出较低的 DVFM 候选。这里沿用专利的 DVFM 名称，档位可关联频率、电压或两者。</p><p>性能控制器可以从调度器获得每个线程组的硬件采样。采样用于生成性能需求。电源管理控制器综合候选状态后才决定内存或互连实际运行的档位。把线程组观测当成选核决策，会混淆 OS 调度和内存调频各自的职责。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -92,7 +92,7 @@
   <p class="figure-evidence">原图 1A、1B、3A、3B；说明书归档段 0028、0029、0030、0032、0036、0037、0038、0039、0040、0056、0057、0058、0059、0060、0061；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">内存功率除以计算功率</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">8 项</span></summary><dl><div><dt>内存互连 fabric</dt><dd>104</dd></div><div><dt>内存</dt><dd>114</dd></div><div><dt>性能控制器</dt><dd>124</dd></div><div><dt>电源管理控制器</dt><dd>126</dd></div><div><dt>数字功率估计器 DPE</dt><dd>150</dd></div><div><dt>互连功率比控制器和档位表</dt><dd>163、165</dd></div><div><dt>内存功率比控制器和档位表</dt><dd>173、175</dd></div><div><dt>实际互连和内存 DVFM 档位</dt><dd>190、195</dd></div></dl></details>
-</figure></section><section id="constraints" class="article-section reading-chapter" aria-labelledby="constraints-title"><h2 id="constraints-title">四条档位请求从 max 到 min 各经历了什么</h2><p>图 2 把原图 1B 展开成四条请求。对每个核型，内存和互连分别在各线程组的性能候选之间取最大值。P 核路径还可从 LLC、BIU 或 MX 等共享资源的 stall 获得候选。说明书允许 P 核与 E 核采用不同阈值。即使同一任务在两类核上的访存量相近，观测到的 stall 和请求档位也可能不同。</p><p>当对应的功率比约束参与时，各组 max 再与内存或互连的功率候选取小。四条输出是核型活跃时对应的状态下限（state floor）。它们仍是请求。图 3 的低或高计算功率门槛被触发时，可退出相应的功率比约束，电源管理控制器仍负责选定真正档位。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="constraints" tabindex="-1" class="article-section reading-chapter" aria-labelledby="constraints-title"><h2 id="constraints-title">四条档位请求从 max 到 min 各经历了什么</h2><p>图 2 把原图 1B 展开成四条请求。对每个核型，内存和互连分别在各线程组的性能候选之间取最大值。P 核路径还可从 LLC、BIU 或 MX 等共享资源的 stall 获得候选。说明书允许 P 核与 E 核采用不同阈值。即使同一任务在两类核上的访存量相近，观测到的 stall 和请求档位也可能不同。</p><p>当对应的功率比约束参与时，各组 max 再与内存或互连的功率候选取小。四条输出是核型活跃时对应的状态下限（state floor）。它们仍是请求。图 3 的低或高计算功率门槛被触发时，可退出相应的功率比约束，电源管理控制器仍负责选定真正档位。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -193,7 +193,7 @@
   <p class="figure-evidence">原图 1B、2、3B；说明书归档段 0043、0044、0062、0076、0077、0078、0079；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12578774B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-3">低门槛比较使用计算侧功率</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>示例中低计算功率边界</dt><dd>260</dd></div><div><dt>示例中高计算功率边界</dt><dd>270</dd></div><div><dt>分别判断低、高功率门槛</dt><dd>360、370</dd></div><div><dt>侧重计算功率边界下的性能需求</dt><dd>365、375</dd></div></dl></details>
-</figure></section><section id="result" class="article-section reading-chapter" aria-labelledby="result-title"><h2 id="result-title">在哪里观察更多 stall，在哪里计算封装能耗</h2><p>图 4 标出一轮监测、请求、应用和重新监测。比较前后档位时，要分开记录 CPU 的内存 stall 计数、实际内存或互连档位和完成同一工作所需的时间。权利要求 1、8、15 把调整后内存 stall 增加与封装效率提高放在同一机制中。降低内存档位由权利要求 6 明确写出，额外的互连比值则见第 5、12、18 项。</p><p>原图 2 用功率与性能的示意曲线解释这种折中。表 5 另给固定工作量的可复算算例。在 4 W 与 5 W 的假设下，低档把 10 ms 延长到 11 ms 仍节能，延长到 13 ms 则更耗能。如果要纳入 DVFM 切换成本，应把切换能量计入同一个任务观察区间。能效对实际工作负载的响应需要回到该负载测量。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="result" tabindex="-1" class="article-section reading-chapter" aria-labelledby="result-title"><h2 id="result-title">在哪里观察更多 stall，在哪里计算封装能耗</h2><p>图 4 标出一轮监测、请求、应用和重新监测。比较前后档位时，要分开记录 CPU 的内存 stall 计数、实际内存或互连档位和完成同一工作所需的时间。权利要求 1、8、15 把调整后内存 stall 增加与封装效率提高放在同一机制中。降低内存档位由权利要求 6 明确写出，额外的互连比值则见第 5、12、18 项。</p><p>原图 2 用功率与性能的示意曲线解释这种折中。表 5 另给固定工作量的可复算算例。在 4 W 与 5 W 的假设下，低档把 10 ms 延长到 11 ms 仍节能，延长到 13 ms 则更耗能。如果要纳入 DVFM 切换成本，应把切换能量计入同一个任务观察区间。能效对实际工作负载的响应需要回到该负载测量。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -248,7 +248,7 @@
   
 
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、15 项；全文核对覆盖 95 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -283,7 +283,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12578774B2#knowledge">在关系图谱中定位 US12578774B2 →</a>

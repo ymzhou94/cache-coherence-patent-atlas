@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11983063B2 一个主转换器如何让多个从转换器给同一条轨供电 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#input-topology">先沿电感找公共输出，再看各路从哪里取电</a></li><li><a href="#current-loops">把相电流目标、相启用和电感电流分开看</a></li><li><a href="#phase-allocation">接线决定相给哪条轨供电，选择位把控制跟过去</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">主转换器根据轨压生成电流目标并启用需要的功率相。各相使用自己的供电和电感路径，同时向同一输出送电。同一套功率相也可以按电感接线和控制位配成两条轨。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>主转换器生成内部与外部需求电流，从转换器根据外部需求经自己的电感向共同节点供电。</h3><p class="xnu-citation"><a href="#us11983063b2-fig-2-external" data-reading-target="us11983063b2-fig-2-external">图 2 · 外部需求电流</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11983063B2/en">说明书</a>归档段 0032</p><p>同时采样误差节点、需求电流和各枝电感。轨压恢复得快也可能只是主级补流，须有从相使能和电流才能证明负载分担。</p><p class="xnu-boundary">缺内部和外部需求、各支路相电流及主从的原输入和预转换输入。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>可配置的功率相组按轨配置接到不同输出节点，接收与所选节点对应的反馈或需求。</h3><p class="xnu-citation"><a href="#us11983063b2-fig-4-configuration" data-reading-target="us11983063b2-fig-4-configuration">图 4 · 轨配置位</a> · <a href="#claim-14">权利要求 14</a> · <a href="https://patents.google.com/patent/US11983063B2/en">说明书</a>归档段 0079</p><p>切换之前和之后需记录每组电感接到哪条轨。功率变化本身不会区分供电相的重新连接和已连接相增大电流。</p><p class="xnu-boundary">缺实际轨配置字、开关连接和逐输出轨的反馈。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到主转换器发给从级的需求电流或按输出轨选择的相控制。CPU 工作窗口不能分解共享输出的各支路电流。</p><p class="xnu-citation"><code>external demand current</code> · <code>internal demand current</code> · <code>first phase circuits</code> · <code>regulated power supply node</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="input-topology" class="article-section reading-chapter" aria-labelledby="input-topology-title"><h2 id="input-topology-title">先沿电感找公共输出，再看各路从哪里取电</h2><p>在图 1 的右侧，主转换器和两个从转换器各经电感接同一条稳压轨。中间的前级降压给主路和从路 A 提供它们能承受的输入电压。从路 B 的开关设计允许直接从原输入取电。原图 1 未画 B；原图 2 才给出混合取电。若输入直接满足所有级的耐压要求，原图 3 省掉前级。</p><p>权利要求 1 包含前级和在低电压节点取电的主路与第一从路，权利要求 2 对直接取原输入的从路另有要求。权利要求 7 转为主路和第一从路共用输入的控制方法，权利要求 8 才加入采用较低转换器电压的另一路。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>主转换器生成内部与外部需求电流，从转换器根据外部需求经自己的电感向共同节点供电。</h3><p class="xnu-citation"><a href="#us11983063b2-fig-2-external" data-reading-target="us11983063b2-fig-2-external">图 2 · 外部需求电流</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11983063B2/en">说明书</a>归档段 0032</p><p>同时采样误差节点、需求电流和各枝电感。轨压恢复得快也可能只是主级补流，须有从相使能和电流才能证明负载分担。</p><p class="xnu-boundary">缺内部和外部需求、各支路相电流及主从的原输入和预转换输入。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>可配置的功率相组按轨配置接到不同输出节点，接收与所选节点对应的反馈或需求。</h3><p class="xnu-citation"><a href="#us11983063b2-fig-4-configuration" data-reading-target="us11983063b2-fig-4-configuration">图 4 · 轨配置位</a> · <a href="#claim-14">权利要求 14</a> · <a href="https://patents.google.com/patent/US11983063B2/en">说明书</a>归档段 0079</p><p>切换之前和之后需记录每组电感接到哪条轨。功率变化本身不会区分供电相的重新连接和已连接相增大电流。</p><p class="xnu-boundary">缺实际轨配置字、开关连接和逐输出轨的反馈。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到主转换器发给从级的需求电流或按输出轨选择的相控制。CPU 工作窗口不能分解共享输出的各支路电流。</p><p class="xnu-citation"><code>external demand current</code> · <code>internal demand current</code> · <code>first phase circuits</code> · <code>regulated power supply node</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="input-topology" tabindex="-1" class="article-section reading-chapter" aria-labelledby="input-topology-title"><h2 id="input-topology-title">先沿电感找公共输出，再看各路从哪里取电</h2><p>在图 1 的右侧，主转换器和两个从转换器各经电感接同一条稳压轨。中间的前级降压给主路和从路 A 提供它们能承受的输入电压。从路 B 的开关设计允许直接从原输入取电。原图 1 未画 B；原图 2 才给出混合取电。若输入直接满足所有级的耐压要求，原图 3 省掉前级。</p><p>权利要求 1 包含前级和在低电压节点取电的主路与第一从路，权利要求 2 对直接取原输入的从路另有要求。权利要求 7 转为主路和第一从路共用输入的控制方法，权利要求 8 才加入采用较低转换器电压的另一路。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -94,7 +94,7 @@
   <p class="figure-evidence">原图 1、2、3、10、11、12；说明书归档段 0022、0023、0025、0026、0027、0028、0029、0030、0031、0032、0033、0034、0035、0036、0037、0038、0039、0040、0041、0042、0043、0090、0091、0092、0094、0095、0098、0099、0100、0104、0105、0106、0107；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00013" aria-label="原文权利要求 13">13</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>前级降压转换器 / 输入电源 / 前级转换器供电</dt><dd>FIG. 1 · 101 / 107 / 111</dd></div><div><dt>主转换器 / 从转换器 / 共用稳压输出</dt><dd>FIG. 1 · 102 / 103 / 108</dd></div><div><dt>主转换器 / 前级供电的从转换器 A / 直接供电的从转换器 B</dt><dd>FIG. 2 · 202 / 203 / 204</dd></div><div><dt>主路与两从路的独立电感 / 各路电感电流</dt><dd>FIG. 2 · 205–207 / 212–214</dd></div></dl></details>
-</figure></section><section id="current-loops" class="article-section reading-chapter" aria-labelledby="current-loops-title"><h2 id="current-loops-title">把相电流目标、相启用和电感电流分开看</h2><p>图 2 上排的误差放大器比较稳压输出的反馈与基准。管理电路按需要将生成的需求电流缩放成内部和外部控制信号。多路从转换器可收到同一个外部需求电流，但相启用由图 2 下排的比较和逻辑另外决定。例如两个活跃相都碰到各自的门槛时，逻辑可启用第三相。</p><p>图 3 接着看已经启用的一相。按谷值模式实施例，本相测得的电感电流降低到比较阈值后开高侧开关，输入给电感加能量；时钟复位高侧驱动，低侧接通，电感电流继续流向输出并逐步下降。说明书还描述了峰值控制；权利要求 11–12、18–19 写的是比较触发和时钟复位的事件关系，未规定比较器的具体不等式。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="current-loops" tabindex="-1" class="article-section reading-chapter" aria-labelledby="current-loops-title"><h2 id="current-loops-title">把相电流目标、相启用和电感电流分开看</h2><p>图 2 上排的误差放大器比较稳压输出的反馈与基准。管理电路按需要将生成的需求电流缩放成内部和外部控制信号。多路从转换器可收到同一个外部需求电流，但相启用由图 2 下排的比较和逻辑另外决定。例如两个活跃相都碰到各自的门槛时，逻辑可启用第三相。</p><p>图 3 接着看已经启用的一相。按谷值模式实施例，本相测得的电感电流降低到比较阈值后开高侧开关，输入给电感加能量；时钟复位高侧驱动，低侧接通，电感电流继续流向输出并逐步下降。说明书还描述了峰值控制；权利要求 11–12、18–19 写的是比较触发和时钟复位的事件关系，未规定比较器的具体不等式。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -194,7 +194,7 @@
   <p class="figure-evidence">原图 5、6；说明书归档段 0022、0023、0024、0052、0053、0055、0056、0057、0058、0059、0060、0061、0062、0063、0096、0097；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11983063B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>外部需求电流 / 各相输出电流</dt><dd>FIG. 5 · 506 / 509–510</dd></div><div><dt>相电流检测 / 斜坡补偿 / 比较器</dt><dd>FIG. 6 · 603 / 605 / 606</dd></div><div><dt>需求电流 / 测得的电感电流</dt><dd>FIG. 6 · 614 / 616</dd></div><div><dt>置位信号 / 时钟复位 / SR 锁存器</dt><dd>FIG. 6 · 618 / 612 / 602</dd></div><div><dt>驱动控制信号 / 上桥控制 / 下桥控制</dt><dd>FIG. 6 · 617 / 620 / 621</dd></div><div><dt>上桥开关 / 下桥开关 / 开关节点</dt><dd>FIG. 6 · 608 / 609 / 607</dd></div></dl></details>
-</figure></section><section id="phase-allocation" class="article-section reading-chapter" aria-labelledby="phase-allocation-title"><h2 id="phase-allocation-title">接线决定相给哪条轨供电，选择位把控制跟过去</h2><p>图 4 把原图 8 的相组分为固定组和可分配组。双轨方案中，各组的电感分别接轨 A 与轨 B，两条轨各用自己的误差信号。单轨方案中，两组相的电感同接轨 B，选择器再把轨 B 的需求电流送给可分配组。原图 9 展示一、二、三轨平台，以及不同负载需求下不同比例的相数分配。权利要求 14 对双轨结构、各误差放大器以及相的选择关系作了限定。</p><p>表 5 列出负载阶跃的测点。计算时忽略电容寄生参数，并把有效输出电容视为定值。用各相电流之和减去负载电流，再除以有效输出电容，得到输出电压的变化率。判断哪一路先响应负载阶跃，还要观察相电流、电流目标和各相启用的时刻。</p><p>假设每相的增相阈值为 3 A。两个活跃相各输出 4 A 时，两相都达到阈值，启用第三相。分别输出 6 A 和 2 A 时，总电流同为 8 A，只有一相达到阈值，第三相仍未启用。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="phase-allocation" tabindex="-1" class="article-section reading-chapter" aria-labelledby="phase-allocation-title"><h2 id="phase-allocation-title">接线决定相给哪条轨供电，选择位把控制跟过去</h2><p>图 4 把原图 8 的相组分为固定组和可分配组。双轨方案中，各组的电感分别接轨 A 与轨 B，两条轨各用自己的误差信号。单轨方案中，两组相的电感同接轨 B，选择器再把轨 B 的需求电流送给可分配组。原图 9 展示一、二、三轨平台，以及不同负载需求下不同比例的相数分配。权利要求 14 对双轨结构、各误差放大器以及相的选择关系作了限定。</p><p>表 5 列出负载阶跃的测点。计算时忽略电容寄生参数，并把有效输出电容视为定值。用各相电流之和减去负载电流，再除以有效输出电容，得到输出电压的变化率。判断哪一路先响应负载阶跃，还要观察相电流、电流目标和各相启用的时刻。</p><p>假设每相的增相阈值为 3 A。两个活跃相各输出 4 A 时，两相都达到阈值，启用第三相。分别输出 6 A 和 2 A 时，总电流同为 8 A，只有一相达到阈值，第三相仍未启用。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -258,7 +258,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>共用稳压输出</dt><dd>FIG. 1 · 108</dd></div><div><dt>主路、从路 A 与从路 B 的独立输出电流</dt><dd>FIG. 2 · 212–214</dd></div><div><dt>共享外部需求电流与逐相启用信号</dt><dd>FIG. 5 · 506–508</dd></div><div><dt>相电流检测和测得电感电流</dt><dd>FIG. 6 · 603 / 616</dd></div><div><dt>逐相限值和测得电流</dt><dd>FIG. 7 · 707 / 708</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、7、14 项；全文核对覆盖 141 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -293,7 +293,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11983063B2#knowledge">在关系图谱中定位 US11983063B2 →</a>

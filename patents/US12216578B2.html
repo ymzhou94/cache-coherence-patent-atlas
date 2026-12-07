@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12216578B2 用两级 token 恢复分散设备请求的发出顺序 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#write-order">设备地址确定存放位置，token 另存到达顺序</a></li><li><a href="#strict-dequeue">发出时两级队首先后决定可读位置</a></li><li><a href="#local-order">有限重排只保存该设备需要的次序</a></li><li><a href="#blocked-target">设备暂不能接收时，等待会怎样传播</a></li><li><a href="#multi-issue">同周期可发多笔时，先找最老的共同前缀</a></li><li><a href="#claim-scope">授权权利要求关注的是定位与发出顺序</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">严格流用该处理器的二级 token FIFO 记录请求所在流水线，再用一级 FIFO 记录流水线内的缓冲。发送时按两级队首定位最老请求。有限重排流可只用独立的一级 token 维持同一设备顺序。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>严格顺序请求先通过二级令牌找到流水线，再用其一级令牌找到全局最老请求所在的缓冲。</h3><p class="xnu-citation"><a href="#fig-2-global" data-reading-target="fig-2-global">图 2 · 读取二级队首</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US12216578B2">说明书</a>归档段 0029</p><p>XNU 可以按程序顺序发设备写，也可等待屏障完成。即使端点顺序与请求顺序一致，单一 FIFO 仍可能产生相同结果。</p><p class="xnu-boundary">需看到流水线选择、缓冲选择与对应的出队顺序，才能证明用了两级令牌。</p></li><li id="xnu-match-2" data-xnu-finding="handoff"><p class="xnu-finding-kind">软硬件交接</p><h3>允许有限重排的请求可用专用一级令牌提名候选，其出口不必等严格顺序路的二级令牌。</h3><p class="xnu-citation"><a href="#fig-3-limited" data-reading-target="fig-3-limited">图 3 · 同一设备的有限重排 FIFO</a> · <a href="#claim-3">权利要求 3</a> · <a href="https://eureka.patsnap.com/patent/US12216578B2">说明书</a>归档段 0034</p><p>XNU 能传给硬件的是设备访问的内存类型。公开 pmap 把驱动提供的 WIMG 转换为 PTE 属性，不同设备类型给出的架构重排条件不同。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>在相应映射分支，按物理页属性和传入 flags 形成 WIMG，编码后提交 PTE。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L6233-L6249"><code>wimg_to_pte</code> · L6233-L6249</a></p></li><li><p>DRAM 与通常的设备物理地址在此走不同的属性编码，非 DRAM 另检查强同步。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L5807-L5826"><code>VM_WIMG_IO</code> · L5807-L5826</a></p></li><li><p>Apple 的架构支持定义列出了可重排编码，也保留部分 posted 属性的别名。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/proc_reg.h#L1708-L1718"><code>CACHE_ATTRINDX_POSTED_COMBINED_REORDERED</code> · L1708-L1718</a></p></li></ol></details><p class="xnu-boundary">该交接能控制是否允许重排。没有公开证据把任一属性直接绑定到专利的附加一级令牌，设备接收顺序也不能单独证明它。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>找到了软件内存属性到 PTE、MMIO 写和 I/O 屏障的真实路径。架构内存类型不公开互连令牌，部分构建还有 posted 属性别名，不能直接按类型名称推导硬件队列。</p><p class="xnu-citation"><code>strict order</code> · <code>limited-reorderable</code> · <code>second-level token</code> · <code>VM_WIMG_IO</code> · <code>CACHE_ATTRINDX_POSTED_REORDERED</code> · <code>ml_io_write</code> · <code>OSSynchronizeIO</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/proc_reg.h</code> · <code>osfmk/kern/machine.c</code> · <code>osfmk/arm64/machine_routines.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="write-order" class="article-section reading-chapter" aria-labelledby="write-order-title"><h2 id="write-order-title">设备地址确定存放位置，token 另存到达顺序</h2><p>从图 1 左侧跟住一笔请求。处理器的 bank 选择接口先按设备地址选处理流水线，再看该流水线的哪个缓冲有空间。地址映射与空位分配都不提供时间顺序，不能仅从缓冲编号推断谁先到。</p><p>对严格流，接口把流水线编号放到该处理器的二级 token FIFO，并把缓冲编号放到该流水线对应的一级 FIFO。原始地址、请求类型和数据仍只保存在实际缓冲，token 用来还原位置。另一个处理器可用独立的两级顺序记录。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>严格顺序请求先通过二级令牌找到流水线，再用其一级令牌找到全局最老请求所在的缓冲。</h3><p class="xnu-citation"><a href="#fig-2-global" data-reading-target="fig-2-global">图 2 · 读取二级队首</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US12216578B2">说明书</a>归档段 0029</p><p>XNU 可以按程序顺序发设备写，也可等待屏障完成。即使端点顺序与请求顺序一致，单一 FIFO 仍可能产生相同结果。</p><p class="xnu-boundary">需看到流水线选择、缓冲选择与对应的出队顺序，才能证明用了两级令牌。</p></li><li id="xnu-match-2" data-xnu-finding="handoff"><p class="xnu-finding-kind">软硬件交接</p><h3>允许有限重排的请求可用专用一级令牌提名候选，其出口不必等严格顺序路的二级令牌。</h3><p class="xnu-citation"><a href="#fig-3-limited" data-reading-target="fig-3-limited">图 3 · 同一设备的有限重排 FIFO</a> · <a href="#claim-3">权利要求 3</a> · <a href="https://eureka.patsnap.com/patent/US12216578B2">说明书</a>归档段 0034</p><p>XNU 能传给硬件的是设备访问的内存类型。公开 pmap 把驱动提供的 WIMG 转换为 PTE 属性，不同设备类型给出的架构重排条件不同。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>在相应映射分支，按物理页属性和传入 flags 形成 WIMG，编码后提交 PTE。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L6233-L6249"><code>wimg_to_pte</code> · L6233-L6249</a></p></li><li><p>DRAM 与通常的设备物理地址在此走不同的属性编码，非 DRAM 另检查强同步。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L5807-L5826"><code>VM_WIMG_IO</code> · L5807-L5826</a></p></li><li><p>Apple 的架构支持定义列出了可重排编码，也保留部分 posted 属性的别名。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/proc_reg.h#L1708-L1718"><code>CACHE_ATTRINDX_POSTED_COMBINED_REORDERED</code> · L1708-L1718</a></p></li></ol></details><p class="xnu-boundary">该交接能控制是否允许重排。没有公开证据把任一属性直接绑定到专利的附加一级令牌，设备接收顺序也不能单独证明它。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>找到了软件内存属性到 PTE、MMIO 写和 I/O 屏障的真实路径。架构内存类型不公开互连令牌，部分构建还有 posted 属性别名，不能直接按类型名称推导硬件队列。</p><p class="xnu-citation"><code>strict order</code> · <code>limited-reorderable</code> · <code>second-level token</code> · <code>VM_WIMG_IO</code> · <code>CACHE_ATTRINDX_POSTED_REORDERED</code> · <code>ml_io_write</code> · <code>OSSynchronizeIO</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64/proc_reg.h</code> · <code>osfmk/kern/machine.c</code> · <code>osfmk/arm64/machine_routines.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="write-order" tabindex="-1" class="article-section reading-chapter" aria-labelledby="write-order-title"><h2 id="write-order-title">设备地址确定存放位置，token 另存到达顺序</h2><p>从图 1 左侧跟住一笔请求。处理器的 bank 选择接口先按设备地址选处理流水线，再看该流水线的哪个缓冲有空间。地址映射与空位分配都不提供时间顺序，不能仅从缓冲编号推断谁先到。</p><p>对严格流，接口把流水线编号放到该处理器的二级 token FIFO，并把缓冲编号放到该流水线对应的一级 FIFO。原始地址、请求类型和数据仍只保存在实际缓冲，token 用来还原位置。另一个处理器可用独立的两级顺序记录。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -93,7 +93,7 @@
   <p class="figure-evidence">原图 1、2、3A；说明书归档段 0016、0017、0018、0019、0020、0023、0024、0025、0026、0027、0039、0041；权利要求 1、2、5、6、8、9、12、13、15、16、19、20</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>各处理器的 bank 选择接口</dt><dd>141 / 142</dd></div><div><dt>多个请求处理流水线</dt><dd>151–154</dd></div><div><dt>请求缓冲</dt><dd>161–168</dd></div><div><dt>处理器及管线对应的一级 token 存储</dt><dd>171–178</dd></div><div><dt>各处理器的二级 token 存储</dt><dd>193 / 194</dd></div></dl></details>
-</figure></section><section id="strict-dequeue" class="article-section reading-chapter" aria-labelledby="strict-dequeue-title"><h2 id="strict-dequeue-title">发出时两级队首先后决定可读位置</h2><p>在图 2 的实例中，二级队首依次指向 A、B、A。第一笔必须从 A 找。再读 A 的一级队首，得到缓冲 1。若缓冲按 FIFO 存放相应请求，直接取最老项。说明书另允许一级条目带请求 ID，以在非 FIFO 的请求缓冲里定位。</p><p>第二笔 B 即使已在另一条流水线准备好，也不属于本次严格队首。这里使用的是请求从缓存向设备发出的顺序。设备处理时间和返回应答要另按接口协议定义。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="strict-dequeue" tabindex="-1" class="article-section reading-chapter" aria-labelledby="strict-dequeue-title"><h2 id="strict-dequeue-title">发出时两级队首先后决定可读位置</h2><p>在图 2 的实例中，二级队首依次指向 A、B、A。第一笔必须从 A 找。再读 A 的一级队首，得到缓冲 1。若缓冲按 FIFO 存放相应请求，直接取最老项。说明书另允许一级条目带请求 ID，以在非 FIFO 的请求缓冲里定位。</p><p>第二笔 B 即使已在另一条流水线准备好，也不属于本次严格队首。这里使用的是请求从缓存向设备发出的顺序。设备处理时间和返回应答要另按接口协议定义。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -133,7 +133,7 @@
   <p class="figure-evidence">原图 1、2、3B；说明书归档段 0023、0024、0025、0026、0028、0029、0030、0031、0040；权利要求 1、5、8、12、15、19</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">读取二级队首</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>二级 FIFO 选流水线</dt><dd>193</dd></div><div><dt>A 所用的一级 FIFO 选缓冲</dt><dd>171</dd></div><div><dt>两个请求缓冲</dt><dd>161 / 162</dd></div><div><dt>严格有序请求选择器</dt><dd>181</dd></div></dl></details>
-</figure></section><section id="local-order" class="article-section reading-chapter" aria-labelledby="local-order-title"><h2 id="local-order-title">有限重排只保存该设备需要的次序</h2><p>图 3 的有限重排条目仍按空闲位置分散在多个缓冲，但同一设备地址在这一例中映射到同一条流水线。独立一级 FIFO 足以定位同设备最老请求。其他流水线可各自提名，无需从同一个二级 FIFO 决定次序。</p><p>严格流和有限重排流可能同一周期在某条流水线产生候选。局部出口可采用 FIFO、优先级或轮询。各流水线提名后，还要由相应出口选择哪笔能够占用设备接口。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="local-order" tabindex="-1" class="article-section reading-chapter" aria-labelledby="local-order-title"><h2 id="local-order-title">有限重排只保存该设备需要的次序</h2><p>图 3 的有限重排条目仍按空闲位置分散在多个缓冲，但同一设备地址在这一例中映射到同一条流水线。独立一级 FIFO 足以定位同设备最老请求。其他流水线可各自提名，无需从同一个二级 FIFO 决定次序。</p><p>严格流和有限重排流可能同一周期在某条流水线产生候选。局部出口可采用 FIFO、优先级或轮询。各流水线提名后，还要由相应出口选择哪笔能够占用设备接口。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -176,7 +176,7 @@
   <p class="figure-evidence">原图 1、2、4A、4B；说明书归档段 0020、0021、0022、0028、0032、0033、0034、0035、0036、0042、0043；权利要求 3、4、10、11、17、18</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">同一设备的有限重排 FIFO</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>严格请求选择器</dt><dd>181</dd></div><div><dt>有限重排的一级 token 与选择器</dt><dd>271 / 281</dd></div><div><dt>同周期两类候选的出口仲裁</dt><dd>291</dd></div></dl></details>
-</figure></section><section id="blocked-target" class="article-section reading-chapter" aria-labelledby="blocked-target-title"><h2 id="blocked-target-title">设备暂不能接收时，等待会怎样传播</h2><p>图 4 固定 A1、B1、A2 到达顺序和设备接收状态。严格流先等 A1，这会推迟可以在 B 侧接收的 B1。有限重排流保留 A1 先于 A2，可用空闲的第 0 周期先发 B1。表 6 对照发出端点。</p><p>图中设定接口每周期接受一笔，并让 A 在窗口内暂时失去接收能力。通过在外发接口记录候选、选择与实际接受，可以区分等待来自两级顺序，还是来自设备接收门槛。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="blocked-target" tabindex="-1" class="article-section reading-chapter" aria-labelledby="blocked-target-title"><h2 id="blocked-target-title">设备暂不能接收时，等待会怎样传播</h2><p>图 4 固定 A1、B1、A2 到达顺序和设备接收状态。严格流先等 A1，这会推迟可以在 B 侧接收的 B1。有限重排流保留 A1 先于 A2，可用空闲的第 0 周期先发 B1。表 6 对照发出端点。</p><p>图中设定接口每周期接受一笔，并让 A 在窗口内暂时失去接收能力。通过在外发接口记录候选、选择与实际接受，可以区分等待来自两级顺序，还是来自设备接收门槛。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -225,7 +225,7 @@
   <p class="figure-evidence">原图 1、2、3B、4B；说明书归档段 0020、0021、0022、0029、0030、0031、0032、0034、0035、0036、0040、0043；权利要求 1、3、4、8、10、11、15、17、18</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>严格流的两级顺序记录</dt><dd>193 / 171</dd></div><div><dt>有限重排的设备内顺序记录</dt><dd>271</dd></div></dl></details>
-</figure></section><section id="multi-issue" class="article-section reading-chapter" aria-labelledby="multi-issue-title"><h2 id="multi-issue-title">同周期可发多笔时，先找最老的共同前缀</h2><p>图 5 展开说明书披露的多发射实施例。若二级队首连续三项都指向同一流水线，控制器可以一起考虑这三笔最老请求。再看该流水线的一级 FIFO，若前两项来自同一个允许多读的缓冲，这两项可在同周期发出。后一项和下一条流水线的请求继续等候。</p><p>同时发出只是可选带宽。硬件还需要读出多个请求、提供设备接口资源，并维持要求的顺序。原文也披露一次只发一笔的实施例。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="multi-issue" tabindex="-1" class="article-section reading-chapter" aria-labelledby="multi-issue-title"><h2 id="multi-issue-title">同周期可发多笔时，先找最老的共同前缀</h2><p>图 5 展开说明书披露的多发射实施例。若二级队首连续三项都指向同一流水线，控制器可以一起考虑这三笔最老请求。再看该流水线的一级 FIFO，若前两项来自同一个允许多读的缓冲，这两项可在同周期发出。后一项和下一条流水线的请求继续等候。</p><p>同时发出只是可选带宽。硬件还需要读出多个请求、提供设备接口资源，并维持要求的顺序。原文也披露一次只发一笔的实施例。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -279,8 +279,8 @@
   <p class="figure-evidence">原图 1、2、3B、4B；说明书归档段 0020、0021、0022、0029、0033、0034、0036、0040、0043；权利要求 1、3、4、8、10、11、15、17、18</p>
   
 
-</figure></section><section id="claim-scope" class="article-section reading-chapter" aria-labelledby="claim-scope-title"><h2 id="claim-scope-title">授权权利要求关注的是定位与发出顺序</h2><p>权利要求 1、8、15 关注两级 token 对严格有序请求的定位与发出。权利要求 3、4、10、11、17、18 增加不使用二级队首的有限重排路径，权利要求 6、13、20 涉及其他处理器独立记录。图 5 的同周期多发机制来自说明书。</p></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+</figure></section><section id="claim-scope" tabindex="-1" class="article-section reading-chapter" aria-labelledby="claim-scope-title"><h2 id="claim-scope-title">授权权利要求关注的是定位与发出顺序</h2><p>权利要求 1、8、15 关注两级 token 对严格有序请求的定位与发出。权利要求 3、4、10、11、17、18 增加不使用二级队首的有限重排路径，权利要求 6、13、20 涉及其他处理器独立记录。图 5 的同周期多发机制来自说明书。</p></section></div>
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、15 项；全文核对覆盖 104 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -315,7 +315,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12216578B2#knowledge">在关系图谱中定位 US12216578B2 →</a>

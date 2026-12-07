@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12625723B2 I/O agent 用绑定计数器保证跨类型事务顺序 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#io-placement">依赖检查在 IOA 流水线的哪一侧</a></li><li><a href="#binding">分配 E 时固定需要等待的 RO 事务</a></li><li><a href="#lifetime">计数回到初值与归还池槽是两件事</a></li><li><a href="#scope">独立权利要求和实现边界</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">TOR 按类型维护队列，并维护可绑定的计数器。等待事务分配时绑定当时的活动计数器。后续先行型事务进入新计数器。队首检查保留同类顺序，绑定计数器回到初值才表示这组跨类型依赖已完成。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>nRO 到来时绑定当前 RO 计数器。此后 RO 计入下一个活动计数器。</h3><p class="xnu-citation"><a href="#us12625723b2-fig-2-assign" data-reading-target="us12625723b2-fig-2-assign">图 2 · 绑定计数器指针</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://patents.google.com/patent/US12625723B2/en">说明书</a>归档段 0066</p><p>驱动可产生请求，但公开同步标志不表示 RO/nRO，也不会把请求绑定到 TOR。队列要求先完成前序 RO 不代表后到 RO 被排除在该计数器外。</p><p class="xnu-boundary">需平行记录分配顺序、请求类型和绑定指针，观察新 RO 是否只递增新计数器。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>后到 nRO 的依赖已清零时，若未到 nRO 队首仍不能发出。</h3><p class="xnu-citation"><a href="#us12625723b2-fig-5-queue_e" data-reading-target="us12625723b2-fig-5-queue_e">图 5 · nRO 队首</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US12625723B2/en">说明书</a>归档段 0068</p><p>软件回调只给上层完成顺序。对照需刻意让 F 计数先清零、E 延迟，并分开观察两者进入 IOA 流水线的时刻。</p><p class="xnu-boundary">没有 TOR 队首或依赖清除事件，无法把 F 的等待归给队首门控。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>归零解除依赖后，计数器直到绑定事务退休才可回池。</h3><p class="xnu-citation"><a href="#us12625723b2-fig-4-reuse" data-reading-target="us12625723b2-fig-4-reuse">图 4 · 归还计数器池</a> · <a href="#claim-14">权利要求 14</a> · <a href="https://patents.google.com/patent/US12625723B2/en">说明书</a>归档段 0083</p><p>XNU DMA 描述符的释放独立于 IOA 的流水线退休和计数器生命周期。未查到池的占用或计数器归还接口。</p><p class="xnu-boundary">需要同一槽位在归零、绑定请求发出、绑定请求退休、回池四个时刻的状态。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 DMA prepare 只选择描述符到 bounce buffer 的同步方向。未定位到互连 RO/nRO 类型的设置和采样，也没有 TOR 指针、计数池或队首控制。</p><p class="xnu-citation"><code>transaction ordering resource</code> · <code>TOR counter</code> · <code>RO bit</code> · <code>relaxed ordering</code> · <code>kWalkSyncOut</code><br><code>iokit/Kernel/IODMACommand.cpp</code> · <code>iokit/Kernel/IOMemoryDescriptor.cpp</code> · <code>iokit/IOKit</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="io-placement" class="article-section reading-chapter" aria-labelledby="io-placement-title"><h2 id="io-placement-title">依赖检查在 IOA 流水线的哪一侧</h2><p>外设侧互连把设备请求送入 I/O agent，SoC 侧互连通往内存控制器。外设入口和请求表（Table of Requests，TOR）都能向流水线仲裁器提供事务。图 1 的上半部画出首次进入 IOA 流水线的路径，回路表示事务已在 TOR 分配，后续满足条件时仍经同一仲裁器进入流水线。说明书 FIG. 2 还画有独立的 SoC 入口，可接收由 SoC 发来的 snoop。</p><p>TOR 入口队列内的链表解决同类事务的发出顺序。依赖逻辑负责跨类型等待关系，原文称需要等候的先行事务类型为 push transaction type set。宽松排序（RO）和非宽松排序（nRO）是 FIG. 6 的一组示例。一种事务也可以为多种等待类型增加多个活动计数器。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>nRO 到来时绑定当前 RO 计数器。此后 RO 计入下一个活动计数器。</h3><p class="xnu-citation"><a href="#us12625723b2-fig-2-assign" data-reading-target="us12625723b2-fig-2-assign">图 2 · 绑定计数器指针</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://patents.google.com/patent/US12625723B2/en">说明书</a>归档段 0066</p><p>驱动可产生请求，但公开同步标志不表示 RO/nRO，也不会把请求绑定到 TOR。队列要求先完成前序 RO 不代表后到 RO 被排除在该计数器外。</p><p class="xnu-boundary">需平行记录分配顺序、请求类型和绑定指针，观察新 RO 是否只递增新计数器。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>后到 nRO 的依赖已清零时，若未到 nRO 队首仍不能发出。</h3><p class="xnu-citation"><a href="#us12625723b2-fig-5-queue_e" data-reading-target="us12625723b2-fig-5-queue_e">图 5 · nRO 队首</a> · <a href="#claim-7">权利要求 7</a> · <a href="https://patents.google.com/patent/US12625723B2/en">说明书</a>归档段 0068</p><p>软件回调只给上层完成顺序。对照需刻意让 F 计数先清零、E 延迟，并分开观察两者进入 IOA 流水线的时刻。</p><p class="xnu-boundary">没有 TOR 队首或依赖清除事件，无法把 F 的等待归给队首门控。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>归零解除依赖后，计数器直到绑定事务退休才可回池。</h3><p class="xnu-citation"><a href="#us12625723b2-fig-4-reuse" data-reading-target="us12625723b2-fig-4-reuse">图 4 · 归还计数器池</a> · <a href="#claim-14">权利要求 14</a> · <a href="https://patents.google.com/patent/US12625723B2/en">说明书</a>归档段 0083</p><p>XNU DMA 描述符的释放独立于 IOA 的流水线退休和计数器生命周期。未查到池的占用或计数器归还接口。</p><p class="xnu-boundary">需要同一槽位在归零、绑定请求发出、绑定请求退休、回池四个时刻的状态。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 DMA prepare 只选择描述符到 bounce buffer 的同步方向。未定位到互连 RO/nRO 类型的设置和采样，也没有 TOR 指针、计数池或队首控制。</p><p class="xnu-citation"><code>transaction ordering resource</code> · <code>TOR counter</code> · <code>RO bit</code> · <code>relaxed ordering</code> · <code>kWalkSyncOut</code><br><code>iokit/Kernel/IODMACommand.cpp</code> · <code>iokit/Kernel/IOMemoryDescriptor.cpp</code> · <code>iokit/IOKit</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="io-placement" tabindex="-1" class="article-section reading-chapter" aria-labelledby="io-placement-title"><h2 id="io-placement-title">依赖检查在 IOA 流水线的哪一侧</h2><p>外设侧互连把设备请求送入 I/O agent，SoC 侧互连通往内存控制器。外设入口和请求表（Table of Requests，TOR）都能向流水线仲裁器提供事务。图 1 的上半部画出首次进入 IOA 流水线的路径，回路表示事务已在 TOR 分配，后续满足条件时仍经同一仲裁器进入流水线。说明书 FIG. 2 还画有独立的 SoC 入口，可接收由 SoC 发来的 snoop。</p><p>TOR 入口队列内的链表解决同类事务的发出顺序。依赖逻辑负责跨类型等待关系，原文称需要等候的先行事务类型为 push transaction type set。宽松排序（RO）和非宽松排序（nRO）是 FIG. 6 的一组示例。一种事务也可以为多种等待类型增加多个活动计数器。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -98,7 +98,7 @@
   <p class="figure-evidence">原图 2、3、4A、4B；说明书归档段 0035、0039、0042、0052、0055、0057；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>I/O agent</dt><dd>142</dd></div><div><dt>外设入口队列</dt><dd>215</dd></div><div><dt>流水线仲裁器</dt><dd>220</dd></div><div><dt>IOA 流水线</dt><dd>230</dd></div><div><dt>请求表（TOR）</dt><dd>260</dd></div><div><dt>SoC 出口队列</dt><dd>245</dd></div><div><dt>TOR 入口队列</dt><dd>410</dd></div><div><dt>TOR 依赖逻辑</dt><dd>430</dd></div><div><dt>TOR 计数器</dt><dd>420</dd></div></dl></details>
-</figure></section><section id="binding" class="article-section reading-chapter" aria-labelledby="binding-title"><h2 id="binding-title">分配 E 时固定需要等待的 RO 事务</h2><p>看图 2 中 E 的绑定动作。较早分配的 RO A、B 已把 E 的依赖计数器加到 2，各自留下计数更新指针。E 本身留下绑定计数器指针。前一种指针用于事务完成时找到当初加过的计数器，后一种指针用于检查 E 能否发出。</p><p>E 绑定之后，新 RO C 只更新新活动计数器。即使当前活动指针已经换过，A、B 完成仍沿各自保存的更新指针递减旧槽。表 3 给出这一例的值变化。初值取 0 便于读图，说明书 ¶0069 允许等效的计数方式。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="binding" tabindex="-1" class="article-section reading-chapter" aria-labelledby="binding-title"><h2 id="binding-title">分配 E 时固定需要等待的 RO 事务</h2><p>看图 2 中 E 的绑定动作。较早分配的 RO A、B 已把 E 的依赖计数器加到 2，各自留下计数更新指针。E 本身留下绑定计数器指针。前一种指针用于事务完成时找到当初加过的计数器，后一种指针用于检查 E 能否发出。</p><p>E 绑定之后，新 RO C 只更新新活动计数器。即使当前活动指针已经换过，A、B 完成仍沿各自保存的更新指针递减旧槽。表 3 给出这一例的值变化。初值取 0 便于读图，说明书 ¶0069 允许等效的计数方式。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -154,7 +154,7 @@
   <p class="figure-evidence">原图 6；说明书归档段 0065、0066、0067、0068、0069；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00010" aria-label="原文权利要求 10">10</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>E 的依赖计数器</dt><dd>420A</dd></div><div><dt>F 的依赖计数器</dt><dd>420B</dd></div></dl></details>
-</figure></section><section id="lifetime" class="article-section reading-chapter" aria-labelledby="lifetime-title"><h2 id="lifetime-title">计数回到初值与归还池槽是两件事</h2><p>图 4 中的「依赖已清除」状态表示绑定事务可以接受其余发出判定。此时绑定仍有效，计数器槽位要等该事务退休才可回池。多个 nRO 事务都已分配、尚未退休时，对应队列可同时有多个已绑定计数器，另有活动计数器用于接收下一组先行事务。</p><p>进一步区分队列等待与跨类型等待。图 5 对应 ¶0068 的边界场景。RO C 可以比 A、B 更早全部完成，但 F 在 nRO 链表中仍排在 E 后面。F 对较早一组 RO 的依赖由 E 的绑定条件和 nRO 链表顺序共同传递，无须把 A、B 再计入 F 的依赖计数器。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="lifetime" tabindex="-1" class="article-section reading-chapter" aria-labelledby="lifetime-title"><h2 id="lifetime-title">计数回到初值与归还池槽是两件事</h2><p>图 4 中的「依赖已清除」状态表示绑定事务可以接受其余发出判定。此时绑定仍有效，计数器槽位要等该事务退休才可回池。多个 nRO 事务都已分配、尚未退休时，对应队列可同时有多个已绑定计数器，另有活动计数器用于接收下一组先行事务。</p><p>进一步区分队列等待与跨类型等待。图 5 对应 ¶0068 的边界场景。RO C 可以比 A、B 更早全部完成，但 F 在 nRO 链表中仍排在 E 后面。F 对较早一组 RO 的依赖由 E 的绑定条件和 nRO 链表顺序共同传递，无须把 A、B 再计入 F 的依赖计数器。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -264,8 +264,8 @@
   <p class="figure-evidence">原图 6、11；说明书归档段 0067、0068、0083、0086；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12625723B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">nRO 队首</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>nRO 队列</dt><dd>410B</dd></div><div><dt>E 的依赖计数器</dt><dd>420A</dd></div><div><dt>F 的依赖计数器</dt><dd>420B</dd></div><div><dt>绑定计数器指针</dt><dd>620</dd></div></dl></details>
-</figure></section><section id="scope" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">独立权利要求和实现边界</h2><p>权利要求 1 把外设互连、I/O agent、内存控制器互连、绑定指针和计数检查写入装置组合。权利要求 8 从两个不同类型事务的分配与完成描述依赖，权利要求 16 对形成集成电路的设计信息列出同一类约束。第 7、11、20 项再限定队首或最早待处理事务。第 5、19 项涉及等待事务退休时回收计数器。</p><p>FIG. 5A、5B 另外披露了同一链表中较早事务被流水线拒绝时的重新入队路径，例如目标缓存行尚未回填的 snoop。这条路径用于保持退回时的顺序，属于说明书中的另一机制。计数器方案的工程量取决于同时等待的事务数、每次分配更新的计数器个数及回收速度。本文现有原型是排序模型。调度性能需要另测 I/O agent 的候选等待时间和池槽占用。</p></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+</figure></section><section id="scope" tabindex="-1" class="article-section reading-chapter" aria-labelledby="scope-title"><h2 id="scope-title">独立权利要求和实现边界</h2><p>权利要求 1 把外设互连、I/O agent、内存控制器互连、绑定指针和计数检查写入装置组合。权利要求 8 从两个不同类型事务的分配与完成描述依赖，权利要求 16 对形成集成电路的设计信息列出同一类约束。第 7、11、20 项再限定队首或最早待处理事务。第 5、19 项涉及等待事务退休时回收计数器。</p><p>FIG. 5A、5B 另外披露了同一链表中较早事务被流水线拒绝时的重新入队路径，例如目标缓存行尚未回填的 snoop。这条路径用于保持退回时的顺序，属于说明书中的另一机制。计数器方案的工程量取决于同时等待的事务数、每次分配更新的计数器个数及回收速度。本文现有原型是排序模型。调度性能需要另测 I/O agent 的候选等待时间和池槽占用。</p></section></div>
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、16 项；全文核对覆盖 146 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -300,7 +300,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12625723B2#knowledge">在关系图谱中定位 US12625723B2 →</a>

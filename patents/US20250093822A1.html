@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US20250093822A1 用双延迟链 TDC 监测 AP 电源轨 droop · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#ap-monitor">把测量链和 AP 负载接到同一条轨</a></li><li><a href="#delay-lines">并行链的两个采样接法对应不同独立权项</a></li><li><a href="#telemetry-action">检测、动作生效和电压恢复以不同事件计时</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">两条并行链传播边沿，以差分触发器读出前沿。普通模式同沿采样，Vernier 模式让时钟沿以更快的速度沿级传播，将量化步长缩到两条路径的级延迟差。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>以同一链中反相缓冲器的输入、输出形成差分采样之一，记录信号前沿的位置。</h3><p class="xnu-citation"><a href="#us20250093822a1-fig-2-same" data-reading-target="us20250093822a1-fig-2-same">图 2 · 权项 1 为同链差分端点</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US20250093822A1/en">说明书</a>归档段 0022</p><p>在恒定供电与不同模式下测码字和采样边沿，再固定模式改变轨压。这样能区分延迟因电源变化还是因采样时钟的传播方式变化。</p><p class="xnu-boundary">缺链输入、采样时钟、各级延迟及锁存码。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>另一布线把两条并行延迟链的对应端点送到同一差分采样单元。</h3><p class="xnu-citation"><a href="#us20250093822a1-fig-2-cross" data-reading-target="us20250093822a1-fig-2-cross">图 2 · 权项 11 为跨链差分端点</a> · <a href="#claim-11">权利要求 11</a> · <a href="https://patents.google.com/patent/US20250093822A1/en">说明书</a>归档段 0038</p><p>同链与跨链的采样相位各由接线决定。需测基准级延迟差及全量位图，不能用 CPU 周期推断测量模型分辨率。</p><p class="xnu-boundary">缺跨链端点的实际相位、采样边沿和成码规则。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>CPU 计数器不提供延迟链或采样时钟。未找到测量电路输出码、Vernier 使能或电源监测到执行器的公开路径。</p><p class="xnu-citation"><code>time-to-digital converter</code> · <code>complementary signal</code> · <code>delay circuit</code> · <code>Vernier</code> · <code>voltage droop monitor</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="ap-monitor" class="article-section reading-chapter" aria-labelledby="ap-monitor-title"><h2 id="ap-monitor-title">把测量链和 AP 负载接到同一条轨</h2><p>原图 4 的 TDC 与被调频负载共享电源轨，原图 7 披露 CPU 或 GPU 的 SoC 与手机场景。本文聚焦 AP PDN 的本地 droop 检测与硬件执行路径。</p><p>图 1 中 TDC 的门延迟随受监测 VDD 变化。在给定采样时标内，电压降下时传播距离可能缩短。采样结果送给管理硬件。原图 4 的时钟与供电可随性能状态改变，码字应在对应状态校准解释。</p><p>这里的 TDC 提供时间码，不直接输出电压数值。原文用逻辑 1 与逻辑 0 的边界追踪传播进度。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>以同一链中反相缓冲器的输入、输出形成差分采样之一，记录信号前沿的位置。</h3><p class="xnu-citation"><a href="#us20250093822a1-fig-2-same" data-reading-target="us20250093822a1-fig-2-same">图 2 · 权项 1 为同链差分端点</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US20250093822A1/en">说明书</a>归档段 0022</p><p>在恒定供电与不同模式下测码字和采样边沿，再固定模式改变轨压。这样能区分延迟因电源变化还是因采样时钟的传播方式变化。</p><p class="xnu-boundary">缺链输入、采样时钟、各级延迟及锁存码。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>另一布线把两条并行延迟链的对应端点送到同一差分采样单元。</h3><p class="xnu-citation"><a href="#us20250093822a1-fig-2-cross" data-reading-target="us20250093822a1-fig-2-cross">图 2 · 权项 11 为跨链差分端点</a> · <a href="#claim-11">权利要求 11</a> · <a href="https://patents.google.com/patent/US20250093822A1/en">说明书</a>归档段 0038</p><p>同链与跨链的采样相位各由接线决定。需测基准级延迟差及全量位图，不能用 CPU 周期推断测量模型分辨率。</p><p class="xnu-boundary">缺跨链端点的实际相位、采样边沿和成码规则。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>CPU 计数器不提供延迟链或采样时钟。未找到测量电路输出码、Vernier 使能或电源监测到执行器的公开路径。</p><p class="xnu-citation"><code>time-to-digital converter</code> · <code>complementary signal</code> · <code>delay circuit</code> · <code>Vernier</code> · <code>voltage droop monitor</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="ap-monitor" tabindex="-1" class="article-section reading-chapter" aria-labelledby="ap-monitor-title"><h2 id="ap-monitor-title">把测量链和 AP 负载接到同一条轨</h2><p>原图 4 的 TDC 与被调频负载共享电源轨，原图 7 披露 CPU 或 GPU 的 SoC 与手机场景。本文聚焦 AP PDN 的本地 droop 检测与硬件执行路径。</p><p>图 1 中 TDC 的门延迟随受监测 VDD 变化。在给定采样时标内，电压降下时传播距离可能缩短。采样结果送给管理硬件。原图 4 的时钟与供电可随性能状态改变，码字应在对应状态校准解释。</p><p>这里的 TDC 提供时间码，不直接输出电压数值。原文用逻辑 1 与逻辑 0 的边界追踪传播进度。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -93,7 +93,7 @@
   <p class="figure-evidence">原图 1、4、6、7；说明书归档段 0003、0004、0005、0006、0016、0021、0022、0023、0040、0041、0042、0043、0044、0051、0052、0053、0054、0055、0057；权利要求 1、9、10、11、16、17</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>电源转换器、VDD、负载</dt><dd>原图 4：409、Vdd、411</dd></div><div><dt>双链 TDC</dt><dd>原图 4：401</dd></div><div><dt>采样数据寄存器</dt><dd>原图 4：403</dd></div><div><dt>电源管理与采样时钟</dt><dd>原图 4：421、423、425</dd></div></dl></details>
-</figure></section><section id="delay-lines" class="article-section reading-chapter" aria-labelledby="delay-lines-title"><h2 id="delay-lines-title">并行链的两个采样接法对应不同独立权项</h2><p>图 2 将权项 1 的同链反相器两端与权项 11 的跨链两端对应到差分采样点。两种拓扑都以并行链传播数据，比起把所有延迟级串在一个路径上，更容易在相同采样窗口覆盖更多位置。</p><p>图 3 的普通模式让各级在同一时刻锁存。Vernier 模式令读取边沿在采样时钟链依次到各级，且时钟比数据传播更快。理想级差 Δt=τ_data−τ_vernier。若分别以 20、16 ps 为模型输入，对应 4 ps 的理想步长。用整数级的模型，起始领先量 20、24、28 ps 分别覆盖 5、6、7 个理想 Vernier 阶。这个计算未包含触发器 setup、噪声或校准误差。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="delay-lines" tabindex="-1" class="article-section reading-chapter" aria-labelledby="delay-lines-title"><h2 id="delay-lines-title">并行链的两个采样接法对应不同独立权项</h2><p>图 2 将权项 1 的同链反相器两端与权项 11 的跨链两端对应到差分采样点。两种拓扑都以并行链传播数据，比起把所有延迟级串在一个路径上，更容易在相同采样窗口覆盖更多位置。</p><p>图 3 的普通模式让各级在同一时刻锁存。Vernier 模式令读取边沿在采样时钟链依次到各级，且时钟比数据传播更快。理想级差 Δt=τ_data−τ_vernier。若分别以 20、16 ps 为模型输入，对应 4 ps 的理想步长。用整数级的模型，起始领先量 20、24、28 ps 分别覆盖 5、6、7 个理想 Vernier 阶。这个计算未包含触发器 setup、噪声或校准误差。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -179,7 +179,7 @@
   <p class="figure-evidence">原图 2、3、5；说明书归档段 0017、0025、0029、0030、0031、0032、0033、0034、0036、0037、0049；权利要求 3、4、5、13、14、16、17、18、19、20</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>普通时钟</dt><dd>原图 2、3：Clk_M</dd></div><div><dt>Vernier 时钟与两个分支</dt><dd>原图 2：215、215-E、215-O；原图 3：315、330、331</dd></div><div><dt>采样器</dt><dd>原图 2、3：205、305</dd></div></dl></details>
-</figure></section><section id="telemetry-action" class="article-section reading-chapter" aria-labelledby="telemetry-action-title"><h2 id="telemetry-action-title">检测、动作生效和电压恢复以不同事件计时</h2><p>图 4 从采样字进入管理硬件开始。电源管理可让负载时钟降频或门控以降低需求，也可以让外部转换器提高供给。独立权项首先限定采样结构或方法，负载与稳压管理来自说明书实施例。</p><p>验证时在同一位置记录真实 VDD 波形、TDC 数据字和两类动作。若最短 droop 小于采样周期，仍有被漏采的风险；较细时间量化本身不会决定整个检测回路时延。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="telemetry-action" tabindex="-1" class="article-section reading-chapter" aria-labelledby="telemetry-action-title"><h2 id="telemetry-action-title">检测、动作生效和电压恢复以不同事件计时</h2><p>图 4 从采样字进入管理硬件开始。电源管理可让负载时钟降频或门控以降低需求，也可以让外部转换器提高供给。独立权项首先限定采样结构或方法，负载与稳压管理来自说明书实施例。</p><p>验证时在同一位置记录真实 VDD 波形、TDC 数据字和两类动作。若最短 droop 小于采样周期，仍有被漏采的风险；较细时间量化本身不会决定整个检测回路时延。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -220,7 +220,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>数据字</dt><dd>原图 4：403</dd></div><div><dt>电源管理电路</dt><dd>原图 4：421</dd></div><div><dt>频率与供电控制</dt><dd>原图 4：F_ctrl、V_ctrl</dd></div><div><dt>循环监测</dt><dd>原图 6：605–630</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、11、16 项；全文核对覆盖 85 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -255,7 +255,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US20250093822A1#knowledge">在关系图谱中定位 US20250093822A1 →</a>

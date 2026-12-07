@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12573870B2 电池的可用峰值功率怎样随预测时窗变化 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#horizon">预测时窗衡量这次负载能维持多久</a></li><li><a href="#two-times">采样、预测与调功发生在不同环节</a></li><li><a href="#example">只改预测时窗，检验同一模型会下发什么上限</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">控制器先按预测时窗估计电池从当前状态到预测时窗末端的端电压变化，再用等效开路电压与截止电压之间的余量求可用功率。端电压逼近或落到截止线时，可按实时测量修正上限。预测时窗决定在接下来多长时间内承担负载，采样间隔用于更新当前电池状态。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>电池预测器用端电压和端电流更新 SOC 与 RC 支路状态。</h3><p class="xnu-citation"><a href="#us12573870b2-fig-2-sample" data-reading-target="us12573870b2-fig-2-sample">图 2 · V_B(t)、I_B(t)</a> · <a href="https://patents.google.com/patent/US12573870B2/en">说明书</a>归档段 0057</p><p>用 XNU 电源对象辨认同一电池，核对端电压、电流和容量。在固定 SOC、温度和同样的预处理电流历史下施加相同的脉冲，检查输入观察是否可比。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>驱动分别将电流和电压值封装后写入各自的属性。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L324-L338"><code>IOPMPowerSource::setAmperage</code> · L324-L338</a></p></li><li><p>电流与端电压通过两个 getter 读取，符号类型不同。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L496-L518"><code>voltageKey</code> · L496-L518</a></p></li></ol></details><p class="xnu-boundary">字典字段独立更新，没有共用采样时间戳。波形须以电池端同步采集为准。若属性缺失，getter 返回的零也不代表实际测得零。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>预测器以所选时窗计算等效阻抗和等效开路电压，再结合截止线调节功率能力。</h3><p class="xnu-citation"><a href="#us12573870b2-fig-2-solve" data-reading-target="us12573870b2-fig-2-solve">图 2 · H → Z_H、EOCV</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12573870B2/en">说明书</a>归档段 0058</p><p>同一 SOC 和温度下，按不同电流历史预处理电池会改变 RC 支路状态。对照预测时窗本身的作用须固定这些初始状态再只改时窗，并核对实际执行上限。</p><p class="xnu-boundary">电池属性没有时窗、各 RC 支路估计、截止线或纠偏后的功率上限。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开电源对象按键存放端电量。未找到把截止电压、预测时窗和 RC 支路组合起来的求解器或功率上限路径。</p><p class="xnu-citation"><code>predictive horizon</code> · <code>equivalent impedance</code> · <code>cutoff voltage</code> · <code>voltageKey</code> · <code>amperageKey</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/pwr_mgt</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="horizon" class="article-section reading-chapter" aria-labelledby="horizon-title"><h2 id="horizon-title">预测时窗衡量这次负载能维持多久</h2><p>电压传感器和电流传感器提供端电压 V_B 和电流 I_B。估计器结合温度、老化状态下的电池模型，跟踪荷电状态和各 RC 支路的内部电流。图 1 对照原图 6–8，将计算等效阻抗 Z_H 的路径与计算等效开路电压 EOCV 的路径分开。</p><p>对极化支路 n，当预测时窗 H 远长于时间常数 τ_n 时，该支路贡献接近 R_n；H 远短于 τ_n 时贡献接近零；两者相近时取中间值。原图的 0.1 倍和 10 倍为实施例分界。</p><p>这两个估计量都进入窗口功率计算。以说明书方程（1）与（3）为例，I_max = (EOCV − V_cut) / Z_H，P_max = V_cut × I_max。由此可看出，图中的实时功率 V_B × I_B 与输出的功率上限各有自己的观测点和用途。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>电池预测器用端电压和端电流更新 SOC 与 RC 支路状态。</h3><p class="xnu-citation"><a href="#us12573870b2-fig-2-sample" data-reading-target="us12573870b2-fig-2-sample">图 2 · V_B(t)、I_B(t)</a> · <a href="https://patents.google.com/patent/US12573870B2/en">说明书</a>归档段 0057</p><p>用 XNU 电源对象辨认同一电池，核对端电压、电流和容量。在固定 SOC、温度和同样的预处理电流历史下施加相同的脉冲，检查输入观察是否可比。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>驱动分别将电流和电压值封装后写入各自的属性。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L324-L338"><code>IOPMPowerSource::setAmperage</code> · L324-L338</a></p></li><li><p>电流与端电压通过两个 getter 读取，符号类型不同。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L496-L518"><code>voltageKey</code> · L496-L518</a></p></li></ol></details><p class="xnu-boundary">字典字段独立更新，没有共用采样时间戳。波形须以电池端同步采集为准。若属性缺失，getter 返回的零也不代表实际测得零。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>预测器以所选时窗计算等效阻抗和等效开路电压，再结合截止线调节功率能力。</h3><p class="xnu-citation"><a href="#us12573870b2-fig-2-solve" data-reading-target="us12573870b2-fig-2-solve">图 2 · H → Z_H、EOCV</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12573870B2/en">说明书</a>归档段 0058</p><p>同一 SOC 和温度下，按不同电流历史预处理电池会改变 RC 支路状态。对照预测时窗本身的作用须固定这些初始状态再只改时窗，并核对实际执行上限。</p><p class="xnu-boundary">电池属性没有时窗、各 RC 支路估计、截止线或纠偏后的功率上限。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开电源对象按键存放端电量。未找到把截止电压、预测时窗和 RC 支路组合起来的求解器或功率上限路径。</p><p class="xnu-citation"><code>predictive horizon</code> · <code>equivalent impedance</code> · <code>cutoff voltage</code> · <code>voltageKey</code> · <code>amperageKey</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/pwr_mgt</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="horizon" tabindex="-1" class="article-section reading-chapter" aria-labelledby="horizon-title"><h2 id="horizon-title">预测时窗衡量这次负载能维持多久</h2><p>电压传感器和电流传感器提供端电压 V_B 和电流 I_B。估计器结合温度、老化状态下的电池模型，跟踪荷电状态和各 RC 支路的内部电流。图 1 对照原图 6–8，将计算等效阻抗 Z_H 的路径与计算等效开路电压 EOCV 的路径分开。</p><p>对极化支路 n，当预测时窗 H 远长于时间常数 τ_n 时，该支路贡献接近 R_n；H 远短于 τ_n 时贡献接近零；两者相近时取中间值。原图的 0.1 倍和 10 倍为实施例分界。</p><p>这两个估计量都进入窗口功率计算。以说明书方程（1）与（3）为例，I_max = (EOCV − V_cut) / Z_H，P_max = V_cut × I_max。由此可看出，图中的实时功率 V_B × I_B 与输出的功率上限各有自己的观测点和用途。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -151,7 +151,7 @@
   <p class="figure-evidence">原图 6、7、8；说明书归档段 0057、0058、0059、0060、0061、0062、0063；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00019" aria-label="原文权利要求 19">19</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">10 项</span></summary><dl><div><dt>负载预测时窗</dt><dd>160</dd></div><div><dt>窗口等效阻抗</dt><dd>162</dd></div><div><dt>等效开路电压</dt><dd>164</dd></div><div><dt>时间常数很短时取支路内阻</dt><dd>170／172</dd></div><div><dt>时间常数很长时取近零阻抗贡献</dt><dd>174／176</dd></div><div><dt>中间时间常数取部分贡献</dt><dd>178</dd></div><div><dt>采样间隔</dt><dd>200</dd></div><div><dt>比较支路时间常数与采样间隔</dt><dd>202</dd></div><div><dt>以实测端电流近似支路电流</dt><dd>204</dd></div><div><dt>采用估计的支路电流</dt><dd>206</dd></div></dl></details>
-</figure></section><section id="two-times" class="article-section reading-chapter" aria-labelledby="two-times-title"><h2 id="two-times-title">采样、预测与调功发生在不同环节</h2><p>图 2 从一次采样开始。原图 8 的内部电流选择会比较 τ_n 和采样间隔 Δt。若 τ_n 远小于 Δt，可用传感器实测电流近似该支路电流。否则使用估计状态的内部电流。再带入预测时间 H，得出新的阻抗和 EOCV。Δt 与 H 可以独立选择，缩短采样间隔不会自动放宽或收紧预测约束。</p><p>图 5 让三种调功时机使用同一个端电压触线位置。原图 4A 的功率上限和实测功率在这一点交叉。4B 先出现欠压，功率限制滞后。4C 在端电压还有余量时先限制功率。表 3 列出原图 5 在截止线附近的四种校正动作。量化它们的代价需要相同的电池初始状态、负载和温度。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="two-times" tabindex="-1" class="article-section reading-chapter" aria-labelledby="two-times-title"><h2 id="two-times-title">采样、预测与调功发生在不同环节</h2><p>图 2 从一次采样开始。原图 8 的内部电流选择会比较 τ_n 和采样间隔 Δt。若 τ_n 远小于 Δt，可用传感器实测电流近似该支路电流。否则使用估计状态的内部电流。再带入预测时间 H，得出新的阻抗和 EOCV。Δt 与 H 可以独立选择，缩短采样间隔不会自动放宽或收紧预测约束。</p><p>图 5 让三种调功时机使用同一个端电压触线位置。原图 4A 的功率上限和实测功率在这一点交叉。4B 先出现欠压，功率限制滞后。4C 在端电压还有余量时先限制功率。表 3 列出原图 5 在截止线附近的四种校正动作。量化它们的代价需要相同的电池初始状态、负载和温度。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -247,7 +247,7 @@
   <p class="figure-evidence">原图 4A、4B、4C、5；说明书归档段 0026、0029、0030、0031、0050、0051、0052、0053、0054、0055、0056；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12573870B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>预测时窗</dt><dd>160</dd></div><div><dt>窗口等效阻抗</dt><dd>162</dd></div><div><dt>电压、电流采样</dt><dd>156</dd></div><div><dt>等效开路电压</dt><dd>164</dd></div></dl></details>
-</figure></section><section id="example" class="article-section reading-chapter" aria-labelledby="example-title"><h2 id="example-title">只改预测时窗，检验同一模型会下发什么上限</h2><p>表 4 固定初始极化为零，EOCV = 4.00 V，V_cut = 3.40 V，R₀ = 0.10 Ω，R_p = 0.20 Ω，τ = 1 s。用连续的一阶 RC 响应 R₀ + R_p(1−exp(−H/τ)) 近似 Z_H，重算不同 H 下的电流和功率。该式在本算例中负责插值，说明书的实施例用时窗和时间常数判断支路贡献。</p><p>一个连续脉冲算例还可把前一脉冲留下的极化带入下一次。工程上要同时记录输入的 H、Δt、当前极化估计、模型功率上限、实测功率和端电压最低值。按需记录采样时戳，避免把下一轮修正后的限制误配到前一轮负载。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="example" tabindex="-1" class="article-section reading-chapter" aria-labelledby="example-title"><h2 id="example-title">只改预测时窗，检验同一模型会下发什么上限</h2><p>表 4 固定初始极化为零，EOCV = 4.00 V，V_cut = 3.40 V，R₀ = 0.10 Ω，R_p = 0.20 Ω，τ = 1 s。用连续的一阶 RC 响应 R₀ + R_p(1−exp(−H/τ)) 近似 Z_H，重算不同 H 下的电流和功率。该式在本算例中负责插值，说明书的实施例用时窗和时间常数判断支路贡献。</p><p>一个连续脉冲算例还可把前一脉冲留下的极化带入下一次。工程上要同时记录输入的 H、Δt、当前极化估计、模型功率上限、实测功率和端电压最低值。按需记录采样时戳，避免把下一轮修正后的限制误配到前一轮负载。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -265,7 +265,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>截止电压</dt><dd>96</dd></div><div><dt>功率上限</dt><dd>168</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、12、17 项；全文核对覆盖 67 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -300,7 +300,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12573870B2#knowledge">在关系图谱中定位 US12573870B2 →</a>

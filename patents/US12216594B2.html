@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12216594B2 按读请求量和 QoS 排两个 DRAM rank 的读轮 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#round">先分每个 rank 的读槽，再决定谁先发</a></li><li><a href="#indexes">队首怎样同时照顾年龄、虚拟通道和页命中</a></li><li><a href="#qos">什么时候只允许一次切换</a></li><li><a href="#cost">同样的七个读槽，为什么尾读结果会不同</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">每个 rank 的候选读数量先决定本轮名额，QoS 再决定怎样把这些读组织成片段。缩减切换能保留共享通道的服务时间。允许多切换时，另一 rank 的低延迟请求可以更早服务。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>读轮启动时，内存控制器按目的 rank 的待处理请求数分出本轮读槽。</h3><p class="xnu-citation"><a href="#fig-1-slots" data-reading-target="fig-1-slots">图 1 · 槽位是本轮允许服务的读请求数量</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12216594B2/en">说明书</a>归档段 0082</p><p>槽数限制本轮分给各 rank 的请求量，切换策略另行决定这些请求在总线上的次序。两个试验中相同的总请求数仍可能得到不同的 rank 槽分配。</p><p class="xnu-boundary">需要请求的物理 rank、读轮起点和该时刻两侧待处理读数，再对照各自获得的槽。虚拟地址、页号和线程 QoS 无法给出这些状态。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>实时带宽要求尚未满足时，把本轮 rank 切换次数限制为一次。</h3><p class="xnu-citation"><a href="#fig-3-single" data-reading-target="fig-3-single">图 3 · 未满足时限制一次</a> · <a href="#claim-3">权利要求 3</a> · <a href="https://patents.google.com/patent/US12216594B2/en">说明书</a>归档段 0084</p><p>一次切换可减少共享总线换 rank 的代价。带宽已有余量的实施例可允许多次切换，目标是让另一 rank 的低延迟请求更早得到服务。两条路径可使用同一组槽预算。</p><p class="xnu-boundary">需要实时虚拟通道的带宽判定和同轮 rank 切换记录。软件期限及最终的读延迟无法区分切换限制和当轮槽数变化。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>可先服务拥有最老低延迟请求的 rank，再按本轮策略处理其他 rank。</h3><p class="xnu-citation"><a href="#fig-3-first" data-reading-target="fig-3-first">图 3 · 起始 rank 可以用低延迟请求年龄选</a> · <a href="#claim-5">权利要求 5</a> · <a href="https://patents.google.com/patent/US12216594B2/en">说明书</a>归档段 0085</p><p>起始 rank 的年龄判断与一次或多次切换的带宽判定分离。说明书也给出按低延迟待处理数量取最大或最小的其他选择方式。</p><p class="xnu-boundary">需要每 rank 的低延迟请求年龄及第一个发出的 DRAM 请求。CPU 优先级或用户线程入队顺序不足以给出该选择。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>共享读条目被选中后，从它已加入的所有仲裁链表中摘除。</h3><p class="xnu-citation"><a href="#fig-2-remove" data-reading-target="fig-2-remove">图 2 · 发出时更新所有相关关系</a> · <a href="https://patents.google.com/patent/US12216594B2/en">说明书</a>归档段 0056</p><p>每 bank 与虚拟通道的候选、虚拟通道内最老请求以及同页候选可以在多个索引中指向同一条读取。逐个重连能防止同一已调度请求再被另一索引选中。</p><p class="xnu-boundary">需要控制器内部条目 ID、各链表头及发出事件。公开内核 I/O 队列的出队没有露出这些硬件索引。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开 work interval 转交线程和期限，未查到它如何对应 DRAM 请求的实时带宽类别。没有找到读取每 rank 待处理请求数、设置本轮切换数或访问仲裁链表的路径。</p><p class="xnu-citation"><code>rank switch</code> · <code>read turn</code> · <code>real-time bandwidth</code> · <code>virtual channel</code> · <code>machine_work_interval_notify</code><br><code>osfmk/arm</code> · <code>osfmk/arm64</code> · <code>pexpert</code> · <code>iokit/Kernel</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="round" class="article-section reading-chapter" aria-labelledby="round-title"><h2 id="round-title">先分每个 rank 的读槽，再决定谁先发</h2><p>图 1 中，两 rank 共享外部 DRAM 通道。rank 是一组共同选通的 DRAM 器件，bank 是器件内部的并行访问组织。内存控制器先按目的 rank 划分请求，再结合总读槽数分配这一轮的服务名额。原文限定名额以各自等待数为依据，未指定一个固定比例公式。</p><p>仲裁器还要确定从哪个 rank 开始、能不能在轮中返回同一 rank。下游命令接口再按实际协议产生访问所需的命令并返回数据。独立权利要求 1、9、17 聚焦读轮，说明书原图 6、7 描述的是另一类写轮。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>读轮启动时，内存控制器按目的 rank 的待处理请求数分出本轮读槽。</h3><p class="xnu-citation"><a href="#fig-1-slots" data-reading-target="fig-1-slots">图 1 · 槽位是本轮允许服务的读请求数量</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12216594B2/en">说明书</a>归档段 0082</p><p>槽数限制本轮分给各 rank 的请求量，切换策略另行决定这些请求在总线上的次序。两个试验中相同的总请求数仍可能得到不同的 rank 槽分配。</p><p class="xnu-boundary">需要请求的物理 rank、读轮起点和该时刻两侧待处理读数，再对照各自获得的槽。虚拟地址、页号和线程 QoS 无法给出这些状态。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>实时带宽要求尚未满足时，把本轮 rank 切换次数限制为一次。</h3><p class="xnu-citation"><a href="#fig-3-single" data-reading-target="fig-3-single">图 3 · 未满足时限制一次</a> · <a href="#claim-3">权利要求 3</a> · <a href="https://patents.google.com/patent/US12216594B2/en">说明书</a>归档段 0084</p><p>一次切换可减少共享总线换 rank 的代价。带宽已有余量的实施例可允许多次切换，目标是让另一 rank 的低延迟请求更早得到服务。两条路径可使用同一组槽预算。</p><p class="xnu-boundary">需要实时虚拟通道的带宽判定和同轮 rank 切换记录。软件期限及最终的读延迟无法区分切换限制和当轮槽数变化。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>可先服务拥有最老低延迟请求的 rank，再按本轮策略处理其他 rank。</h3><p class="xnu-citation"><a href="#fig-3-first" data-reading-target="fig-3-first">图 3 · 起始 rank 可以用低延迟请求年龄选</a> · <a href="#claim-5">权利要求 5</a> · <a href="https://patents.google.com/patent/US12216594B2/en">说明书</a>归档段 0085</p><p>起始 rank 的年龄判断与一次或多次切换的带宽判定分离。说明书也给出按低延迟待处理数量取最大或最小的其他选择方式。</p><p class="xnu-boundary">需要每 rank 的低延迟请求年龄及第一个发出的 DRAM 请求。CPU 优先级或用户线程入队顺序不足以给出该选择。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>共享读条目被选中后，从它已加入的所有仲裁链表中摘除。</h3><p class="xnu-citation"><a href="#fig-2-remove" data-reading-target="fig-2-remove">图 2 · 发出时更新所有相关关系</a> · <a href="https://patents.google.com/patent/US12216594B2/en">说明书</a>归档段 0056</p><p>每 bank 与虚拟通道的候选、虚拟通道内最老请求以及同页候选可以在多个索引中指向同一条读取。逐个重连能防止同一已调度请求再被另一索引选中。</p><p class="xnu-boundary">需要控制器内部条目 ID、各链表头及发出事件。公开内核 I/O 队列的出队没有露出这些硬件索引。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开 work interval 转交线程和期限，未查到它如何对应 DRAM 请求的实时带宽类别。没有找到读取每 rank 待处理请求数、设置本轮切换数或访问仲裁链表的路径。</p><p class="xnu-citation"><code>rank switch</code> · <code>read turn</code> · <code>real-time bandwidth</code> · <code>virtual channel</code> · <code>machine_work_interval_notify</code><br><code>osfmk/arm</code> · <code>osfmk/arm64</code> · <code>pexpert</code> · <code>iokit/Kernel</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="round" tabindex="-1" class="article-section reading-chapter" aria-labelledby="round-title"><h2 id="round-title">先分每个 rank 的读槽，再决定谁先发</h2><p>图 1 中，两 rank 共享外部 DRAM 通道。rank 是一组共同选通的 DRAM 器件，bank 是器件内部的并行访问组织。内存控制器先按目的 rank 划分请求，再结合总读槽数分配这一轮的服务名额。原文限定名额以各自等待数为依据，未指定一个固定比例公式。</p><p>仲裁器还要确定从哪个 rank 开始、能不能在轮中返回同一 rank。下游命令接口再按实际协议产生访问所需的命令并返回数据。独立权利要求 1、9、17 聚焦读轮，说明书原图 6、7 描述的是另一类写轮。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -93,7 +93,7 @@
   <p class="figure-evidence">原图 2、3、5、8；说明书归档段 0032、0033、0034、0035、0036、0037、0041、0044、0045、0046、0047、0080、0081、0082、0083；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">槽位是本轮允许服务的读请求数量</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">7 项</span></summary><dl><div><dt>内存控制器</dt><dd>101</dd></div><div><dt>两个 DRAM rank</dt><dd>102A、102B</dd></div><div><dt>共享通信总线</dt><dd>109</dd></div><div><dt>读轮两组槽位</dt><dd>201A、201B</dd></div><div><dt>按 rank 分组的读请求</dt><dd>202A、202B</dd></div><div><dt>rank 切换数和 QoS 条件</dt><dd>203、204</dd></div><div><dt>仲裁电路</dt><dd>305</dd></div></dl></details>
-</figure></section><section id="indexes" class="article-section reading-chapter" aria-labelledby="indexes-title"><h2 id="indexes-title">队首怎样同时照顾年龄、虚拟通道和页命中</h2><p>图 2 从同一笔 LLT（低延迟事务）读 X 出发。控制器可从虚拟通道加 bank 的队首找一类最老候选，从只按通道的队首找另一个，再用同页命中链挑可复用页状态的请求。同页链仍只合并同一虚拟通道。</p><p>请求可以同时挂入不同链。发出 X 后需要更新它出现过的各链，避免另一个队首继续把 X 当作候选。说明书还举例按年龄阈值保证久等的请求前进。第 8 项写入至少一个按年龄组织的链表，没有要求上述三个索引必须同时存在。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="indexes" tabindex="-1" class="article-section reading-chapter" aria-labelledby="indexes-title"><h2 id="indexes-title">队首怎样同时照顾年龄、虚拟通道和页命中</h2><p>图 2 从同一笔 LLT（低延迟事务）读 X 出发。控制器可从虚拟通道加 bank 的队首找一类最老候选，从只按通道的队首找另一个，再用同页命中链挑可复用页状态的请求。同页链仍只合并同一虚拟通道。</p><p>请求可以同时挂入不同链。发出 X 后需要更新它出现过的各链，避免另一个队首继续把 X 当作候选。说明书还举例按年龄阈值保证久等的请求前进。第 8 项写入至少一个按年龄组织的链表，没有要求上述三个索引必须同时存在。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -137,7 +137,7 @@
   <p class="figure-evidence">原图 3、4、8；说明书归档段 0039、0040、0043、0044、0049、0050、0051、0052、0053、0054、0055、0056、0088；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00008" aria-label="原文权利要求 8">8</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-4">发出时更新所有相关关系</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>请求链表集合</dt><dd>304</dd></div><div><dt>按虚拟通道和 bank 的链表</dt><dd>402</dd></div><div><dt>按虚拟通道的链表</dt><dd>403</dd></div><div><dt>同页命中链</dt><dd>404</dd></div><div><dt>各类链表队首</dt><dd>411–413</dd></div><div><dt>仲裁电路</dt><dd>305</dd></div></dl></details>
-</figure></section><section id="qos" class="article-section reading-chapter" aria-labelledby="qos-title"><h2 id="qos-title">什么时候只允许一次切换</h2><p>图 3 从实时带宽的观察结果出发。第 3、19 项在实时带宽不满足时限制一次切换。第 4、20 项在满足时允许多个切换。这里的带宽判断针对请求的实时服务要求。另一条规则才负责起始 rank，比如先服务含最老低延迟读的 rank。</p><p>如果读轮已经吃紧，减少切换能让同一批请求占用更少的通道时间。带宽有余量后，可以交换局部发出先后，提前服务另一 rank 的请求。第 5 至 7 项分别描述不同的起始选择，不能从其中一项推断其它运行模式。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="qos" tabindex="-1" class="article-section reading-chapter" aria-labelledby="qos-title"><h2 id="qos-title">什么时候只允许一次切换</h2><p>图 3 从实时带宽的观察结果出发。第 3、19 项在实时带宽不满足时限制一次切换。第 4、20 项在满足时允许多个切换。这里的带宽判断针对请求的实时服务要求。另一条规则才负责起始 rank，比如先服务含最老低延迟读的 rank。</p><p>如果读轮已经吃紧，减少切换能让同一批请求占用更少的通道时间。带宽有余量后，可以交换局部发出先后，提前服务另一 rank 的请求。第 5 至 7 项分别描述不同的起始选择，不能从其中一项推断其它运行模式。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -181,7 +181,7 @@
   <p class="figure-evidence">原图 2、3、8、9；说明书归档段 0036、0041、0045、0083、0084、0085、0086、0087、0093、0094；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12216594B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">未满足时限制一次</a> · <a href="#xnu-match-3">起始 rank 可以用低延迟请求年龄选</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>读轮的 QoS 条件</dt><dd>204</dd></div><div><dt>根据 QoS 设置切换次数</dt><dd>804</dd></div><div><dt>从首个 rank 发送、切换、向次个 rank 发送</dt><dd>904、905、906</dd></div></dl></details>
-</figure></section><section id="cost" class="article-section reading-chapter" aria-labelledby="cost-title"><h2 id="cost-title">同样的七个读槽，为什么尾读结果会不同</h2><p>图 4 给两个 rank 相同的读槽名额。一次切换让首个 B 等到 A 的首批发完，整轮结束较早。三次切换让首个 B 提前服务，但付出更多切换空窗。这里计的是通道服务从读轮起点到选定读完成的时间，未纳入上游排队。</p><p>表 5 固定请求和顺序，改变每次切换的模型成本。工程自测应同时看实时请求在约定窗口中的实际带宽和低延迟请求的等待，并将 rank 切换和 DRAM 的其它空窗单独计数。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="cost" tabindex="-1" class="article-section reading-chapter" aria-labelledby="cost-title"><h2 id="cost-title">同样的七个读槽，为什么尾读结果会不同</h2><p>图 4 给两个 rank 相同的读槽名额。一次切换让首个 B 等到 A 的首批发完，整轮结束较早。三次切换让首个 B 提前服务，但付出更多切换空窗。这里计的是通道服务从读轮起点到选定读完成的时间，未纳入上游排队。</p><p>表 5 固定请求和顺序，改变每次切换的模型成本。工程自测应同时看实时请求在约定窗口中的实际带宽和低延迟请求的等待，并将 rank 切换和 DRAM 的其它空窗单独计数。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -261,7 +261,7 @@
   
 
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、9、17 项；全文核对覆盖 136 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -296,7 +296,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12216594B2#knowledge">在关系图谱中定位 US12216594B2 →</a>

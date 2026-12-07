@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12248399B2 共享标签下的多个缓存缺失怎样合并取数 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#shared-tag">共享标签后仍按块判断命中</a></li><li><a href="#issue-window">仲裁窗口界定本轮取数对象</a></li><li><a href="#pte">多个页表项缺失可以只取实际请求的项</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
-<div class="lab-cta-group"><a class="lab-link" href="../lab.html?patents=US12248399B2&preset=benefit">SoC 仿真验证 →</a><a class="lab-link lab-link-secondary" href="../lab.html?patents=US12248399B2&preset=counterexample">复现反例边界</a></div>
+
     </div>
     <p class="reading-answer">一个 tag 覆盖多个块。缓存控制器按块有效位判断命中。缺失 scoreboard 在同一 tag 下登记每个未完成的请求，获准使用取数总线时用一笔操作取回点名的块。发送后才登记的块保留到下一笔。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>翻译缓存为共享 tag 的各 PTE 块分别记录缺失。只有提出读取请求的块才进合并取数。</h3><p class="xnu-citation"><a href="#us12248399b2-fig-4-ptemask" data-reading-target="us12248399b2-fig-4-ptemask">图 4 · 每个 PTE 有独立的取数请求位</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://www.lens.org/lens/patent/US_12248399_B2">说明书</a>归档段 0030</p><p>在同一地址空间和页表层级建立两组映射。一组让两条并发翻译访问落在相邻 PTE 块，另一组把它们分开。两组保持映射属性、叶表页驻留和数据访问条件一致。完成建表后再启动测量，避免把 pmap 自身的映射时间算进硬件页表遍历。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>按 PAGE_SHIFT 将目标物理页号变成架构物理地址，并将虚拟地址及映射权限传进页表更新路径。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L6316-L6329"><code>pmap_enter_options_addr</code> · L6316-L6329</a></p></li><li><p>在调用 SPTM 之前预取页表根和待映射物理页的 FTE。这个动作发生在建立映射时，不属于后续硬件 walker 的 PTE 块取数。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L5924-L5932"><code>sptm_prefetch_fte</code> · L5924-L5932</a></p></li><li><p>用 pmap 的页表根、虚拟地址及编码后的 PTE 请求 SPTM 更新映射，返回成功状态后才继续。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L5763-L5767"><code>sptm_map_page</code> · L5763-L5767</a></p></li></ol></details><p class="xnu-boundary">pmap 可确定软件建立的叶表项及其布局。即使相邻样本更快，也需要页表遍历和取数总线的请求掩码，才能区分共享 tag 合并、普通缓存行命中及预取。翻译失效范围也不证明遍历缓存进入同样的冷态。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>多块取数的响应只清除已返回块的待取标记。请求发出后新到的同 tag 缺失仍待下一笔。</h3><p class="xnu-citation"><a href="#us12248399b2-fig-3-later" data-reading-target="us12248399b2-fig-3-later">图 3 · 新到的 D 登记到已存在的 tag 项</a> · <a href="#claim-5">权利要求 5</a> · <a href="https://www.lens.org/lens/patent/US_12248399_B2">说明书</a>归档段 0026</p><p>两个缺失共享地址 tag 还不足以推定它们共用一笔请求。合并范围在请求提交时就已确定，后来缺失可能与首次响应交错。XNU 的 pmap 更新或 TLB 失效没有读到这两批的在途状态。</p><p class="xnu-boundary">确认需同时记录仲裁通过时的请求掩码、响应掩码以及同一 tag 下一笔取数。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>页表页的写入和翻译失效可在源码定位。页表更新前预取的是 SPTM 用的 FTE，公开路径未给回填总线的仲裁结果、跨 PTE 块的在途位或块返回掩码。</p><p class="xnu-citation"><code>multi-block fetch</code> · <code>miss fetch scoreboard</code> · <code>sptm_map_page</code> · <code>sptm_prefetch_fte</code> · <code>flush_mmu_tlb_region_asid_async</code> · <code>table walk cache</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="shared-tag" class="article-section reading-chapter" aria-labelledby="shared-tag-title"><h2 id="shared-tag-title">共享标签后仍按块判断命中</h2><p>归档段 0037–0040 明确给出移动设备、CPU 核、L2 和缓存/内存控制器的实施位置。独权约束 AP 可采用的共享标签取数电路。原图 4 另给出适用于地址转换的 PTE 缓存实现。</p><p>访问者可以是 CPU 核或地址转换单元。缓存电路保存同 tag 的多个块，每块保留有效位。同 tag 已在缓存中时，只有目标块本身有效才命中。图 1 将标签比较、数据阵列和缺失 scoreboard 放在同一条 AP 访存路径上。</p><p>图 2 把三类状态对齐。块有效位描述已驻留数据，组级 fetch pending 表示还有待完成取数，各块的请求有效位决定进入多块命令的地址。说明书用同 tag 的第 1、2、4 块说明，聚合选择允许跨过无需读取的第 3 块。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>翻译缓存为共享 tag 的各 PTE 块分别记录缺失。只有提出读取请求的块才进合并取数。</h3><p class="xnu-citation"><a href="#us12248399b2-fig-4-ptemask" data-reading-target="us12248399b2-fig-4-ptemask">图 4 · 每个 PTE 有独立的取数请求位</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://www.lens.org/lens/patent/US_12248399_B2">说明书</a>归档段 0030</p><p>在同一地址空间和页表层级建立两组映射。一组让两条并发翻译访问落在相邻 PTE 块，另一组把它们分开。两组保持映射属性、叶表页驻留和数据访问条件一致。完成建表后再启动测量，避免把 pmap 自身的映射时间算进硬件页表遍历。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>按 PAGE_SHIFT 将目标物理页号变成架构物理地址，并将虚拟地址及映射权限传进页表更新路径。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L6316-L6329"><code>pmap_enter_options_addr</code> · L6316-L6329</a></p></li><li><p>在调用 SPTM 之前预取页表根和待映射物理页的 FTE。这个动作发生在建立映射时，不属于后续硬件 walker 的 PTE 块取数。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L5924-L5932"><code>sptm_prefetch_fte</code> · L5924-L5932</a></p></li><li><p>用 pmap 的页表根、虚拟地址及编码后的 PTE 请求 SPTM 更新映射，返回成功状态后才继续。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/osfmk/arm64/sptm/pmap/pmap.c#L5763-L5767"><code>sptm_map_page</code> · L5763-L5767</a></p></li></ol></details><p class="xnu-boundary">pmap 可确定软件建立的叶表项及其布局。即使相邻样本更快，也需要页表遍历和取数总线的请求掩码，才能区分共享 tag 合并、普通缓存行命中及预取。翻译失效范围也不证明遍历缓存进入同样的冷态。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>多块取数的响应只清除已返回块的待取标记。请求发出后新到的同 tag 缺失仍待下一笔。</h3><p class="xnu-citation"><a href="#us12248399b2-fig-3-later" data-reading-target="us12248399b2-fig-3-later">图 3 · 新到的 D 登记到已存在的 tag 项</a> · <a href="#claim-5">权利要求 5</a> · <a href="https://www.lens.org/lens/patent/US_12248399_B2">说明书</a>归档段 0026</p><p>两个缺失共享地址 tag 还不足以推定它们共用一笔请求。合并范围在请求提交时就已确定，后来缺失可能与首次响应交错。XNU 的 pmap 更新或 TLB 失效没有读到这两批的在途状态。</p><p class="xnu-boundary">确认需同时记录仲裁通过时的请求掩码、响应掩码以及同一 tag 下一笔取数。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>页表页的写入和翻译失效可在源码定位。页表更新前预取的是 SPTM 用的 FTE，公开路径未给回填总线的仲裁结果、跨 PTE 块的在途位或块返回掩码。</p><p class="xnu-citation"><code>multi-block fetch</code> · <code>miss fetch scoreboard</code> · <code>sptm_map_page</code> · <code>sptm_prefetch_fte</code> · <code>flush_mmu_tlb_region_asid_async</code> · <code>table walk cache</code><br><code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="shared-tag" tabindex="-1" class="article-section reading-chapter" aria-labelledby="shared-tag-title"><h2 id="shared-tag-title">共享标签后仍按块判断命中</h2><p>归档段 0037–0040 明确给出移动设备、CPU 核、L2 和缓存/内存控制器的实施位置。独权约束 AP 可采用的共享标签取数电路。原图 4 另给出适用于地址转换的 PTE 缓存实现。</p><p>访问者可以是 CPU 核或地址转换单元。缓存电路保存同 tag 的多个块，每块保留有效位。同 tag 已在缓存中时，只有目标块本身有效才命中。图 1 将标签比较、数据阵列和缺失 scoreboard 放在同一条 AP 访存路径上。</p><p>图 2 把三类状态对齐。块有效位描述已驻留数据，组级 fetch pending 表示还有待完成取数，各块的请求有效位决定进入多块命令的地址。说明书用同 tag 的第 1、2、4 块说明，聚合选择允许跨过无需读取的第 3 块。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -125,7 +125,7 @@
   <p class="figure-evidence">原图 3；说明书归档段 0021、0022、0023、0024、0025、0026；权利要求 1、3、4、9</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>块有效字段与 fetch pending</dt><dd>原图 3 · 310</dd></div><div><dt>请求有效字段</dt><dd>原图 3 · 320</dd></div></dl></details>
-</figure></section><section id="issue-window" class="article-section reading-chapter" aria-labelledby="issue-window-title"><h2 id="issue-window-title">仲裁窗口界定本轮取数对象</h2><p>第一个缺失登记后，如果总线还在仲裁，后续同 tag 的缺失可补置自己的请求位。权利要求 6 与 19 进一步限定，聚合持续到相应请求获准使用取数总线。总线带宽允许时可并行返回多个块，也可以分若干 beat 返回。</p><p>图 3 用一个竞态说明更新顺序。首笔提交 A、B 后才登记 D。返回位图只能清除已经取回的 A、B，D 留在 scoreboard 等下一轮仲裁。一个 group pending 位无法表达这个差别。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="issue-window" tabindex="-1" class="article-section reading-chapter" aria-labelledby="issue-window-title"><h2 id="issue-window-title">仲裁窗口界定本轮取数对象</h2><p>第一个缺失登记后，如果总线还在仲裁，后续同 tag 的缺失可补置自己的请求位。权利要求 6 与 19 进一步限定，聚合持续到相应请求获准使用取数总线。总线带宽允许时可并行返回多个块，也可以分若干 beat 返回。</p><p>图 3 用一个竞态说明更新顺序。首笔提交 A、B 后才登记 D。返回位图只能清除已经取回的 A、B，D 留在 scoreboard 等下一轮仲裁。一个 group pending 位无法表达这个差别。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -161,7 +161,7 @@
   <p class="figure-evidence">原图 3、5；说明书归档段 0023、0024、0025、0026、0035、0036；权利要求 1、5、6、19</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">新到的 D 登记到已存在的 tag 项</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>多块请求与返回掩码</dt><dd>原图 3 · 320—330</dd></div><div><dt>发起单笔多块取数</dt><dd>原图 5 · 550</dd></div></dl></details>
-</figure></section><section id="pte" class="article-section reading-chapter" aria-labelledby="pte-title"><h2 id="pte-title">多个页表项缺失可以只取实际请求的项</h2><p>在原图 4，缓存块保存页表项（PTE）。同 tag 可映射多个 PTE，块偏移决定查哪一个。缓存可以是 TLB，也可以是页表遍历电路的内部缓存。图 4 将请求有效位与下级返回的 PTE 位置对应起来。</p><p>收益取决于缺失是否在同 tag、同一仲裁窗口内集中。可以比较下级请求数、回传的有效块数和第一个请求从缺失到数据可用的延迟。只有单一缺失或地址集中度很低时，仍需观察 scoreboard 的容量与仲裁占用。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="pte" tabindex="-1" class="article-section reading-chapter" aria-labelledby="pte-title"><h2 id="pte-title">多个页表项缺失可以只取实际请求的项</h2><p>在原图 4，缓存块保存页表项（PTE）。同 tag 可映射多个 PTE，块偏移决定查哪一个。缓存可以是 TLB，也可以是页表遍历电路的内部缓存。图 4 将请求有效位与下级返回的 PTE 位置对应起来。</p><p>收益取决于缺失是否在同 tag、同一仲裁窗口内集中。可以比较下级请求数、回传的有效块数和第一个请求从缺失到数据可用的延迟。只有单一缺失或地址集中度很低时，仍需观察 scoreboard 的容量与仲裁占用。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -200,7 +200,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">每个 PTE 有独立的取数请求位</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>缓存标签电路</dt><dd>原图 4 · 410</dd></div><div><dt>PTE 请求 scoreboard</dt><dd>原图 4 · 420</dd></div><div><dt>下级缓存或内存</dt><dd>原图 4 · 430</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、10、17 项；全文核对覆盖 84 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -235,7 +235,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12248399B2#knowledge">在关系图谱中定位 US12248399B2 →</a>
@@ -268,7 +268,7 @@
       <div class="meta-stack"><dt>分类号</dt><dd>Y02D10/00、G06F13/1605、G06F13/1668 <details class="inline-more"><summary>其余 8 项</summary><span>G06F12/0895、G06F12/0879、G06F12/0811、G06F12/0846、G06F12/0246、G06F12/0891、G06F12/02、G06F13/16</span></details></dd></div>
       <div class="meta-stack"><dt>发明人</dt><dd>YEUNG WINNIE W、LI CHENG</dd></div>
     </dl>
-    <div class="sidebar-actions"><a class="sidebar-btn" href="https://www.lens.org/lens/patent/US_12248399_B2" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US12248399B2#knowledge">关系图谱定位</a><a class="sidebar-btn sidebar-btn-accent" href="../lab.html?patents=US12248399B2&preset=benefit">SoC 仿真台验证</a><a class="sidebar-btn" href="../lab.html?patents=US12248399B2&preset=counterexample">仿真反例边界</a></div>
+    <div class="sidebar-actions"><a class="sidebar-btn" href="https://www.lens.org/lens/patent/US_12248399_B2" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US12248399B2#knowledge">关系图谱定位</a></div>
   </section>
 
 </aside>

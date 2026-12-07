@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11893241B1 可变缓存命中延迟如何让近组提前返回 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#groups">按阵列组分级返回，最远一组确定延迟上限</a></li><li><a href="#arbitration">上游结果获得本拍，已读出的本组数据可以暂存</a></li><li><a href="#timing">比较同样在第 4 拍就绪的两个近组请求</a></li><li><a href="#claim-scope">权利要求分别覆盖同拍仲裁、缓冲和服务速率</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
-<div class="lab-cta-group"><a class="lab-link" href="../lab.html?patents=US11893241B1&preset=benefit">SoC 仿真验证 →</a><a class="lab-link lab-link-secondary" href="../lab.html?patents=US11893241B1&preset=counterexample">复现反例边界</a></div>
+
     </div>
     <p class="reading-answer">缓存把数据阵列按距离划组，在每一级优先转发上游数据。同拍遇到本组结果时，先把本组结果暂存在 skid buffer。上游无可转发数据时，选择器先发缓冲中的旧结果，再发本组新结果。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>当较远组的上游结果与本组结果同时可用时，返回选择器先转送上游结果，保留本组数据稍后送出。</h3><p class="xnu-citation"><a href="#us11893241b1-fig-3-upstream" data-reading-target="us11893241b1-fig-3-upstream">图 3 · 先检查上游寄存级</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11893241B1/en">说明书</a>归档段 0034</p><p>固定缓存层级只能避免混入外层访问。缺少同一缓存层内近远组索引，就不能分别施压两个返回端口。</p><p class="xnu-boundary">要核验仲裁次序，应看上游结果有效位、本地 skid buffer 与输出拍。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>实施例的最大返回延迟约束在最远组的最小访问延迟，近中组则在各自最短路径与该上限之间变化。</h3><p class="xnu-citation"><a href="#fig-5-basis" data-reading-target="fig-5-basis">表 5 · 实施例边界</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US11893241B1/en">说明书</a>归档段 0025</p><p>软件计时包含指令发射、tag 查询、访存依赖和完成等延迟，不能直接测量专利规定的数据阵列输入到输出区间。</p><p class="xnu-boundary">需要标记阵列组及请求数据在返回管线两端的时刻，才能检验上限。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开描述符仅报告容量、行大小以及关联的 CPU 类型。未找到缓存地址到物理近远分组的映射或 skid buffer 的计数。</p><p class="xnu-citation"><code>skid buffer</code> · <code>cache latency group</code> · <code>array group</code> · <code>bounded maximum</code> · <code>ml_cpu_get_info_type</code> · <code>cache_info_type</code><br><code>osfmk/arm/cpuid.c</code> · <code>osfmk/arm/machine_routines_common.c</code> · <code>bsd/kern/kern_mib.c</code> · <code>osfmk/arm64/cpc_arm64_events.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="groups" class="article-section reading-chapter" aria-labelledby="groups-title"><h2 id="groups-title">按阵列组分级返回，最远一组确定延迟上限</h2><p>大缓存的同一数据阵列分布在芯片上的不同位置。流水线控制电路向相应索引发读命令，返回结果沿反方向传回。近组、中组、远组是同一阵列中的索引组。原图 4 用 L3 作为可采用该布局的层级示例。</p><p>原图 2 按三组实现。近组索引为 1、2，中组 3–6，远组 7、8。近组只经过最后一级返回路径，中组还要经过近组的返回合流，远组依次经过远组输出寄存级、中组和近组。示例中三组的最短访问延迟分别为 1、2、4 拍。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>当较远组的上游结果与本组结果同时可用时，返回选择器先转送上游结果，保留本组数据稍后送出。</h3><p class="xnu-citation"><a href="#us11893241b1-fig-3-upstream" data-reading-target="us11893241b1-fig-3-upstream">图 3 · 先检查上游寄存级</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11893241B1/en">说明书</a>归档段 0034</p><p>固定缓存层级只能避免混入外层访问。缺少同一缓存层内近远组索引，就不能分别施压两个返回端口。</p><p class="xnu-boundary">要核验仲裁次序，应看上游结果有效位、本地 skid buffer 与输出拍。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>实施例的最大返回延迟约束在最远组的最小访问延迟，近中组则在各自最短路径与该上限之间变化。</h3><p class="xnu-citation"><a href="#fig-5-basis" data-reading-target="fig-5-basis">表 5 · 实施例边界</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US11893241B1/en">说明书</a>归档段 0025</p><p>软件计时包含指令发射、tag 查询、访存依赖和完成等延迟，不能直接测量专利规定的数据阵列输入到输出区间。</p><p class="xnu-boundary">需要标记阵列组及请求数据在返回管线两端的时刻，才能检验上限。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开描述符仅报告容量、行大小以及关联的 CPU 类型。未找到缓存地址到物理近远分组的映射或 skid buffer 的计数。</p><p class="xnu-citation"><code>skid buffer</code> · <code>cache latency group</code> · <code>array group</code> · <code>bounded maximum</code> · <code>ml_cpu_get_info_type</code> · <code>cache_info_type</code><br><code>osfmk/arm/cpuid.c</code> · <code>osfmk/arm/machine_routines_common.c</code> · <code>bsd/kern/kern_mib.c</code> · <code>osfmk/arm64/cpc_arm64_events.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="groups" tabindex="-1" class="article-section reading-chapter" aria-labelledby="groups-title"><h2 id="groups-title">按阵列组分级返回，最远一组确定延迟上限</h2><p>大缓存的同一数据阵列分布在芯片上的不同位置。流水线控制电路向相应索引发读命令，返回结果沿反方向传回。近组、中组、远组是同一阵列中的索引组。原图 4 用 L3 作为可采用该布局的层级示例。</p><p>原图 2 按三组实现。近组索引为 1、2，中组 3–6，远组 7、8。近组只经过最后一级返回路径，中组还要经过近组的返回合流，远组依次经过远组输出寄存级、中组和近组。示例中三组的最短访问延迟分别为 1、2、4 拍。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -121,7 +121,7 @@
   <p class="figure-evidence">原图 2、3、4；说明书归档段 0024、0025、0028、0031、0032、0042；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">实施例边界</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>数据阵列</dt><dd>201</dd></div><div><dt>近组 skid buffer</dt><dd>212-1</dd></div><div><dt>中组 skid buffer</dt><dd>212-2</dd></div></dl></details>
-</figure></section><section id="arbitration" class="article-section reading-chapter" aria-labelledby="arbitration-title"><h2 id="arbitration-title">上游结果获得本拍，已读出的本组数据可以暂存</h2><p>图 3 展开每拍的检查顺序。先看上游输出寄存级有没有结果，有就转发。上游空闲才看本组 skid buffer，里面较早完成的结果先出。缓冲也空闲时，选择器转发本组索引本拍给出的数据。三路都空时，输出留空。</p><p>图 4 放大中组。组内索引选择器先从多个索引候选中选较早的请求。它的一条输出直接接到中组返回选择器，另一条接到 skid buffer。当上游占用返回端口时，本组仍可把已读结果暂存进去。这个缓冲与输入流水线分开。</p><p>近组的结果最多可从最短 1 拍延到 4 拍，中组从 2 拍延到 4 拍，因此原图 2 给近组配置了更深的 skid buffer。具体条目数取决于实现允许的输入速率、返回级数和组间距离。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="arbitration" tabindex="-1" class="article-section reading-chapter" aria-labelledby="arbitration-title"><h2 id="arbitration-title">上游结果获得本拍，已读出的本组数据可以暂存</h2><p>图 3 展开每拍的检查顺序。先看上游输出寄存级有没有结果，有就转发。上游空闲才看本组 skid buffer，里面较早完成的结果先出。缓冲也空闲时，选择器转发本组索引本拍给出的数据。三路都空时，输出留空。</p><p>图 4 放大中组。组内索引选择器先从多个索引候选中选较早的请求。它的一条输出直接接到中组返回选择器，另一条接到 skid buffer。当上游占用返回端口时，本组仍可把已读结果暂存进去。这个缓冲与输入流水线分开。</p><p>近组的结果最多可从最短 1 拍延到 4 拍，中组从 2 拍延到 4 拍，因此原图 2 给近组配置了更深的 skid buffer。具体条目数取决于实现允许的输入速率、返回级数和组间距离。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -211,7 +211,7 @@
   <p class="figure-evidence">原图 2、3；说明书归档段 0028、0030、0031、0032、0033、0034、0035、0037；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">9 项</span></summary><dl><div><dt>中组延迟控制电路</dt><dd>215</dd></div><div><dt>组内索引选择器</dt><dd>230</dd></div><div><dt>中组 skid buffer</dt><dd>212-2</dd></div><div><dt>远组输出寄存级</dt><dd>214-3</dd></div><div><dt>中组返回选择器</dt><dd>216-2</dd></div><div><dt>接中组 skid buffer</dt><dd>216-2 输入 1</dd></div><div><dt>接中组索引选择器的直达路径</dt><dd>216-2 输入 2</dd></div><div><dt>接远组输出寄存级</dt><dd>216-2 输入 3</dd></div><div><dt>流水线控制电路</dt><dd>205</dd></div></dl></details>
-</figure></section><section id="timing" class="article-section reading-chapter" aria-labelledby="timing-title"><h2 id="timing-title">比较同样在第 4 拍就绪的两个近组请求</h2><p>站内原型只保留远组和近组。每拍可发一条读命令，远组在发出后第 4 拍就绪，近组在第 1 拍就绪。合流出口每拍只能交付一个结果。固定延迟基准将所有请求安排在发出后第 4 拍返回。</p><p>图 2 的两个场景都在 t3 发出近组请求 N，并在 t4 得到阵列结果。只有一笔远组数据在 t4 返回时，N 在 skid buffer 等一拍，t5 返回。连续三笔远组结果占用 t4 到 t6 时，N 要等三拍，在 t7 返回。两种场景的近组端到端访问分别是 2 拍和 4 拍，三笔远组造成的冲突抵消了可变命中延迟在此算例的全部收益。</p><p>近组无争用时，原型得出 1 拍可变延迟和 4 拍固定延迟。比较点是缓存控制电路接收读请求至数据输出。处理器核心发出 load 后的地址生成、TLB、依赖指令唤醒及其他流水线阶段超出此计时范围。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="timing" tabindex="-1" class="article-section reading-chapter" aria-labelledby="timing-title"><h2 id="timing-title">比较同样在第 4 拍就绪的两个近组请求</h2><p>站内原型只保留远组和近组。每拍可发一条读命令，远组在发出后第 4 拍就绪，近组在第 1 拍就绪。合流出口每拍只能交付一个结果。固定延迟基准将所有请求安排在发出后第 4 拍返回。</p><p>图 2 的两个场景都在 t3 发出近组请求 N，并在 t4 得到阵列结果。只有一笔远组数据在 t4 返回时，N 在 skid buffer 等一拍，t5 返回。连续三笔远组结果占用 t4 到 t6 时，N 要等三拍，在 t7 返回。两种场景的近组端到端访问分别是 2 拍和 4 拍，三笔远组造成的冲突抵消了可变命中延迟在此算例的全部收益。</p><p>近组无争用时，原型得出 1 拍可变延迟和 4 拍固定延迟。比较点是缓存控制电路接收读请求至数据输出。处理器核心发出 load 后的地址生成、TLB、依赖指令唤醒及其他流水线阶段超出此计时范围。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -283,8 +283,8 @@
   <p class="figure-evidence">原图 2、3、6；说明书归档段 0024、0026、0027、0031、0032、0034、0035、0047；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11893241B1/en#CLM-00010" aria-label="原文权利要求 10">10</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>近组延迟控制电路</dt><dd>210</dd></div><div><dt>近组 skid buffer</dt><dd>212-1</dd></div><div><dt>近组返回选择器</dt><dd>216-1</dd></div><div><dt>输出流水线</dt><dd>245</dd></div></dl></details>
-</figure></section><section id="claim-scope" class="article-section reading-chapter" aria-labelledby="claim-scope-title"><h2 id="claim-scope-title">权利要求分别覆盖同拍仲裁、缓冲和服务速率</h2><p>权利要求 1 和 11 要求两路同拍就绪时先发较远组结果，并暂存本组结果。权利要求 17 把全体访问的上限等同于最远组的最短访问延迟。图 2 和表 5 的 4 拍是一个实现取值。</p><p>权利要求 3、13 细化 skid buffer，权利要求 5 列出选择器的三路输入，权利要求 15 给出缓冲优于本组直接输出的规则。权利要求 10 和 20 再限定接收与输出各可达到每拍一笔。</p><p class="cross-ref"><a href="#fig-3">对照图 3 · 返回选择器每拍依次检查上游、skid buffer 和本地阵列</a></p><p class="cross-ref"><a href="#fig-4">对照图 4 · 中组返回选择器的三个数据输入与本地暂存支路</a></p><p class="cross-ref"><a href="#fig-5">对照表 5 · 三组访问的延迟范围由返回级数和仲裁决定</a></p></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+</figure></section><section id="claim-scope" tabindex="-1" class="article-section reading-chapter" aria-labelledby="claim-scope-title"><h2 id="claim-scope-title">权利要求分别覆盖同拍仲裁、缓冲和服务速率</h2><p>权利要求 1 和 11 要求两路同拍就绪时先发较远组结果，并暂存本组结果。权利要求 17 把全体访问的上限等同于最远组的最短访问延迟。图 2 和表 5 的 4 拍是一个实现取值。</p><p>权利要求 3、13 细化 skid buffer，权利要求 5 列出选择器的三路输入，权利要求 15 给出缓冲优于本组直接输出的规则。权利要求 10 和 20 再限定接收与输出各可达到每拍一笔。</p><p class="cross-ref"><a href="#fig-3">对照图 3 · 返回选择器每拍依次检查上游、skid buffer 和本地阵列</a></p><p class="cross-ref"><a href="#fig-4">对照图 4 · 中组返回选择器的三个数据输入与本地暂存支路</a></p><p class="cross-ref"><a href="#fig-5">对照表 5 · 三组访问的延迟范围由返回级数和仲裁决定</a></p></section></div>
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、11、17 项；全文核对覆盖 81 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -319,7 +319,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11893241B1#knowledge">在关系图谱中定位 US11893241B1 →</a>
@@ -361,7 +361,7 @@
       <div class="meta-stack"><dt>分类号</dt><dd>G06F12/0895、G06F3/0611、G06F12/0857 <details class="inline-more"><summary>其余 7 项</summary><span>G06F12/0877、G06F3/0659、G06F3/0673、G06F12/0811、G06F2212/1008、G06F2212/1024、G06F2212/60</span></details></dd></div>
       <div class="meta-stack"><dt>发明人</dt><dd>Brian P. Lilly、Sandeep Gupta、Chandan Shantharaj、Krishna C. Potnuru <details class="inline-more"><summary>其余 1 位</summary><span>Sahil Kapoor</span></details></dd></div>
     </dl>
-    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US11893241B1/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US11893241B1#knowledge">关系图谱定位</a><a class="sidebar-btn sidebar-btn-accent" href="../lab.html?patents=US11893241B1&preset=benefit">SoC 仿真台验证</a><a class="sidebar-btn" href="../lab.html?patents=US11893241B1&preset=counterexample">仿真反例边界</a></div>
+    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US11893241B1/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US11893241B1#knowledge">关系图谱定位</a></div>
   </section>
 
 </aside>

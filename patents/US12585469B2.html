@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12585469B2 预测 trace cache 缺失时关数据读，保留标签查询 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#what-is-gated">关掉的数据阵列与仍在查的标签</a></li><li><a href="#false-miss">预测缺失后碰到真实标签命中</a></li><li><a href="#prediction-origin">预测字段分别跟随顺序地址、跳转目标和返回目标</a></li><li><a href="#other-sources">需求阵列关读以后，预取缓冲是否还能供给</a></li><li><a href="#enable-training">预测器追不上执行阶段变化时的代价</a></li><li><a href="#claims-scope">哪些是独立权利要求，哪些是实现细节</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">取指前端预测 trace 缺失时关闭对应数据阵列的读取，同时保持 trace 标签查询和普通 I-cache 取指。实际标签结果与读预测不一致时可训练预测器。本次关读仍然生效。已预取到缓冲且符合使用条件的 trace 还有独立供给路径。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>预测缺失时关闭 trace 数据读取，但保持 tag 查询，并从普通 I-cache 读取指令。</h3><p class="xnu-citation"><a href="#fig-2-off" data-reading-target="fig-2-off">图 2 · 先决定关闭数据读</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12585469B2/en">说明书</a>归档段 0254</p><p>无论 trace tag 是否真实命中，门控分支都可以从普通 I-cache 供数。普通 I-cache 缺失数无法反推出 trace tag 结果。</p><p class="xnu-boundary">需要每次取指的 tag 命中、data read enable 与实际前端数据来源。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>顺序取指使用专门的预测阵列，读开关和实际 tag 结果不一致时可以训练。跳转与返回可使用不同来源。</h3><p class="xnu-citation"><a href="#fig-3-seq" data-reading-target="fig-3-seq">图 3 · 顺序预测阵列</a> · <a href="https://patents.google.com/patent/US12585469B2/en">说明书</a>归档段 0261</p><p>按核型分开的计数仍只有汇总结果。无法分辨取指地址来自递增 PC、next-fetch predictor 还是返回路径时，各自状态的更新。</p><p class="xnu-boundary">需要按来源拆分的预测位及每次训练写回。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>常规 trace cache 读被关闭时，实施例仍可由保持工作的预取缓冲提供轨迹或目标。</h3><p class="xnu-citation"><a href="#fig-4-buffer" data-reading-target="fig-4-buffer">图 4 · 可保持供电的预取缓冲</a> · <a href="https://patents.google.com/patent/US12585469B2/en">说明书</a>归档段 0256</p><p>公开 I-cache 维护和计数用于软件可见的取指边界，不说明 fast array 是否保持供电或被选中。</p><p class="xnu-boundary">需要确认同次取指的供给来自预取缓冲、常规 trace 阵列或 I-cache。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>核心事件表包括普通 I-cache 缺失项。未找到同时区分 trace tag 命中、被关掉的数据读和预取缓冲实际供给的公开事件。</p><p class="xnu-citation"><code>trace cache</code> · <code>read enable</code> · <code>trace tag</code> · <code>signature lookahead</code> · <code>fast array</code> · <code>L1I_CACHE_MISS_DEMAND</code><br><code>osfmk/arm64/cpc_arm64_events.c</code> · <code>osfmk/arm64/kpc.c</code> · <code>osfmk/kern/recount.c</code> · <code>bsd/kern/sys_recount.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="what-is-gated" class="article-section reading-chapter" aria-labelledby="what-is-gated-title"><h2 id="what-is-gated-title">关掉的数据阵列与仍在查的标签</h2><p>普通 I-cache 保存顺序地址中的指令。trace cache 把预测控制流上的指令放在一起，某些 trace 跨越内部 taken 分支。前端若对每个取指地址都同时读两套指令数据，即使 trace 没命中，也会产生数据阵列活动。</p><p>沿图 1 从取指组地址看三条路径。普通 I-cache 照常接到取指请求。trace 标签阵列照常查实际命中。早到的读使能只控制 trace 指令数据阵列。在本次预测缺失时，时钟门控或其他门控机制可以阻止该阵列的读取。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>预测缺失时关闭 trace 数据读取，但保持 tag 查询，并从普通 I-cache 读取指令。</h3><p class="xnu-citation"><a href="#fig-2-off" data-reading-target="fig-2-off">图 2 · 先决定关闭数据读</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12585469B2/en">说明书</a>归档段 0254</p><p>无论 trace tag 是否真实命中，门控分支都可以从普通 I-cache 供数。普通 I-cache 缺失数无法反推出 trace tag 结果。</p><p class="xnu-boundary">需要每次取指的 tag 命中、data read enable 与实际前端数据来源。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>顺序取指使用专门的预测阵列，读开关和实际 tag 结果不一致时可以训练。跳转与返回可使用不同来源。</h3><p class="xnu-citation"><a href="#fig-3-seq" data-reading-target="fig-3-seq">图 3 · 顺序预测阵列</a> · <a href="https://patents.google.com/patent/US12585469B2/en">说明书</a>归档段 0261</p><p>按核型分开的计数仍只有汇总结果。无法分辨取指地址来自递增 PC、next-fetch predictor 还是返回路径时，各自状态的更新。</p><p class="xnu-boundary">需要按来源拆分的预测位及每次训练写回。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>常规 trace cache 读被关闭时，实施例仍可由保持工作的预取缓冲提供轨迹或目标。</h3><p class="xnu-citation"><a href="#fig-4-buffer" data-reading-target="fig-4-buffer">图 4 · 可保持供电的预取缓冲</a> · <a href="https://patents.google.com/patent/US12585469B2/en">说明书</a>归档段 0256</p><p>公开 I-cache 维护和计数用于软件可见的取指边界，不说明 fast array 是否保持供电或被选中。</p><p class="xnu-boundary">需要确认同次取指的供给来自预取缓冲、常规 trace 阵列或 I-cache。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>核心事件表包括普通 I-cache 缺失项。未找到同时区分 trace tag 命中、被关掉的数据读和预取缓冲实际供给的公开事件。</p><p class="xnu-citation"><code>trace cache</code> · <code>read enable</code> · <code>trace tag</code> · <code>signature lookahead</code> · <code>fast array</code> · <code>L1I_CACHE_MISS_DEMAND</code><br><code>osfmk/arm64/cpc_arm64_events.c</code> · <code>osfmk/arm64/kpc.c</code> · <code>osfmk/kern/recount.c</code> · <code>bsd/kern/sys_recount.c</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="what-is-gated" tabindex="-1" class="article-section reading-chapter" aria-labelledby="what-is-gated-title"><h2 id="what-is-gated-title">关掉的数据阵列与仍在查的标签</h2><p>普通 I-cache 保存顺序地址中的指令。trace cache 把预测控制流上的指令放在一起，某些 trace 跨越内部 taken 分支。前端若对每个取指地址都同时读两套指令数据，即使 trace 没命中，也会产生数据阵列活动。</p><p>沿图 1 从取指组地址看三条路径。普通 I-cache 照常接到取指请求。trace 标签阵列照常查实际命中。早到的读使能只控制 trace 指令数据阵列。在本次预测缺失时，时钟门控或其他门控机制可以阻止该阵列的读取。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -99,7 +99,7 @@
   <p class="figure-evidence">原图 24、30；说明书归档段 0252、0253、0254、0255、0257、0299、0304、0307、0308、0309；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>前端 PC 选择器</dt><dd>1902</dd></div><div><dt>trace 读预测电路</dt><dd>2410</dd></div><div><dt>trace 标签及受控数据阵列</dt><dd>2420</dd></div><div><dt>普通指令缓存</dt><dd>2430</dd></div><div><dt>训练电路</dt><dd>2440</dd></div></dl></details>
-</figure></section><section id="false-miss" class="article-section reading-chapter" aria-labelledby="false-miss-title"><h2 id="false-miss-title">预测缺失后碰到真实标签命中</h2><p>图 2 用一次误关读说明时机。前端按预测关闭 trace 数据读，同时启动普通取指和 trace 标签查询。随后标签结果表明这笔访问本来可以命中。标签提供训练所需的事实，指令数据仍由本例命中的普通 I-cache 提供。若普通 I-cache 也缺失，通常还要等它回填。</p><p>只要不抑制标签查询，预测器就既能发现误开读，也能发现误关读。权利要求 1 不要求这次实际标签命中后重新开启数据读。权利要求 8 则把对照真实标签结果来训练写入从属限定。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="false-miss" tabindex="-1" class="article-section reading-chapter" aria-labelledby="false-miss-title"><h2 id="false-miss-title">预测缺失后碰到真实标签命中</h2><p>图 2 用一次误关读说明时机。前端按预测关闭 trace 数据读，同时启动普通取指和 trace 标签查询。随后标签结果表明这笔访问本来可以命中。标签提供训练所需的事实，指令数据仍由本例命中的普通 I-cache 提供。若普通 I-cache 也缺失，通常还要等它回填。</p><p>只要不抑制标签查询，预测器就既能发现误开读，也能发现误关读。权利要求 1 不要求这次实际标签命中后重新开启数据读。权利要求 8 则把对照真实标签结果来训练写入从属限定。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -139,7 +139,7 @@
   <p class="figure-evidence">原图 24、25、30；说明书归档段 0254、0255、0257、0261、0307、0308、0309；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">先决定关闭数据读</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>读预测与训练</dt><dd>2410 / 2440</dd></div><div><dt>trace 标签所属电路和普通指令缓存</dt><dd>2420 / 2430</dd></div><div><dt>预判命中及选择读哪个阵列</dt><dd>3050 / 3060</dd></div></dl></details>
-</figure></section><section id="prediction-origin" class="article-section reading-chapter" aria-labelledby="prediction-origin-title"><h2 id="prediction-origin-title">预测字段分别跟随顺序地址、跳转目标和返回目标</h2><p>图 3 上路为顺序取指。用取指组虚拟地址的部分位或散列标记预测项，命中后读出对应预测字段。字段可用饱和计数器，替换信息用于选择逐出的预测项。</p><p>中路与下路的预测结果随预测目标返回。Next Fetch Predictor 可以同时给下次取指地址和该目标的 trace 读使能，覆盖普通控制流跳转和 trace 到 trace 的转移。返回预测器也可以按返回指令的 PC 查预测目标与读使能。说明书给出返回预测表未命中时默认开读的实施例。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="prediction-origin" tabindex="-1" class="article-section reading-chapter" aria-labelledby="prediction-origin-title"><h2 id="prediction-origin-title">预测字段分别跟随顺序地址、跳转目标和返回目标</h2><p>图 3 上路为顺序取指。用取指组虚拟地址的部分位或散列标记预测项，命中后读出对应预测字段。字段可用饱和计数器，替换信息用于选择逐出的预测项。</p><p>中路与下路的预测结果随预测目标返回。Next Fetch Predictor 可以同时给下次取指地址和该目标的 trace 读使能，覆盖普通控制流跳转和 trace 到 trace 的转移。返回预测器也可以按返回指令的 PC 查预测目标与读使能。说明书给出返回预测表未命中时默认开读的实施例。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -182,7 +182,7 @@
   <p class="figure-evidence">原图 25、26、27；说明书归档段 0256、0258、0259、0260、0261、0262、0263、0264、0265、0266、0267、0268、0269、0270、0271、0304、0305、0306；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00019" aria-label="原文权利要求 19">19</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">顺序预测阵列</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>顺序预测控制与预测表</dt><dd>2510 / 2520</dd></div><div><dt>VA 标签、预测字段与替换信息</dt><dd>2502 / 2504 / 2506</dd></div><div><dt>下次取指预测表与读使能字段</dt><dd>2610 / 2606</dd></div><div><dt>返回预测与读使能字段</dt><dd>2710 / 2708</dd></div></dl></details>
-</figure></section><section id="other-sources" class="article-section reading-chapter" aria-labelledby="other-sources-title"><h2 id="other-sources-title">需求阵列关读以后，预取缓冲是否还能供给</h2><p>图 4 上路是另一项预测。签名 lookahead 预取电路可以提前从 L2 trace cache 取数据，装进 fast array。预取缓冲在常规 trace 数据阵列降低功耗时仍可保持供电。在有对应条目、且匹配这次前端访问的实施例中，预取路径可继续供给。</p><p>表 5 把数据读使能与真实标签结果逐项对应。误开读主要增加未被采用的数据阵列访问。误关读可能失去 trace 的一次供给机会。若普通取指仍可提供足够指令，丢掉这次 trace 供给的影响可能很小。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="other-sources" tabindex="-1" class="article-section reading-chapter" aria-labelledby="other-sources-title"><h2 id="other-sources-title">需求阵列关读以后，预取缓冲是否还能供给</h2><p>图 4 上路是另一项预测。签名 lookahead 预取电路可以提前从 L2 trace cache 取数据，装进 fast array。预取缓冲在常规 trace 数据阵列降低功耗时仍可保持供电。在有对应条目、且匹配这次前端访问的实施例中，预取路径可继续供给。</p><p>表 5 把数据读使能与真实标签结果逐项对应。误开读主要增加未被采用的数据阵列访问。误关读可能失去 trace 的一次供给机会。若普通取指仍可提供足够指令，丢掉这次 trace 供给的影响可能很小。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -242,7 +242,7 @@
   <p class="figure-evidence">原图 24、25、30；说明书归档段 0254、0255、0257、0261、0307、0308；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00015" aria-label="原文权利要求 15">15</a></p>
   
 
-</figure></section><section id="enable-training" class="article-section reading-chapter" aria-labelledby="enable-training-title"><h2 id="enable-training-title">预测器追不上执行阶段变化时的代价</h2><p>表 6 保持相同取指地址和访问次数，只改变它的真实标签结果序列或计数器初值。先命中再缺失的阶段切换会留下短暂的误开与误关。标签命中和缺失交替时，初值能改变整个窗口的关读比例。这里用简单的两位计数器复现这种滞后，专利还披露其他预测算法。</p><p>要测能效，至少比较普通指令供给、trace 数据读次数和额外预测访问能量。标签仍然查询，不能把省掉的数据读等同于整个 trace cache 的能量下降。若每次预测有额外成本，只有省掉的数据读能量超过这部分成本，模型中的阵列收益才会转化为净收益。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-6" aria-labelledby="fig-6-title">
+</figure></section><section id="enable-training" tabindex="-1" class="article-section reading-chapter" aria-labelledby="enable-training-title"><h2 id="enable-training-title">预测器追不上执行阶段变化时的代价</h2><p>表 6 保持相同取指地址和访问次数，只改变它的真实标签结果序列或计数器初值。先命中再缺失的阶段切换会留下短暂的误开与误关。标签命中和缺失交替时，初值能改变整个窗口的关读比例。这里用简单的两位计数器复现这种滞后，专利还披露其他预测算法。</p><p>要测能效，至少比较普通指令供给、trace 数据读次数和额外预测访问能量。标签仍然查询，不能把省掉的数据读等同于整个 trace cache 的能量下降。若每次预测有额外成本，只有省掉的数据读能量超过这部分成本，模型中的阵列收益才会转化为净收益。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-6" aria-labelledby="fig-6-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -259,8 +259,8 @@
   <p class="figure-evidence">原图 24、25、30；说明书归档段 0255、0257、0259、0261、0308、0309；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12585469B2/en#CLM-00008" aria-label="原文权利要求 8">8</a></p>
   
 
-</figure></section><section id="claims-scope" class="article-section reading-chapter" aria-labelledby="claims-scope-title"><h2 id="claims-scope-title">哪些是独立权利要求，哪些是实现细节</h2><p>独立权利要求 1、11 给出预测缺失时查 trace 标签、读普通 I-cache、保持 trace 数据读关闭的组合，权利要求 18 描述相应硬件设计表示。三个预测来源的字段见权利要求 2–6、12–14。实际标签反馈、预取缓冲与低功耗状态是进一步描述的部件与路径。</p></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+</figure></section><section id="claims-scope" tabindex="-1" class="article-section reading-chapter" aria-labelledby="claims-scope-title"><h2 id="claims-scope-title">哪些是独立权利要求，哪些是实现细节</h2><p>独立权利要求 1、11 给出预测缺失时查 trace 标签、读普通 I-cache、保持 trace 数据读关闭的组合，权利要求 18 描述相应硬件设计表示。三个预测来源的字段见权利要求 2–6、12–14。实际标签反馈、预取缓冲与低功耗状态是进一步描述的部件与路径。</p></section></div>
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、11、18 项；全文核对覆盖 375 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -295,7 +295,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12585469B2#knowledge">在关系图谱中定位 US12585469B2 →</a>

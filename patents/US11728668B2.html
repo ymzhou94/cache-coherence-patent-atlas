@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11728668B2 电池怎样按不同负载时长估算尖峰功率上限 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#measurement">电池的测值和部件的功率特征各从哪里来</a></li><li><a href="#calculate">上一窗的负载条件会影响下一窗的端电压</a></li><li><a href="#admission">批准要看电池端子的同一截止电压</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">电源管理电路把负载的基线和脉冲特征与电池当前工作点结合，计算在请求时长内仍能维持截止电压的尖峰功率，再与请求比较。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>电量计实时取得电池状态，供峰值许可计算读取。</h3><p class="xnu-citation"><a href="#us11728668b2-fig-1-estimate" data-reading-target="us11728668b2-fig-1-estimate">图 1 · I、V、DOD、温度</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://patents.google.com/patent/US11728668B2/en">说明书</a>归档段 0027</p><p>在相同端电压、电池温度下，对同一部件施加不同基线功率历史，并保持之后的短时功率申请一致。可用端电量属性检查热稳定期和静置点，再用同步电池端采样记录实际压降。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>属性读出报告的端电流和端电压。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L496-L518"><code>amperageKey</code> · L496-L518</a></p></li></ol></details><p class="xnu-boundary">只读电源属性不能获得负载的桶化轮廓或电池被批准的尖峰功率。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>用不同宽度求负载功率的最大窗口平均，再将基线与脉冲两值用于尖峰许可。</h3><p class="xnu-citation"><a href="#us11728668b2-fig-4-pulse-avg" data-reading-target="us11728668b2-fig-4-pulse-avg">图 4 · 脉冲窗同时纳入 4 W 和 8 W</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US11728668B2/en">说明书</a>归档段 0037</p><p>先确认被批准的是超过现有用电的具体请求，再对照同一瞬时峰值下更长脉冲是否收紧上限。装置权项的重叠时间周期、测量电池参数以及窗口最大平均是不同约束。</p><p class="xnu-boundary">公开工作回调没有窗口宽度、部件功率轨迹、最大平均或许可结果。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>找到电池端属性的读写。驱动工作 token 没有峰值功率申请值或允许上限，不能替代裁决过程。</p><p class="xnu-citation"><code>base power</code> · <code>pulse power</code> · <code>spike power</code> · <code>power usage request</code> · <code>voltageKey</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/pwr_mgt</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="measurement" class="article-section reading-chapter" aria-labelledby="measurement-title"><h2 id="measurement-title">电池的测值和部件的功率特征各从哪里来</h2><p>图 1 上方是电量计路径。带载端电压和电流用于估计稳态工作点，放电深度用于推导开路电压（OCV），温度等测量进入 RC 参数估计。图下方的部件请求提供特征功率、各自的窗口以及待批准的尖峰功率和对应时长。</p><p>图 4 用合成轨迹说明这些窗口的用法。先按相同窗口宽度计算一组平均功率，再取其中最大值作特征。较长窗用来描述较持续的负载，最短窗保留短峰。原文给过 100 ms、10 ms、1 ms 的例子，权利要求 11 有自己的相邻长度比例限制。图 4 为了看清脉冲内部的取窗，选了 100 ms、20 ms、5 ms。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="experiment"><p class="xnu-finding-kind">可用的实验条件</p><h3>电量计实时取得电池状态，供峰值许可计算读取。</h3><p class="xnu-citation"><a href="#us11728668b2-fig-1-estimate" data-reading-target="us11728668b2-fig-1-estimate">图 1 · I、V、DOD、温度</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://patents.google.com/patent/US11728668B2/en">说明书</a>归档段 0027</p><p>在相同端电压、电池温度下，对同一部件施加不同基线功率历史，并保持之后的短时功率申请一致。可用端电量属性检查热稳定期和静置点，再用同步电池端采样记录实际压降。</p><details class="xnu-path" open><summary>逐步查看源码</summary><ol class="xnu-steps"><li><p>属性读出报告的端电流和端电压。</p><p class="xnu-citation"><a href="https://github.com/apple-oss-distributions/xnu/blob/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/iokit/Kernel/IOPMPowerSource.cpp#L496-L518"><code>amperageKey</code> · L496-L518</a></p></li></ol></details><p class="xnu-boundary">只读电源属性不能获得负载的桶化轮廓或电池被批准的尖峰功率。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>用不同宽度求负载功率的最大窗口平均，再将基线与脉冲两值用于尖峰许可。</h3><p class="xnu-citation"><a href="#us11728668b2-fig-4-pulse-avg" data-reading-target="us11728668b2-fig-4-pulse-avg">图 4 · 脉冲窗同时纳入 4 W 和 8 W</a> · <a href="#claim-13">权利要求 13</a> · <a href="https://patents.google.com/patent/US11728668B2/en">说明书</a>归档段 0037</p><p>先确认被批准的是超过现有用电的具体请求，再对照同一瞬时峰值下更长脉冲是否收紧上限。装置权项的重叠时间周期、测量电池参数以及窗口最大平均是不同约束。</p><p class="xnu-boundary">公开工作回调没有窗口宽度、部件功率轨迹、最大平均或许可结果。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>找到电池端属性的读写。驱动工作 token 没有峰值功率申请值或允许上限，不能替代裁决过程。</p><p class="xnu-citation"><code>base power</code> · <code>pulse power</code> · <code>spike power</code> · <code>power usage request</code> · <code>voltageKey</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit/pwr_mgt</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="measurement" tabindex="-1" class="article-section reading-chapter" aria-labelledby="measurement-title"><h2 id="measurement-title">电池的测值和部件的功率特征各从哪里来</h2><p>图 1 上方是电量计路径。带载端电压和电流用于估计稳态工作点，放电深度用于推导开路电压（OCV），温度等测量进入 RC 参数估计。图下方的部件请求提供特征功率、各自的窗口以及待批准的尖峰功率和对应时长。</p><p>图 4 用合成轨迹说明这些窗口的用法。先按相同窗口宽度计算一组平均功率，再取其中最大值作特征。较长窗用来描述较持续的负载，最短窗保留短峰。原文给过 100 ms、10 ms、1 ms 的例子，权利要求 11 有自己的相邻长度比例限制。图 4 为了看清脉冲内部的取窗，选了 100 ms、20 ms、5 ms。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -142,7 +142,7 @@
   <p class="figure-evidence">原图 3；说明书归档段 0034、0035、0036、0037、0038、0039、0040；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">脉冲窗同时纳入 4 W 和 8 W</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>原文负载轮廓 / 尖峰事件</dt><dd>FIG. 3 · 52 / 54</dd></div><div><dt>基线 / 脉冲 / 尖峰窗口</dt><dd>FIG. 3 · t_b / t_p / t_s</dd></div><div><dt>基线 / 脉冲 / 尖峰特征功率</dt><dd>FIG. 3 · P_b / P_p / P_s</dd></div></dl></details>
-</figure></section><section id="calculate" class="article-section reading-chapter" aria-labelledby="calculate-title"><h2 id="calculate-title">上一窗的负载条件会影响下一窗的端电压</h2><p>图 2 先用已知 P_b 和 t_b 解等效 I_b，再把 I_b 与 t_b 带入脉冲阶段，用 P_p 和 t_p 解 I_p。尖峰阶段以 I_p 和 t_p 构造接下来的工作条件，应用 t_s 后反解刚好满足 Vgg 的 I_s，最后乘以 Vgg 得到 P_s,max。用于提取特征的窗口可在原负载轨迹上相互重叠。这里的三个步骤表示模型的计算依赖。</p><p>原图 7–9 将系数写成 F 和 G，未给出完整函数。原图 8 的根式里用脉冲系数 b_p²，根式外首项则印为 −b_b，和权利要求 5、说明书 ¶0044 对脉冲系数的描述有差别。图 3 和表 5 采用独立的一阶 RC 教学模型，直接由 V = OCV − R₀·I − Vpol 计算等效电流。Vpol 从上一段继承，按固定时间常数指数更新。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="calculate" tabindex="-1" class="article-section reading-chapter" aria-labelledby="calculate-title"><h2 id="calculate-title">上一窗的负载条件会影响下一窗的端电压</h2><p>图 2 先用已知 P_b 和 t_b 解等效 I_b，再把 I_b 与 t_b 带入脉冲阶段，用 P_p 和 t_p 解 I_p。尖峰阶段以 I_p 和 t_p 构造接下来的工作条件，应用 t_s 后反解刚好满足 Vgg 的 I_s，最后乘以 Vgg 得到 P_s,max。用于提取特征的窗口可在原负载轨迹上相互重叠。这里的三个步骤表示模型的计算依赖。</p><p>原图 7–9 将系数写成 F 和 G，未给出完整函数。原图 8 的根式里用脉冲系数 b_p²，根式外首项则印为 −b_b，和权利要求 5、说明书 ¶0044 对脉冲系数的描述有差别。图 3 和表 5 采用独立的一阶 RC 教学模型，直接由 V = OCV − R₀·I − Vpol 计算等效电流。Vpol 从上一段继承，按固定时间常数指数更新。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -183,7 +183,7 @@
   <p class="figure-evidence">原图 4、5、6、7、8、9、10、11；说明书归档段 0027、0028、0040、0041、0042、0043、0044、0045、0046、0047、0048、0049；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11728668B2/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>稳态电流 / 稳态电压</dt><dd>FIG. 4 · I_SS / V_SS</dd></div><div><dt>基线、脉冲和尖峰的三级求解</dt><dd>FIG. 6 · 502–512</dd></div><div><dt>基线系数与等效电流</dt><dd>FIG. 7 · a_b / b_b / I_b</dd></div><div><dt>脉冲系数与等效电流</dt><dd>FIG. 8 · a_p / b_p / I_p</dd></div><div><dt>尖峰系数 / 允许电流 / 电池端子截止电压</dt><dd>FIG. 9 · a_s / b_s / I_s / Vgg</dd></div><div><dt>允许的尖峰功率</dt><dd>FIG. 10 · P_s</dd></div></dl></details>
-</figure></section><section id="admission" class="article-section reading-chapter" aria-labelledby="admission-title"><h2 id="admission-title">批准要看电池端子的同一截止电压</h2><p>图 3 用表 5 的条件同时试算两个状态。A 在尖峰末端约 3.321 V，高于 3.20 V，B 约 3.155 V，低于截止。反解得到的上限分别为 11.09 W 和 6.90 W。各状态均按每个阶段内电流恒定建模，以窗口末端的功率匹配目标。数值用于解释工作点怎样改变授权结果。</p><p>在独立权利要求 1、8、13 中，允许上限严格大于请求时授权。上限低于请求时，权利要求 2 涵盖拒绝。说明书还给了高优先级请求压低其他部件负载再重算的实施方式。原图 2 的“请求是否大于上限”判断将否分支画成授权，正好相等时与独立权利要求的严格条件表述有差别。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="admission" tabindex="-1" class="article-section reading-chapter" aria-labelledby="admission-title"><h2 id="admission-title">批准要看电池端子的同一截止电压</h2><p>图 3 用表 5 的条件同时试算两个状态。A 在尖峰末端约 3.321 V，高于 3.20 V，B 约 3.155 V，低于截止。反解得到的上限分别为 11.09 W 和 6.90 W。各状态均按每个阶段内电流恒定建模，以窗口末端的功率匹配目标。数值用于解释工作点怎样改变授权结果。</p><p>在独立权利要求 1、8、13 中，允许上限严格大于请求时授权。上限低于请求时，权利要求 2 涵盖拒绝。说明书还给了高优先级请求压低其他部件负载再重算的实施方式。原图 2 的“请求是否大于上限”判断将否分支画成授权，正好相等时与独立权利要求的严格条件表述有差别。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -246,7 +246,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>比较 / 授权 / 超限处理</dt><dd>FIG. 2 · 206 / 208 / 210</dd></div><div><dt>稳态电流</dt><dd>FIG. 4 · I_SS</dd></div><div><dt>截止电压与反解电流</dt><dd>FIG. 9 · Vgg / I_s</dd></div><div><dt>允许尖峰功率</dt><dd>FIG. 10 · P_s</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、13 项；全文核对覆盖 50 个说明书归档段与 14 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -281,7 +281,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11728668B2#knowledge">在关系图谱中定位 US11728668B2 →</a>

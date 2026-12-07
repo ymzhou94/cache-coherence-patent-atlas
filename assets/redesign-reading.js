@@ -45,16 +45,24 @@
       const target = document.getElementById(link.dataset.readingTarget);
       const entry = { link, target, item: link.closest("li"), callout, activeText };
       targets.set(target.id, entry);
-      link.addEventListener("click", event => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        select(entry);
-      });
       if (target instanceof SVGElement) {
         target.classList.add("svg-interactive");
         target.addEventListener("click", () => select(entry, { scroll: false }));
       }
     }
+  }
+
+  for (const link of document.querySelectorAll("a[data-reading-target]")) {
+    link.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const entry = targets.get(link.dataset.readingTarget);
+      if (!entry) return;
+      event.preventDefault();
+      if (link !== entry.link && location.hash !== link.hash) {
+        history.pushState(history.state, "", link.hash);
+      }
+      select(entry, { updateHash: link === entry.link });
+    });
   }
 
   document.documentElement.classList.add("has-reading-controls");
@@ -66,21 +74,43 @@
   window.addEventListener("hashchange", syncFromHash);
   syncFromHash();
 
-  const sections = Array.from(document.querySelectorAll(".desktop-jump a"), link => ({
-    link,
-    section: document.getElementById(link.hash.slice(1)),
-  }));
-  let current;
-  function updateContents() {
-    const next = sections.findLast(({ section }) => section.getBoundingClientRect().top <= window.innerHeight * 0.22) || sections[0];
-    if (next === current) return;
-    current?.link.classList.remove("is-current");
-    current?.link.removeAttribute("aria-current");
-    next.link.classList.add("is-current");
-    next.link.setAttribute("aria-current", "location");
-    current = next;
+  const desktopJump = document.querySelector(".desktop-jump");
+  const navLinks = desktopJump ? Array.from(desktopJump.querySelectorAll("a[href^='#']")) : [];
+  if (navLinks.length > 0) {
+    if (typeof CSS !== "undefined" && CSS.supports("scroll-target-group: auto")) {
+      const syncAriaCurrent = () => {
+        const currentLink = desktopJump.querySelector("a:target-current") || navLinks[0];
+        for (const link of navLinks) {
+          if (link === currentLink) link.setAttribute("aria-current", "location");
+          else link.removeAttribute("aria-current");
+        }
+      };
+      syncAriaCurrent();
+      document.addEventListener("scrollend", syncAriaCurrent, { passive: true });
+      window.addEventListener("hashchange", syncAriaCurrent);
+    } else if ("IntersectionObserver" in window) {
+      const linkById = new Map(navLinks.map(link => [link.hash.slice(1), link]));
+      let activeLink = navLinks[0];
+      const setCurrent = next => {
+        if (!next || next === activeLink) return;
+        activeLink.classList.remove("is-current");
+        activeLink.removeAttribute("aria-current");
+        next.classList.add("is-current");
+        next.setAttribute("aria-current", "location");
+        activeLink = next;
+      };
+      activeLink.classList.add("is-current");
+      activeLink.setAttribute("aria-current", "location");
+      const observer = new IntersectionObserver(entries => {
+        const visible = entries
+          .filter(entry => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) setCurrent(linkById.get(visible[0].target.id));
+      }, { rootMargin: "-12% 0px -70% 0px", threshold: 0 });
+      for (const id of linkById.keys()) {
+        const section = document.getElementById(id);
+        if (section) observer.observe(section);
+      }
+    }
   }
-  window.addEventListener("scroll", updateContents, { passive: true });
-  window.addEventListener("resize", updateContents);
-  updateContents();
 })();

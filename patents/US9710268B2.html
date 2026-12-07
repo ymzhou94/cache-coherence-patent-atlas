@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US9710268B2 数据缓存到 AGU 的早旁路怎样缩短指针追逐的发射间隔 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#path">第一条 load 的缓存数据，在哪一级进入下一条的 AGU</a></li><li><a href="#latency">从同一个生产者发射时刻量 3 拍和 4 拍</a></li><li><a href="#select">相依关系、数据来源和数据格式共同限制早发</a></li><li><a href="#validation">旁路值已经送出时，校验失败怎样恢复</a></li><li><a href="#chain">沿着指针链，哪些相邻访存间隔能连续缩短</a></li><li><a href="#fields">预测表保留哪些依赖与失败状态</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">load/store 依赖预测器预先判断较老 load 会不会命中 store queue。预测从 L1 数据缓存取得结果时，保留站可提前发射消费者，让其到地址生成单元（AGU）时同步接收较老 load 的早旁路结果。若实际来源或格式校验失败，则冲刷受影响的年轻操作，并可训练预测器。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>预测生产者会命中 store queue 时按较长间隔发射消费者，预测可用 L1 早旁路时缩短间隔。</h3><p class="xnu-citation"><a href="#us9710268b2-fig-3-normal" data-reading-target="us9710268b2-fig-3-normal">图 3 · 常规发射间隔 N</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://patents.google.com/patent/US9710268B2/en">说明书</a>归档段 0079</p><p>软件可控制依赖指针链及是否先向同一地址 store。要判定 3/4 拍示例应观察隔开的发射周期，链的平均延迟还包含其他访存、分支和重放。</p><p class="xnu-boundary">内核未读到生产者的 SQ 命中预测或消费者的相对发射时刻。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>过早发射的消费者若遇到生产者实际由 store queue 供值，硬件冲刷该消费者并训练预测器。</h3><p class="xnu-citation"><a href="#us9710268b2-fig-4-flush" data-reading-target="us9710268b2-fig-4-flush">图 4 · 冲刷受影响的操作</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US9710268B2/en">说明书</a>归档段 0081</p><p>观察最终 load 值正确说明架构恢复有效，无法区分这次根本没早发或早发后被冲刷。</p><p class="xnu-boundary">缺少该生产者的预测状态更新和 LSU 冲刷原因。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>没有生产者数据源、发射间隔或 AGU 旁路选择的内核访问路径。</p><p class="xnu-citation"><code>store queue dependency</code> · <code>predictor</code> · <code>load-to-load latency</code> · <code>bypass to AGU</code> · <code>store forwarding</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>osfmk/kern</code></p></li><li><p>缓存维护会改变 L1 状态，不能固定生产者命中 store queue 的事实。通用计数也未记录相关消费者首次或再次发射。</p><p class="xnu-citation"><code>flush_dcache</code> · <code>kpc_get_curcpu_counters</code> · <code>memory ordering</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="path" class="article-section reading-chapter" aria-labelledby="path-title"><h2 id="path-title">第一条 load 的缓存数据，在哪一级进入下一条的 AGU</h2><p>原图 3 画一个 LSU 流水线。保留站发射访存操作，下一段可读寄存器文件，再经过操作数选择器进入 AGU。AGU 产生虚拟地址，DTLB 提供物理地址。查找后，数据缓存与 store queue 各有取值路径。</p><p>图 1 跟踪原文中不同访存操作间的连线。生产者为较老 load。L1 数据缓存取出的值在常规对齐逻辑之前抽头，作为消费者操作数选择器的另一输入。所得值参与年轻 load 或 store 的地址计算。store queue 取出的值经过常规对齐和结果选择，图示实施方式没有同样快的直接旁路。</p><p>授权第 1、8、14 项以预测 store queue 命中决定发射间隔。第 2、10、15 项进一步描述从数据缓存直达年轻操作的 AGU。发射、地址生成以及数据写回在不同阶段。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>预测生产者会命中 store queue 时按较长间隔发射消费者，预测可用 L1 早旁路时缩短间隔。</h3><p class="xnu-citation"><a href="#us9710268b2-fig-3-normal" data-reading-target="us9710268b2-fig-3-normal">图 3 · 常规发射间隔 N</a> · <a href="#claim-8">权利要求 8</a> · <a href="https://patents.google.com/patent/US9710268B2/en">说明书</a>归档段 0079</p><p>软件可控制依赖指针链及是否先向同一地址 store。要判定 3/4 拍示例应观察隔开的发射周期，链的平均延迟还包含其他访存、分支和重放。</p><p class="xnu-boundary">内核未读到生产者的 SQ 命中预测或消费者的相对发射时刻。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>过早发射的消费者若遇到生产者实际由 store queue 供值，硬件冲刷该消费者并训练预测器。</h3><p class="xnu-citation"><a href="#us9710268b2-fig-4-flush" data-reading-target="us9710268b2-fig-4-flush">图 4 · 冲刷受影响的操作</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US9710268B2/en">说明书</a>归档段 0081</p><p>观察最终 load 值正确说明架构恢复有效，无法区分这次根本没早发或早发后被冲刷。</p><p class="xnu-boundary">缺少该生产者的预测状态更新和 LSU 冲刷原因。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>没有生产者数据源、发射间隔或 AGU 旁路选择的内核访问路径。</p><p class="xnu-citation"><code>store queue dependency</code> · <code>predictor</code> · <code>load-to-load latency</code> · <code>bypass to AGU</code> · <code>store forwarding</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>osfmk/kern</code></p></li><li><p>缓存维护会改变 L1 状态，不能固定生产者命中 store queue 的事实。通用计数也未记录相关消费者首次或再次发射。</p><p class="xnu-citation"><code>flush_dcache</code> · <code>kpc_get_curcpu_counters</code> · <code>memory ordering</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="path" tabindex="-1" class="article-section reading-chapter" aria-labelledby="path-title"><h2 id="path-title">第一条 load 的缓存数据，在哪一级进入下一条的 AGU</h2><p>原图 3 画一个 LSU 流水线。保留站发射访存操作，下一段可读寄存器文件，再经过操作数选择器进入 AGU。AGU 产生虚拟地址，DTLB 提供物理地址。查找后，数据缓存与 store queue 各有取值路径。</p><p>图 1 跟踪原文中不同访存操作间的连线。生产者为较老 load。L1 数据缓存取出的值在常规对齐逻辑之前抽头，作为消费者操作数选择器的另一输入。所得值参与年轻 load 或 store 的地址计算。store queue 取出的值经过常规对齐和结果选择，图示实施方式没有同样快的直接旁路。</p><p>授权第 1、8、14 项以预测 store queue 命中决定发射间隔。第 2、10、15 项进一步描述从数据缓存直达年轻操作的 AGU。发射、地址生成以及数据写回在不同阶段。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -90,7 +90,7 @@
   <p class="figure-evidence">原图 2、3、4、6；说明书归档段 0037、0041、0042、0043、0044、0048、0049、0050、0052、0053、0054、0055、0065、0066、0067、0068、0078、0079、0080、0081、0082；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   
 
-</figure></section><section id="latency" class="article-section reading-chapter" aria-labelledby="latency-title"><h2 id="latency-title">从同一个生产者发射时刻量 3 拍和 4 拍</h2><p>图 2 用第 0 拍的老 load 发射作共同起点。原文示例中，若预期结果由 L1 数据缓存直接旁路，年轻操作第 3 拍从保留站发射。若预期经过 store queue 的正常结果路径，则到第 4 拍才发射。图中的 AGU 时点按原图 3 的流水级关系对齐，较早的选择需要数据读出与消费者地址输入在同一拍可用。</p><p>这里的少 1 拍是生产者发射到消费者发射的间隔，不是 DRAM 访问时延，也不是两条指令各自的退休时刻。授权第 1、8、14 项给 M 小于 N，第 9 项把它限定为 M 等于 N 减 1，没有写死 3 和 4。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="latency" tabindex="-1" class="article-section reading-chapter" aria-labelledby="latency-title"><h2 id="latency-title">从同一个生产者发射时刻量 3 拍和 4 拍</h2><p>图 2 用第 0 拍的老 load 发射作共同起点。原文示例中，若预期结果由 L1 数据缓存直接旁路，年轻操作第 3 拍从保留站发射。若预期经过 store queue 的正常结果路径，则到第 4 拍才发射。图中的 AGU 时点按原图 3 的流水级关系对齐，较早的选择需要数据读出与消费者地址输入在同一拍可用。</p><p>这里的少 1 拍是生产者发射到消费者发射的间隔，不是 DRAM 访问时延，也不是两条指令各自的退休时刻。授权第 1、8、14 项给 M 小于 N，第 9 项把它限定为 M 等于 N 减 1，没有写死 3 和 4。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -161,7 +161,7 @@
   <p class="figure-evidence">原图 3、4、6；说明书归档段 0007、0008、0011、0012、0048、0049、0050、0052、0053、0054、0055、0065、0066、0067、0068、0078、0079、0080、0081、0082；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   
 
-</figure></section><section id="select" class="article-section reading-chapter" aria-labelledby="select-title"><h2 id="select-title">相依关系、数据来源和数据格式共同限制早发</h2><p>译码与寄存器映射可发现消费者的地址源是生产者的目标寄存器。图 3 的发射间隔由预测的 store queue 命中切换。在原文一个实施方式，生产者的 PC 未命中预测表时允许预测不从 store queue 取值。预测表是否命中、store queue 是否命中和实际 L1 命中是三个不同事件。</p><p>快路径还要满足数据格式。例如生产者读取地址按字边界对齐，结果无需做符号扩展；说明书的一种实现还排除大端模式。部分条件可在调度时预测，也可在执行中核验。若来自 ALU 或更老的 store，通常不能沿这个数据缓存的早旁路使用。表 6 给出原图 5 的部分表字段与职责。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="select" tabindex="-1" class="article-section reading-chapter" aria-labelledby="select-title"><h2 id="select-title">相依关系、数据来源和数据格式共同限制早发</h2><p>译码与寄存器映射可发现消费者的地址源是生产者的目标寄存器。图 3 的发射间隔由预测的 store queue 命中切换。在原文一个实施方式，生产者的 PC 未命中预测表时允许预测不从 store queue 取值。预测表是否命中、store queue 是否命中和实际 L1 命中是三个不同事件。</p><p>快路径还要满足数据格式。例如生产者读取地址按字边界对齐，结果无需做符号扩展；说明书的一种实现还排除大端模式。部分条件可在调度时预测，也可在执行中核验。若来自 ALU 或更老的 store，通常不能沿这个数据缓存的早旁路使用。表 6 给出原图 5 的部分表字段与职责。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -197,7 +197,7 @@
   <p class="figure-evidence">原图 2、3、4、5、6；说明书归档段 0041、0042、0043、0044、0045、0046、0048、0049、0050、0053、0054、0065、0066、0067、0068、0069、0070、0071、0072、0073、0074、0075、0076、0077、0078、0079、0080、0081、0082；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00013" aria-label="原文权利要求 13">13</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00014" aria-label="原文权利要求 14">14</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">常规发射间隔 N</a></p>
 
-</figure></section><section id="validation" class="article-section reading-chapter" aria-labelledby="validation-title"><h2 id="validation-title">旁路值已经送出时，校验失败怎样恢复</h2><p>原图 6 在早发及旁路后校验实际来源和数据格式。实际 store queue 命中、L1 缺失，或数据不满足早旁路格式条件时，前次预期可能不成立。冲刷可以只针对依赖者，也可按实现清除更广的一组年轻操作。</p><p>图 4 画出三项动作的先后：消费者投机接收地址操作数，LSU 检测错误，恢复逻辑清除已用错值的年轻访存操作。预测器记录该生产者不能按早路径及时供值的状态，下一次相同代码可调整选择。第 16、17 项分别限定误预测训练和冲刷年轻操作。</p><p>回放代价可以抵消提前发射。假设成功每次省 1 拍，失败比常规发射额外耗 4 拍，长期以错误比例 p 计，平均节省为 1−5p 拍；p 小于 20% 时该简化模型才有正收益。失败代价为模型假设，应在具体实现测量从初次发射到有效重执行的时间。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="validation" tabindex="-1" class="article-section reading-chapter" aria-labelledby="validation-title"><h2 id="validation-title">旁路值已经送出时，校验失败怎样恢复</h2><p>原图 6 在早发及旁路后校验实际来源和数据格式。实际 store queue 命中、L1 缺失，或数据不满足早旁路格式条件时，前次预期可能不成立。冲刷可以只针对依赖者，也可按实现清除更广的一组年轻操作。</p><p>图 4 画出三项动作的先后：消费者投机接收地址操作数，LSU 检测错误，恢复逻辑清除已用错值的年轻访存操作。预测器记录该生产者不能按早路径及时供值的状态，下一次相同代码可调整选择。第 16、17 项分别限定误预测训练和冲刷年轻操作。</p><p>回放代价可以抵消提前发射。假设成功每次省 1 拍，失败比常规发射额外耗 4 拍，长期以错误比例 p 计，平均节省为 1−5p 拍；p 小于 20% 时该简化模型才有正收益。失败代价为模型假设，应在具体实现测量从初次发射到有效重执行的时间。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -236,7 +236,7 @@
   <p class="figure-evidence">原图 2、3、5、6；说明书归档段 0041、0042、0043、0044、0045、0046、0054、0055、0071、0072、0073、0074、0075、0076、0077、0078、0081、0082；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00007" aria-label="原文权利要求 7">7</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00017" aria-label="原文权利要求 17">17</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">冲刷受影响的操作</a></p>
 
-</figure></section><section id="chain" class="article-section reading-chapter" aria-labelledby="chain-title"><h2 id="chain-title">沿着指针链，哪些相邻访存间隔能连续缩短</h2><p>图 5 追踪原图 4 的一段寄存器依赖。指令先从内存读出 R7，再用 R7 生成读 R10 的地址；R10 的读出值又给 R16 的 load 作地址基值，R16 再给 R24 的 load 作基值。原图 9 给出节点里的 next 指针为什么构成相同的依赖形状。</p><p>每一条链接必须独立满足快速数据来源及格式条件。若三个相邻依赖都符合，按原文每段 3 拍与 4 拍的例子，第一到第四条的发射间隔从 12 拍减为 9 拍。一条相依 load 缺失会决定整条链后续什么时候能继续，模型只比较发射间隔。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="chain" tabindex="-1" class="article-section reading-chapter" aria-labelledby="chain-title"><h2 id="chain-title">沿着指针链，哪些相邻访存间隔能连续缩短</h2><p>图 5 追踪原图 4 的一段寄存器依赖。指令先从内存读出 R7，再用 R7 生成读 R10 的地址；R10 的读出值又给 R16 的 load 作地址基值，R16 再给 R24 的 load 作基值。原图 9 给出节点里的 next 指针为什么构成相同的依赖形状。</p><p>每一条链接必须独立满足快速数据来源及格式条件。若三个相邻依赖都符合，按原文每段 3 拍与 4 拍的例子，第一到第四条的发射间隔从 12 拍减为 9 拍。一条相依 load 缺失会决定整条链后续什么时候能继续，模型只比较发射间隔。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -270,7 +270,7 @@
   <p class="figure-evidence">原图 4、6、9；说明书归档段 0007、0008、0056、0057、0059、0060、0064、0065、0066、0067、0068、0069、0070、0078、0079、0080、0081、0082、0090、0091；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US9710268B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   
 
-</figure></section><section id="fields" class="article-section reading-chapter" aria-labelledby="fields-title"><h2 id="fields-title">预测表保留哪些依赖与失败状态</h2><p>原图 5 的生产者和依赖者 PC 用于关联指令，store RNUM 与 Armed 用于跟踪已分派但尚未发射的 store。状态字段可说明曾发生排序违反，也可记录生产者从 store queue 取值或不能按早发档位供值。表 6 区分这几类用途。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-6" aria-labelledby="fig-6-title">
+</figure></section><section id="fields" tabindex="-1" class="article-section reading-chapter" aria-labelledby="fields-title"><h2 id="fields-title">预测表保留哪些依赖与失败状态</h2><p>原图 5 的生产者和依赖者 PC 用于关联指令，store RNUM 与 Armed 用于跟踪已分派但尚未发射的 store。状态字段可说明曾发生排序违反，也可记录生产者从 store queue 取值或不能按早发档位供值。表 6 区分这几类用途。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-6" aria-labelledby="fig-6-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -288,7 +288,7 @@
   
 
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、14 项；全文核对覆盖 92 个说明书归档段与 18 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -323,7 +323,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US9710268B2#knowledge">在关系图谱中定位 US9710268B2 →</a>

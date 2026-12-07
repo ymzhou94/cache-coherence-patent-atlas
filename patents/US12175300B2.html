@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12175300B2 GPU 按优先级保留分布式硬件槽，并在检查状态后分配 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#map">优先级如何从软件进入 GPU 硬件槽映射</a></li><li><a href="#ready">工作能提前进入队列，何时能开始执行</a></li><li><a href="#eligibility">预留槽回答资格，分配器另查可用性</a></li><li><a href="#contention">低优先级占满通用槽时，哪条分配路径仍存在</a></li><li><a href="#reclaim">通用资源短缺时，怎样回收已排空的低优先级槽</a></li><li><a href="#retain">结束后保留硬件槽，怎样交还资源</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">GPU 用软件提供的优先级给逻辑工作槽筛选可用槽集合。未达到门槛的工作只能映射到通用槽；达到门槛者可以考虑预留槽，还可考虑符合规则的通用槽。分配器随后检查硬件槽状态与分派范围，引导工作由目标 mGPU 的 shader 执行。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>为高优先级图形工作预留可映射硬件槽。</h3><p class="xnu-citation"><a href="#us12175300b2-fig-4-reserved" data-reading-target="us12175300b2-fig-4-reserved">图 4 · 预留槽 DS0</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US12175300B2">说明书</a>归档段 0133</p><p>图中低优先级逻辑槽只能申请通用 dSlot。高优先级在通用槽都忙时还可命中预留集合。线程或者设备工作优先级本身不表示 mGPU 上预留了哪个 dSlot。</p><p class="xnu-boundary">复核抢占后的放置需同时看到逻辑槽优先级、dSlot 可用位和映射结果。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>图形工作结束后可保留硬件槽映射，直到软件要求释放。</h3><p class="xnu-citation"><a href="#us12175300b2-fig-6-query" data-reading-target="us12175300b2-fig-6-query">图 6 · 读取性能与状态</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://eureka.patsnap.com/patent/US12175300B2">说明书</a>归档段 0129</p><p>应用可以在计算已结束时看到工作完成。专利仍可维持 dSlot 映射供性能查询，直到发出显式释放。IOPerfControl 的 workEnd token 生命周期与 GPU 槽是否重新可分配是不同对象。</p><p class="xnu-boundary">需要硬件映射表在完成、查询和释放三个边界的值。公开内核接口还不能证明何时解除槽映射。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开 WorkSubmitArgs 含版本、大小和提交时间，未定义可用于 GPU 槽分配的优先级。设备 token 记录 thread group 和 started 状态，未公开各 mGPU dSlot 所有权、保留资格和清理状态。</p><p class="xnu-citation"><code>dSlot</code> · <code>logical slot</code> · <code>dslot_owner</code> · <code>priority reservation</code> · <code>work context</code> · <code>WorkSubmitArgs</code><br><code>iokit/Kernel/IOPerfControl.cpp</code> · <code>iokit/Kernel</code> · <code>iokit/IOKit</code> · <code>iokit/IOKit/perfcontrol/IOPerfControl.h</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="map" class="article-section reading-chapter" aria-labelledby="map-title"><h2 id="map-title">优先级如何从软件进入 GPU 硬件槽映射</h2><p>软件提交 GPU 工作单元（kick）与优先级。工作先进入逻辑工作槽，实际执行位置由 GPU 主控决定。原图 2、6 的分布式槽资源分配器要结合控流请求、硬件槽状态和软件约束。得到目标 dSlot 后，才可以将批次送给相应子单元。</p><p>图 1 将指定优先级与资源状态放在同一个分配器的两侧。每个分布式硬件槽（dSlot）有工作队列和对应的配置寄存器。目标 GPU 子单元（mGPU）的 shader 从该槽的工作描述执行。保留的是分布式槽资格，多个槽可以共享这个 mGPU 的 shader 资源。</p><p>第 1、11、17 项明确要求未达到优先级门槛的逻辑槽只能映射通用槽。第 9 项分别描述控制流处理器与硬件槽资源分配器。图 1 的工作类型和优先级用 GPU 术语，CPU cluster 与 OS 线程调度另有各自的状态。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>为高优先级图形工作预留可映射硬件槽。</h3><p class="xnu-citation"><a href="#us12175300b2-fig-4-reserved" data-reading-target="us12175300b2-fig-4-reserved">图 4 · 预留槽 DS0</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://eureka.patsnap.com/patent/US12175300B2">说明书</a>归档段 0133</p><p>图中低优先级逻辑槽只能申请通用 dSlot。高优先级在通用槽都忙时还可命中预留集合。线程或者设备工作优先级本身不表示 mGPU 上预留了哪个 dSlot。</p><p class="xnu-boundary">复核抢占后的放置需同时看到逻辑槽优先级、dSlot 可用位和映射结果。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>图形工作结束后可保留硬件槽映射，直到软件要求释放。</h3><p class="xnu-citation"><a href="#us12175300b2-fig-6-query" data-reading-target="us12175300b2-fig-6-query">图 6 · 读取性能与状态</a> · <a href="#claim-2">权利要求 2</a> · <a href="https://eureka.patsnap.com/patent/US12175300B2">说明书</a>归档段 0129</p><p>应用可以在计算已结束时看到工作完成。专利仍可维持 dSlot 映射供性能查询，直到发出显式释放。IOPerfControl 的 workEnd token 生命周期与 GPU 槽是否重新可分配是不同对象。</p><p class="xnu-boundary">需要硬件映射表在完成、查询和释放三个边界的值。公开内核接口还不能证明何时解除槽映射。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>公开 WorkSubmitArgs 含版本、大小和提交时间，未定义可用于 GPU 槽分配的优先级。设备 token 记录 thread group 和 started 状态，未公开各 mGPU dSlot 所有权、保留资格和清理状态。</p><p class="xnu-citation"><code>dSlot</code> · <code>logical slot</code> · <code>dslot_owner</code> · <code>priority reservation</code> · <code>work context</code> · <code>WorkSubmitArgs</code><br><code>iokit/Kernel/IOPerfControl.cpp</code> · <code>iokit/Kernel</code> · <code>iokit/IOKit</code> · <code>iokit/IOKit/perfcontrol/IOPerfControl.h</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="map" tabindex="-1" class="article-section reading-chapter" aria-labelledby="map-title"><h2 id="map-title">优先级如何从软件进入 GPU 硬件槽映射</h2><p>软件提交 GPU 工作单元（kick）与优先级。工作先进入逻辑工作槽，实际执行位置由 GPU 主控决定。原图 2、6 的分布式槽资源分配器要结合控流请求、硬件槽状态和软件约束。得到目标 dSlot 后，才可以将批次送给相应子单元。</p><p>图 1 将指定优先级与资源状态放在同一个分配器的两侧。每个分布式硬件槽（dSlot）有工作队列和对应的配置寄存器。目标 GPU 子单元（mGPU）的 shader 从该槽的工作描述执行。保留的是分布式槽资格，多个槽可以共享这个 mGPU 的 shader 资源。</p><p>第 1、11、17 项明确要求未达到优先级门槛的逻辑槽只能映射通用槽。第 9 项分别描述控制流处理器与硬件槽资源分配器。图 1 的工作类型和优先级用 GPU 术语，CPU cluster 与 OS 线程调度另有各自的状态。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -90,7 +90,7 @@
   <p class="figure-evidence">原图 2、3、6、7、9、13、23；说明书归档段 0045、0046、0047、0049、0050、0053、0062、0063、0071、0072、0073、0074、0075、0076、0081、0082、0083、0091、0092、0093、0132、0133、0134、0204、0205、0206、0207、0212；权利要求 1、3、7、8、9、11、15、17、20</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">3 项</span></summary><dl><div><dt>逻辑工作槽到分布式硬件槽的映射控制</dt><dd>215</dd></div><div><dt>分布式硬件槽</dt><dd>230</dd></div><div><dt>分布式槽资源分配器／控制流处理器</dt><dd>620/630</dd></div></dl></details>
-</figure></section><section id="ready" class="article-section reading-chapter" aria-labelledby="ready-title"><h2 id="ready-title">工作能提前进入队列，何时能开始执行</h2><p>依赖、配置就绪、硬件槽资源是不同条件。原图 8 在 kernel 依赖解除且对应 kernel 处理器空闲之后请求槽资源。原图 19A、21 的工作槽管理器可提前预取配置值，也能在部分配置写完前将已分配批次排入目标 dSlot。执行仍要等相关配置写入完成。</p><p>图 2 画槽分配请求与已确定槽后的两路动作。主控同时发配置副本和工作描述，而工作队列只在配置通过后开始执行。第 4–6、13–14、19 项覆盖通过软件接口查看等待原因、槽映射和执行时间戳。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="ready" tabindex="-1" class="article-section reading-chapter" aria-labelledby="ready-title"><h2 id="ready-title">工作能提前进入队列，何时能开始执行</h2><p>依赖、配置就绪、硬件槽资源是不同条件。原图 8 在 kernel 依赖解除且对应 kernel 处理器空闲之后请求槽资源。原图 19A、21 的工作槽管理器可提前预取配置值，也能在部分配置写完前将已分配批次排入目标 dSlot。执行仍要等相关配置写入完成。</p><p>图 2 画槽分配请求与已确定槽后的两路动作。主控同时发配置副本和工作描述，而工作队列只在配置通过后开始执行。第 4–6、13–14、19 项覆盖通过软件接口查看等待原因、槽映射和执行时间戳。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -131,7 +131,7 @@
   <p class="figure-evidence">原图 6、8、19A、21、25；说明书归档段 0071、0072、0073、0074、0075、0077、0085、0086、0087、0088、0089、0090、0167、0168、0169、0170、0171、0177、0182、0183、0184、0222、0223、0224、0225、0226、0227；权利要求 1、4、5、6、9、13、14、17、19</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">1 项</span></summary><dl><div><dt>工作槽管理器／控制流处理器／槽资源分配器／寄存器复制单元</dt><dd>350/630/620/1910</dd></div></dl></details>
-</figure></section><section id="eligibility" class="article-section reading-chapter" aria-labelledby="eligibility-title"><h2 id="eligibility-title">预留槽回答资格，分配器另查可用性</h2><p>原图 13 的预留机制为满足门槛的逻辑槽留专用候选。说明书允许先尝试预留，也允许与通用槽一起参与轮转。表 3 对应候选资格，未指定同等资格时的仲裁细节。</p><p>原图 10A–10C 按单 mGPU、单子单元组和多组分别分派，还可能受软件组约束、允许掩码和分派策略影响。槽正在运行、清缓存或保留时，需要按相应规则处理。优先级满足并不能证明任何时刻都能发批次。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="eligibility" tabindex="-1" class="article-section reading-chapter" aria-labelledby="eligibility-title"><h2 id="eligibility-title">预留槽回答资格，分配器另查可用性</h2><p>原图 13 的预留机制为满足门槛的逻辑槽留专用候选。说明书允许先尝试预留，也允许与通用槽一起参与轮转。表 3 对应候选资格，未指定同等资格时的仲裁细节。</p><p>原图 10A–10C 按单 mGPU、单子单元组和多组分别分派，还可能受软件组约束、允许掩码和分派策略影响。槽正在运行、清缓存或保留时，需要按相应规则处理。优先级满足并不能证明任何时刻都能发批次。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -148,7 +148,7 @@
   <p class="figure-evidence">原图 7、9、10A、10B、10C、13；说明书归档段 0063、0081、0082、0083、0092、0093、0095、0096、0097、0098、0099、0100、0101、0104、0105、0106、0108、0109、0110、0115、0132、0133、0134；权利要求 1、3、7、8、9、11、15、17、20</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>分布式槽所有权及状态</dt><dd>230</dd></div><div><dt>分布式槽资源分配器</dt><dd>620</dd></div></dl></details>
-</figure></section><section id="contention" class="article-section reading-chapter" aria-labelledby="contention-title"><h2 id="contention-title">低优先级占满通用槽时，哪条分配路径仍存在</h2><p>图 4 设一个 mGPU 提供三个 dSlot。两个通用槽已经被低优先级工作占用，一个满足门槛的预留槽仍可分配。若有高低两个新请求，低优先级继续等待可用通用槽，高优先级可得到预留槽。</p><p>该示例隔离槽分配作用。已经占用槽的任务与新任务可能共享 shader，依赖和上下文配置也会造成额外等待。若要测入队到首个工作组开始执行的收益，应同时记录已有槽占用、配置写入耗时和实际执行资源利用率。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="contention" tabindex="-1" class="article-section reading-chapter" aria-labelledby="contention-title"><h2 id="contention-title">低优先级占满通用槽时，哪条分配路径仍存在</h2><p>图 4 设一个 mGPU 提供三个 dSlot。两个通用槽已经被低优先级工作占用，一个满足门槛的预留槽仍可分配。若有高低两个新请求，低优先级继续等待可用通用槽，高优先级可得到预留槽。</p><p>该示例隔离槽分配作用。已经占用槽的任务与新任务可能共享 shader，依赖和上下文配置也会造成额外等待。若要测入队到首个工作组开始执行的收益，应同时记录已有槽占用、配置写入耗时和实际执行资源利用率。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -187,7 +187,7 @@
   <p class="figure-evidence">原图 4、7、9、13、23；说明书归档段 0059、0063、0082、0083、0092、0093、0096、0132、0133、0134、0135、0136、0204、0205、0206、0207；权利要求 1、7、8、9、11、17、20</p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">预留槽 DS0</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">1 项</span></summary><dl><div><dt>示例中的一个预留槽与两个通用槽</dt><dd>DS0–DS2</dd></div></dl></details>
-</figure></section><section id="reclaim" class="article-section reading-chapter" aria-labelledby="reclaim-title"><h2 id="reclaim-title">通用资源短缺时，怎样回收已排空的低优先级槽</h2><p>原图 11A、11B 说明槽回收与预留是两个决策。资源分配器先看已经在执行缓存清理的槽是否足够。数量不足才看已排空、有明确所有者、该所有者未在保存上下文且没有其他槽正在清理的候选。</p><p>图 5 展开回收条目选择。保留意向低通常说明该旧工作不会再请求槽；更高保留意向按优先级及任务年龄进一步筛选。满足所需槽数量时，回收方发缓存清理及失效操作；回收槽完成清理并成为无所有者状态后，分配器可以再次仲裁。第 10、16 项覆盖更高优先级逻辑槽回收已分给低优先级工作的 dSlot。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
+</figure></section><section id="reclaim" tabindex="-1" class="article-section reading-chapter" aria-labelledby="reclaim-title"><h2 id="reclaim-title">通用资源短缺时，怎样回收已排空的低优先级槽</h2><p>原图 11A、11B 说明槽回收与预留是两个决策。资源分配器先看已经在执行缓存清理的槽是否足够。数量不足才看已排空、有明确所有者、该所有者未在保存上下文且没有其他槽正在清理的候选。</p><p>图 5 展开回收条目选择。保留意向低通常说明该旧工作不会再请求槽；更高保留意向按优先级及任务年龄进一步筛选。满足所需槽数量时，回收方发缓存清理及失效操作；回收槽完成清理并成为无所有者状态后，分配器可以再次仲裁。第 10、16 项覆盖更高优先级逻辑槽回收已分给低优先级工作的 dSlot。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-5" aria-labelledby="fig-5-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -231,7 +231,7 @@
   <p class="figure-evidence">原图 7、10A、11A、11B、14B、23；说明书归档段 0082、0083、0094、0095、0102、0103、0113、0114、0115、0116、0117、0118、0119、0120、0121、0122、0123、0137、0139、0140、0141、0208；权利要求 9、10、16</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>正在清理槽的筛选／已排空槽的筛选</dt><dd>1110/1120</dd></div><div><dt>按优先级与保留意向进一步筛选</dt><dd>1130/1140</dd></div></dl></details>
-</figure></section><section id="retain" class="article-section reading-chapter" aria-labelledby="retain-title"><h2 id="retain-title">结束后保留硬件槽，怎样交还资源</h2><p>原图 12 的显式保留为软件采集性能状态等用途。工作已执行完，系统可以完成 kernel 尾部缓存清理，并报告这次工作完成，但保持 dSlot 映射。这个状态可阻止其他逻辑槽回收这些 dSlot。</p><p>图 6 显示软件查询结束后通知释放。主控解除映射，原所有者的分布式槽进入可重新分配状态。第 2、12、18 项要求在软件释放指示后，才把已保留的槽映射给另一逻辑槽。保留没有改变预留槽的优先级门槛。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-6" aria-labelledby="fig-6-title">
+</figure></section><section id="retain" tabindex="-1" class="article-section reading-chapter" aria-labelledby="retain-title"><h2 id="retain-title">结束后保留硬件槽，怎样交还资源</h2><p>原图 12 的显式保留为软件采集性能状态等用途。工作已执行完，系统可以完成 kernel 尾部缓存清理，并报告这次工作完成，但保持 dSlot 映射。这个状态可阻止其他逻辑槽回收这些 dSlot。</p><p>图 6 显示软件查询结束后通知释放。主控解除映射，原所有者的分布式槽进入可重新分配状态。第 2、12、18 项要求在软件释放指示后，才把已保留的槽映射给另一逻辑槽。保留没有改变预留槽的优先级门槛。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-6" aria-labelledby="fig-6-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -270,7 +270,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">读取性能与状态</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>执行完成与尾部清理／报告工作完成且保留槽</dt><dd>1220/1230</dd></div><div><dt>释放指示／解除映射／报告解除分配</dt><dd>1250/1260/1270</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、11、17 项；全文核对覆盖 276 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -305,7 +305,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12175300B2#knowledge">在关系图谱中定位 US12175300B2 →</a>

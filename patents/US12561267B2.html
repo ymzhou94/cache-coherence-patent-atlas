@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12561267B2 CPU 与 GPU 各走一张片上网络，共用内存控制器 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#topology">独立交换路径到哪里会合</a></li><li><a href="#route">哪些事务到不同物理网，哪些只换虚拟通道</a></li><li><a href="#ordering">先发的读还没完成，后发读什么时候可以先返回</a></li><li><a href="#die">跨裸片是否会换到另一张网络</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">专利用不同的交换节点和物理连线构成 CPU 网和 GPU 网，两张网都直接接入共享内存控制器。多网络代理可按事务类型选网络，再按优先级等属性选虚拟通道。交换网络里的资源分开以后，控制器与外部内存仍是共享位置。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>CPU 和 GPU 用物理与逻辑独立的交换节点，仍可到同一内存控制器。</h3><p class="xnu-citation"><a href="#fig-1-gpu-net" data-reading-target="fig-1-gpu-net">图 1 · GPU 有自己的物理网</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12561267B2/en">说明书</a>归档段 0042</p><p>IOPerfControl 的 GPU 工作 token 无法显示每个访问经过哪组交换节点。CPU/GPU 并发下带宽下降可以由共享控制器、DRAM 或链路争用造成。</p><p class="xnu-boundary">必须分别测量两张网在控制器前的流量，并核对内存控制器的直接端口和 DRAM 侧竞争。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>CPU cluster 的内存访问与对设备寄存器的 PIO 可以分别进入不同物理网。</h3><p class="xnu-citation"><a href="#fig-2-cpu" data-reading-target="fig-2-cpu">图 2 · 同一 CPU cluster 的两类事务分流</a> · <a href="#claim-3">权利要求 3</a> · <a href="https://patents.google.com/patent/US12561267B2/en">说明书</a>归档段 0050</p><p>CPU 的 Device PTE 及 MMIO 写只固定访问类别。没有公开路由表能把请求关联到专利所述物理网，也未查到 LLT 与 bulk 的流量选择寄存器。</p><p class="xnu-boundary">核验应在同一 CPU 同时记录普通可缓存内存和 MMIO 的真实路径。流量标记需要在进入 NoC 处读出。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>不同地址块按较宽松规则排序时，后发请求的可用结果可早交付。</h3><p class="xnu-citation"><a href="#fig-3-relaxed" data-reading-target="fig-3-relaxed">图 3 · 按地址块的规则可以提前交付 R1</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US12561267B2/en">说明书</a>归档段 0061</p><p>OS 的 acquire/release 只约束架构可见的次序，不能选择互连返回按源流或地址块重排。</p><p class="xnu-boundary">需要记录两个同源同目的事务的排序键、响应可用和下游交付的先后。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>多裸片实施例中，同类 GPU 网跨 die 延伸，目标内存控制器可能在另一侧。</h3><p class="xnu-citation"><a href="#fig-4-gpu-boundary" data-reading-target="fig-4-gpu-boundary">图 4 · GPU 的 relaxed-order 路径可以扩展为跨裸片 mesh</a> · <a href="#claim-23">权利要求 23</a> · <a href="https://patents.google.com/patent/US12561267B2/en">说明书</a>归档段 0049</p><p>XNU 的 CPU 拓扑或设备树有多个设备节点并不能给出跨裸片物理链路。</p><p class="xnu-boundary">需确认目标芯片的 die 布局、地址选取的目的控制器及 GPU 请求经过的 mesh 交换节点。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 device/token 提交记录划出 GPU 工作边界。未定位到 GPU 和 CPU NoC 的端口、链路或按包的路径控制。未用系统带宽对照替代硬件拓扑证据。</p><p class="xnu-citation"><code>GPU fabric</code> · <code>GPU network</code> · <code>CPU network</code> · <code>relaxed order network</code> · <code>LLT</code> · <code>VCP</code> · <code>workSubmit</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>iokit/Kernel/IOPerfControl.cpp</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="topology" class="article-section reading-chapter" aria-labelledby="topology-title"><h2 id="topology-title">独立交换路径到哪里会合</h2><p>图 1 从一个内存控制器反看三条路。CPU cluster 的多个核心共享给定 LLC，内存事务经 CPU 网的交换节点送来。GPU 经另一组节点和物理连线到同一控制器。I/O 在说明书实例中也有独立交换路径。不同网可采用不同拓扑，原图 5–8 以 CPU 和 I/O 两个环、GPU mesh 举例。</p><p>权利要求 1、8、14 的共同重点在于独立连接和共享控制器。环与 mesh 见第 10、20 项，GPU 网是否非一致性见第 11 项。降低某段互连排队也可能把瓶颈移到共享控制器，应分别记录入端排队和 DRAM 服务时间。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>CPU 和 GPU 用物理与逻辑独立的交换节点，仍可到同一内存控制器。</h3><p class="xnu-citation"><a href="#fig-1-gpu-net" data-reading-target="fig-1-gpu-net">图 1 · GPU 有自己的物理网</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US12561267B2/en">说明书</a>归档段 0042</p><p>IOPerfControl 的 GPU 工作 token 无法显示每个访问经过哪组交换节点。CPU/GPU 并发下带宽下降可以由共享控制器、DRAM 或链路争用造成。</p><p class="xnu-boundary">必须分别测量两张网在控制器前的流量，并核对内存控制器的直接端口和 DRAM 侧竞争。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>CPU cluster 的内存访问与对设备寄存器的 PIO 可以分别进入不同物理网。</h3><p class="xnu-citation"><a href="#fig-2-cpu" data-reading-target="fig-2-cpu">图 2 · 同一 CPU cluster 的两类事务分流</a> · <a href="#claim-3">权利要求 3</a> · <a href="https://patents.google.com/patent/US12561267B2/en">说明书</a>归档段 0050</p><p>CPU 的 Device PTE 及 MMIO 写只固定访问类别。没有公开路由表能把请求关联到专利所述物理网，也未查到 LLT 与 bulk 的流量选择寄存器。</p><p class="xnu-boundary">核验应在同一 CPU 同时记录普通可缓存内存和 MMIO 的真实路径。流量标记需要在进入 NoC 处读出。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>不同地址块按较宽松规则排序时，后发请求的可用结果可早交付。</h3><p class="xnu-citation"><a href="#fig-3-relaxed" data-reading-target="fig-3-relaxed">图 3 · 按地址块的规则可以提前交付 R1</a> · <a href="#claim-17">权利要求 17</a> · <a href="https://patents.google.com/patent/US12561267B2/en">说明书</a>归档段 0061</p><p>OS 的 acquire/release 只约束架构可见的次序，不能选择互连返回按源流或地址块重排。</p><p class="xnu-boundary">需要记录两个同源同目的事务的排序键、响应可用和下游交付的先后。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>多裸片实施例中，同类 GPU 网跨 die 延伸，目标内存控制器可能在另一侧。</h3><p class="xnu-citation"><a href="#fig-4-gpu-boundary" data-reading-target="fig-4-gpu-boundary">图 4 · GPU 的 relaxed-order 路径可以扩展为跨裸片 mesh</a> · <a href="#claim-23">权利要求 23</a> · <a href="https://patents.google.com/patent/US12561267B2/en">说明书</a>归档段 0049</p><p>XNU 的 CPU 拓扑或设备树有多个设备节点并不能给出跨裸片物理链路。</p><p class="xnu-boundary">需确认目标芯片的 die 布局、地址选取的目的控制器及 GPU 请求经过的 mesh 交换节点。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 device/token 提交记录划出 GPU 工作边界。未定位到 GPU 和 CPU NoC 的端口、链路或按包的路径控制。未用系统带宽对照替代硬件拓扑证据。</p><p class="xnu-citation"><code>GPU fabric</code> · <code>GPU network</code> · <code>CPU network</code> · <code>relaxed order network</code> · <code>LLT</code> · <code>VCP</code> · <code>workSubmit</code><br><code>osfmk/arm64</code> · <code>osfmk/arm</code> · <code>iokit/Kernel/IOPerfControl.cpp</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="topology" tabindex="-1" class="article-section reading-chapter" aria-labelledby="topology-title"><h2 id="topology-title">独立交换路径到哪里会合</h2><p>图 1 从一个内存控制器反看三条路。CPU cluster 的多个核心共享给定 LLC，内存事务经 CPU 网的交换节点送来。GPU 经另一组节点和物理连线到同一控制器。I/O 在说明书实例中也有独立交换路径。不同网可采用不同拓扑，原图 5–8 以 CPU 和 I/O 两个环、GPU mesh 举例。</p><p>权利要求 1、8、14 的共同重点在于独立连接和共享控制器。环与 mesh 见第 10、20 项，GPU 网是否非一致性见第 11 项。降低某段互连排队也可能把瓶颈移到共享控制器，应分别记录入端排队和 DRAM 服务时间。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -94,7 +94,7 @@
   <p class="figure-evidence">原图 1、5、6、7、8、11；说明书归档段 0027、0028、0029、0030、0041、0042、0043、0044、0047、0048、0050、0055、0057；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00002" aria-label="原文权利要求 2">2</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00014" aria-label="原文权利要求 14">14</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00015" aria-label="原文权利要求 15">15</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">GPU 有自己的物理网</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">6 项</span></summary><dl><div><dt>CPU cluster</dt><dd>22A–22B</dd></div><div><dt>I/O cluster</dt><dd>24A–24D</dd></div><div><dt>内存控制器</dt><dd>26A–26D</dd></div><div><dt>GPU 代理</dt><dd>28A–28D</dd></div><div><dt>CPU、I/O 和 relaxed-order 网络交换节点</dt><dd>32、34、36</dd></div><div><dt>三组独立链路</dt><dd>38、40、42</dd></div></dl></details>
-</figure></section><section id="route" class="article-section reading-chapter" aria-labelledby="route-title"><h2 id="route-title">哪些事务到不同物理网，哪些只换虚拟通道</h2><p>图 2 的 CPU cluster 同时接入两张网。例如一致性内存访问选 CPU 网，针对设备空间的 PIO 选 I/O 网。若同一物理网提供低延迟事务（LLT）和 bulk，代理可以按紧急程度等属性选择虚拟通道。虚拟通道属于已选的网络。</p><p>说明书把普通内存流量、低延迟内存、实时内存与面向设备的非内存消息分开。原图 12 的常规实施例把 RT 与 VCP 放在 I/O 网。第 26、27 项描述虚拟通道数量与类型可以不同，源文也允许为配置用途另行使用通道。图 2 采用原图 12 的常见路径。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="route" tabindex="-1" class="article-section reading-chapter" aria-labelledby="route-title"><h2 id="route-title">哪些事务到不同物理网，哪些只换虚拟通道</h2><p>图 2 的 CPU cluster 同时接入两张网。例如一致性内存访问选 CPU 网，针对设备空间的 PIO 选 I/O 网。若同一物理网提供低延迟事务（LLT）和 bulk，代理可以按紧急程度等属性选择虚拟通道。虚拟通道属于已选的网络。</p><p>说明书把普通内存流量、低延迟内存、实时内存与面向设备的非内存消息分开。原图 12 的常规实施例把 RT 与 VCP 放在 I/O 网。第 26、27 项描述虚拟通道数量与类型可以不同，源文也允许为配置用途另行使用通道。图 2 采用原图 12 的常见路径。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -141,7 +141,7 @@
   <p class="figure-evidence">原图 5、10、11、12、13；说明书归档段 0030、0043、0050、0051、0052、0054、0055、0058、0059、0060、0061；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00004" aria-label="原文权利要求 4">4</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00008" aria-label="原文权利要求 8">8</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00009" aria-label="原文权利要求 9">9</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00018" aria-label="原文权利要求 18">18</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00026" aria-label="原文权利要求 26">26</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00027" aria-label="原文权利要求 27">27</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">同一 CPU cluster 的两类事务分流</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>CPU cluster 的 LLC 和网络接口</dt><dd>72</dd></div><div><dt>虚拟通道／事务类型对应表</dt><dd>80、82</dd></div><div><dt>选择物理网络</dt><dd>92</dd></div><div><dt>在已选网络选择虚拟通道</dt><dd>94</dd></div><div><dt>发出事务分组</dt><dd>96</dd></div></dl></details>
-</figure></section><section id="ordering" class="article-section reading-chapter" aria-labelledby="ordering-title"><h2 id="ordering-title">先发的读还没完成，后发读什么时候可以先返回</h2><p>图 3 将结果准备时间和协议交付时间分成独立轨道。第 17 项用同一源、目的和虚拟通道限定有序通信。第 18 项在另一张网用同一源、目的和地址块限定有序。说明书给出的细化还能按子通道划分流。</p><p>两读地址块不同时，R1 已准备好就可能先交付。两读属于同一个要求有序的域时仍需等待。表 5 只推导这些排序结果，实机延迟还要测链路、队列与共享内存控制器。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="ordering" tabindex="-1" class="article-section reading-chapter" aria-labelledby="ordering-title"><h2 id="ordering-title">先发的读还没完成，后发读什么时候可以先返回</h2><p>图 3 将结果准备时间和协议交付时间分成独立轨道。第 17 项用同一源、目的和虚拟通道限定有序通信。第 18 项在另一张网用同一源、目的和地址块限定有序。说明书给出的细化还能按子通道划分流。</p><p>两读地址块不同时，R1 已准备好就可能先交付。两读属于同一个要求有序的域时仍需等待。表 5 只推导这些排序结果，实机延迟还要测链路、队列与共享内存控制器。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -201,7 +201,7 @@
   <p class="figure-evidence">原图 5、8、12、13；说明书归档段 0043、0044、0051、0058、0059、0060、0061；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00017" aria-label="原文权利要求 17">17</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12561267B2/en#CLM-00018" aria-label="原文权利要求 18">18</a></p>
   
 
-</figure></section><section id="die" class="article-section reading-chapter" aria-labelledby="die-title"><h2 id="die-title">跨裸片是否会换到另一张网络</h2><p>图 4 把原图 9 按网络分开。CPU 与 I/O 环在两侧裸片之间分别延伸，relaxed-order 网络也可扩展。可选裸片接口电路把同类网络的交换节点接起来。第 24、25 项涉及多个裸片及连接。一个 CPU 访存如果目标地址落在另一裸片，仍可沿其 CPU 网络访问目的控制器。</p><p>从源端的角度，网络标识可以跨裸片保持一致，物理路径仍多经过裸片接口和链路。评估可分别测同片与跨片请求到相同逻辑终点的时间。单裸片实施例可采用局部闭合环、菊花链或不使用跨片链路。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="die" tabindex="-1" class="article-section reading-chapter" aria-labelledby="die-title"><h2 id="die-title">跨裸片是否会换到另一张网络</h2><p>图 4 把原图 9 按网络分开。CPU 与 I/O 环在两侧裸片之间分别延伸，relaxed-order 网络也可扩展。可选裸片接口电路把同类网络的交换节点接起来。第 24、25 项涉及多个裸片及连接。一个 CPU 访存如果目标地址落在另一裸片，仍可沿其 CPU 网络访问目的控制器。</p><p>从源端的角度，网络标识可以跨裸片保持一致，物理路径仍多经过裸片接口和链路。评估可分别测同片与跨片请求到相同逻辑终点的时间。单裸片实施例可采用局部闭合环、菊花链或不使用跨片链路。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -249,7 +249,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-4">GPU 的 relaxed-order 路径可以扩展为跨裸片 mesh</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>两个 SoC 裸片</dt><dd>20A、20B</dd></div><div><dt>跨裸片 I/O 网络</dt><dd>44</dd></div><div><dt>跨裸片 CPU 网络</dt><dd>46</dd></div><div><dt>跨裸片 relaxed-order 网络</dt><dd>48</dd></div><div><dt>每裸片的内存控制器</dt><dd>26A–26D</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、8、14 项；全文核对覆盖 99 个说明书归档段与 27 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -284,7 +284,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12561267B2#knowledge">在关系图谱中定位 US12561267B2 →</a>

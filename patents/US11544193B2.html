@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11544193B2 用预期缓存状态处理早到的 snoop · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#state-order">控制器排请求，代理排到达后的操作</a></li><li><a href="#races">两种早到消息各自在什么事件后可执行</a></li><li><a href="#completions">重新比较发生在前一笔请求完成之后</a></li><li><a href="#boundary">预期字段决定能否处理，snoop 类型决定做什么</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
-<div class="lab-cta-group"><a class="lab-link" href="../lab.html?patents=US11544193B2&preset=benefit">SoC 仿真验证 →</a><a class="lab-link lab-link-secondary" href="../lab.html?patents=US11544193B2&preset=counterexample">复现反例边界</a></div>
+
     </div>
     <p class="reading-answer">控制器把目录所见的 CA0 状态 E 放入这条 snoop。CA0 当下查到 I，便暂存 snoop，等前一笔回填使本地状态匹配后再转发数据。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>控制器携带目录预期状态发 snoop。接收代理发现本地状态不一致时暂缓，等另一笔较老事务完成。</h3><p class="xnu-citation"><a href="#us11544193b2-fig-1-compare" data-reading-target="us11544193b2-fig-1-compare">图 1 · 接收端状态比较</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11544193B2/en">说明书</a>归档段 0064</p><p>页属性可以固定访问使用的内存类型。相同属性可以在 I、E、M 等状态间变化，且页缓存属性接口不读取 snoop 预期状态。</p><p class="xnu-boundary">必须匹配同一物理行的目录状态、snoop 到达、本地 tag、前序 Fill 到达及延迟解除。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>不同虚拟通道可能让预期 E 的转发 snoop 先于本地 FillE 到达，此时本地仍是 I。</h3><p class="xnu-citation"><a href="#us11544193b2-fig-2-early" data-reading-target="us11544193b2-fig-2-early">图 2 · 早到的 SnpFwdI(E)</a> · <a href="#claim-12">权利要求 12</a> · <a href="https://patents.google.com/patent/US11544193B2/en">说明书</a>归档段 0050</p><p>XNU 的线程运行顺序能约束请求生成，无法给某笔 FillE 加特定通道延迟或保证目标 snoop 先到。软件事务顺序不代表互连到达顺序。</p><p class="xnu-boundary">需能够分别观察两个包的进入时刻，且验证 FillE 到来后该 snoop 才被处理。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>前序请求的 CompCnt 在每次匹配完成时递减，归零后提交状态并重查等待的 snoop。</h3><p class="xnu-citation"><a href="#us11544193b2-fig-4-at-zero" data-reading-target="us11544193b2-fig-4-at-zero">图 4 · 计数归零</a> · <a href="#claim-14">权利要求 14</a> · <a href="https://patents.google.com/patent/US11544193B2/en">说明书</a>归档段 0060</p><p>没有可公开读取的计数有效位、完成计数或回放队列。软件完成回调的计数对应不同对象。</p><p class="xnu-boundary">需按事务 tag 记录完成拍和 CompCnt，辨别完成归零与单个 Ack。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>等待的 snoop 可附到同址在途请求条目，避免独立 snoop 缓冲堵塞前序完成通知。</h3><p class="xnu-citation"><a href="#fig-5-absorb" data-reading-target="fig-5-absorb">图 5 · 命中时吸收到同一条目</a> · <a href="#claim-5">权利要求 5</a> · <a href="https://patents.google.com/patent/US11544193B2/en">说明书</a>归档段 0071</p><p>同址缓存行访问只产生必要的输入。源码没有同步请求与 snoop 的共享条目、阻塞边或进展事件。</p><p class="xnu-boundary">应追踪同一地址同时占用哪些条目，并观察其他 snoop、前序 Ack 是否继续。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 WIMG 落点仅返回物理页内存类型。它不会读取 CP 目录状态、在途 Fill 或接收端的缓存一致性状态。未找到同址 snoop 的等待、计数或回放接口。</p><p class="xnu-citation"><code>SnpFwdI</code> · <code>FillE</code> · <code>CompCnt</code> · <code>expected cache state</code> · <code>PP_ATTR_WIMG_MASK</code> · <code>same-address snoop</code><br><code>osfmk/arm64</code> · <code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="state-order" class="article-section reading-chapter" aria-labelledby="state-order-title"><h2 id="state-order-title">控制器排请求，代理排到达后的操作</h2><p>控制器按地址处理请求。发出本轮 snoop 后，实施例中的目录可先记下本轮将导致的缓存状态，再受理同址后续请求。后续 snoop 带上目录已经记录的目标代理状态。</p><p>代理把本地状态与 snoop 携带的预期状态比较。如果不匹配，它等待较早请求的相关消息改变本地状态，再处理暂存 snoop。具体实现可将本地 M 作为目录所记 E 的一致状态。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>控制器携带目录预期状态发 snoop。接收代理发现本地状态不一致时暂缓，等另一笔较老事务完成。</h3><p class="xnu-citation"><a href="#us11544193b2-fig-1-compare" data-reading-target="us11544193b2-fig-1-compare">图 1 · 接收端状态比较</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11544193B2/en">说明书</a>归档段 0064</p><p>页属性可以固定访问使用的内存类型。相同属性可以在 I、E、M 等状态间变化，且页缓存属性接口不读取 snoop 预期状态。</p><p class="xnu-boundary">必须匹配同一物理行的目录状态、snoop 到达、本地 tag、前序 Fill 到达及延迟解除。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>不同虚拟通道可能让预期 E 的转发 snoop 先于本地 FillE 到达，此时本地仍是 I。</h3><p class="xnu-citation"><a href="#us11544193b2-fig-2-early" data-reading-target="us11544193b2-fig-2-early">图 2 · 早到的 SnpFwdI(E)</a> · <a href="#claim-12">权利要求 12</a> · <a href="https://patents.google.com/patent/US11544193B2/en">说明书</a>归档段 0050</p><p>XNU 的线程运行顺序能约束请求生成，无法给某笔 FillE 加特定通道延迟或保证目标 snoop 先到。软件事务顺序不代表互连到达顺序。</p><p class="xnu-boundary">需能够分别观察两个包的进入时刻，且验证 FillE 到来后该 snoop 才被处理。</p></li><li id="xnu-match-3" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>前序请求的 CompCnt 在每次匹配完成时递减，归零后提交状态并重查等待的 snoop。</h3><p class="xnu-citation"><a href="#us11544193b2-fig-4-at-zero" data-reading-target="us11544193b2-fig-4-at-zero">图 4 · 计数归零</a> · <a href="#claim-14">权利要求 14</a> · <a href="https://patents.google.com/patent/US11544193B2/en">说明书</a>归档段 0060</p><p>没有可公开读取的计数有效位、完成计数或回放队列。软件完成回调的计数对应不同对象。</p><p class="xnu-boundary">需按事务 tag 记录完成拍和 CompCnt，辨别完成归零与单个 Ack。</p></li><li id="xnu-match-4" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>等待的 snoop 可附到同址在途请求条目，避免独立 snoop 缓冲堵塞前序完成通知。</h3><p class="xnu-citation"><a href="#fig-5-absorb" data-reading-target="fig-5-absorb">图 5 · 命中时吸收到同一条目</a> · <a href="#claim-5">权利要求 5</a> · <a href="https://patents.google.com/patent/US11544193B2/en">说明书</a>归档段 0071</p><p>同址缓存行访问只产生必要的输入。源码没有同步请求与 snoop 的共享条目、阻塞边或进展事件。</p><p class="xnu-boundary">应追踪同一地址同时占用哪些条目，并观察其他 snoop、前序 Ack 是否继续。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>旧 WIMG 落点仅返回物理页内存类型。它不会读取 CP 目录状态、在途 Fill 或接收端的缓存一致性状态。未找到同址 snoop 的等待、计数或回放接口。</p><p class="xnu-citation"><code>SnpFwdI</code> · <code>FillE</code> · <code>CompCnt</code> · <code>expected cache state</code> · <code>PP_ATTR_WIMG_MASK</code> · <code>same-address snoop</code><br><code>osfmk/arm64</code> · <code>osfmk/arm64/sptm/pmap/pmap.c</code> · <code>osfmk/arm</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="state-order" tabindex="-1" class="article-section reading-chapter" aria-labelledby="state-order-title"><h2 id="state-order-title">控制器排请求，代理排到达后的操作</h2><p>控制器按地址处理请求。发出本轮 snoop 后，实施例中的目录可先记下本轮将导致的缓存状态，再受理同址后续请求。后续 snoop 带上目录已经记录的目标代理状态。</p><p>代理把本地状态与 snoop 携带的预期状态比较。如果不匹配，它等待较早请求的相关消息改变本地状态，再处理暂存 snoop。具体实现可将本地 M 作为目录所记 E 的一致状态。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -107,7 +107,7 @@
   <p class="figure-evidence">原图 3、7、8；说明书归档段 0049、0050、0060、0061、0064、0065；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11544193B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11544193B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11544193B2/en#CLM-00013" aria-label="原文权利要求 13">13</a></p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">2 项</span></summary><dl><div><dt>前序独占回填 FillE</dt><dd>40</dd></div><div><dt>转发并失效 snoop SnpFwdI(E)</dt><dd>42</dd></div></dl></details>
-</figure></section><section id="races" class="article-section reading-chapter" aria-labelledby="races-title"><h2 id="races-title">两种早到消息各自在什么事件后可执行</h2><p>图 3 中 MC 先受理 CA0 的独占读，再受理 CA1 的同址独占读。CA0 先收到针对 CA1 的 SnpFwdI(E)，但还无副本。FillE 到达 CA0 后，CA0 获得独占副本。实施例允许 CA0 先进行至少一次访问以取得进展，因此随后交给 CA1 的副本可能已经修改。</p><p>图 4 的竞争方向相反。MC 在 CA0 的写回前先排序 CA1 的共享读。CA0 先收到写回 Ack(S)，本地为 M，必须留住副本。较早排序的 SnpFwdS(E) 到达后，CA0 先向 CA1 供数并降为 S，Ack 才可让 CA0 丢弃副本。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
+</figure></section><section id="races" tabindex="-1" class="article-section reading-chapter" aria-labelledby="races-title"><h2 id="races-title">两种早到消息各自在什么事件后可执行</h2><p>图 3 中 MC 先受理 CA0 的独占读，再受理 CA1 的同址独占读。CA0 先收到针对 CA1 的 SnpFwdI(E)，但还无副本。FillE 到达 CA0 后，CA0 获得独占副本。实施例允许 CA0 先进行至少一次访问以取得进展，因此随后交给 CA1 的副本可能已经修改。</p><p>图 4 的竞争方向相反。MC 在 CA0 的写回前先排序 CA1 的共享读。CA0 先收到写回 Ack(S)，本地为 M，必须留住副本。较早排序的 SnpFwdS(E) 到达后，CA0 先向 CA1 供数并降为 S，Ack 才可让 CA0 丢弃副本。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-2" aria-labelledby="fig-2-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -144,7 +144,7 @@
   <p class="figure-evidence">原图 3、8；说明书归档段 0047、0048、0049、0050、0051、0064、0065；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11544193B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11544193B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11544193B2/en#CLM-00013" aria-label="原文权利要求 13">13</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">早到的 SnpFwdI(E)</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>第一笔独占读 CRdEx</dt><dd>36</dd></div><div><dt>第二笔独占读 CRdEx</dt><dd>38</dd></div><div><dt>前序独占回填 FillE</dt><dd>40</dd></div><div><dt>转发并失效 snoop SnpFwdI(E)</dt><dd>42</dd></div><div><dt>携修改值回填 FillM</dt><dd>44</dd></div></dl></details>
-</figure><p class="cross-ref"><a href="#fig-3">对照表 3 · 预期 E 的 snoop 如何处理本地 I、E 和 M</a></p></section><section id="completions" class="article-section reading-chapter" aria-labelledby="completions-title"><h2 id="completions-title">重新比较发生在前一笔请求完成之后</h2><p>图 5 的请求缓冲项含有效位 V、请求描述 Req.、计数有效位 CV 和 CompCnt。图 7 中第一条完成消息按其携带的 Cnt 初始化计数。采用图 2 的少一编码时，Cnt 代表还需等待的完成数。随后每收到一条相关应答就递减。</p><p>计数为零时，控制电路完成本地请求，更新缓存状态，再拿这个状态与暂存 snoop 的预期值比较。若仍不一致，snoop 继续等待。在图 8、10 的实现中，与在途请求同址的 snoop 可由其已有缓冲项吸收，减少对独立 snoop 缓冲的占用。</p><p>图 5 解释了暂存位置为何影响协议活性。若每条早到 snoop 都占用独立缓冲，缓冲满后会对互连产生 backpressure；而前一笔回填往往依赖其他 snoop 的 Ack，独立缓冲占满会阻塞这些本可执行的 snoop。</p><p>当控制器排序在前的请求已占用 request buffer 条目时，一致性代理可按缓存块地址检索该条目，并将待处理 snoop 吸收其中。原图 10 同时保留了无地址冲突时分配独立暂存位置的分支。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure><p class="cross-ref"><a href="#fig-3">对照表 3 · 预期 E 的 snoop 如何处理本地 I、E 和 M</a></p></section><section id="completions" tabindex="-1" class="article-section reading-chapter" aria-labelledby="completions-title"><h2 id="completions-title">重新比较发生在前一笔请求完成之后</h2><p>图 5 的请求缓冲项含有效位 V、请求描述 Req.、计数有效位 CV 和 CompCnt。图 7 中第一条完成消息按其携带的 Cnt 初始化计数。采用图 2 的少一编码时，Cnt 代表还需等待的完成数。随后每收到一条相关应答就递减。</p><p>计数为零时，控制电路完成本地请求，更新缓存状态，再拿这个状态与暂存 snoop 的预期值比较。若仍不一致，snoop 继续等待。在图 8、10 的实现中，与在途请求同址的 snoop 可由其已有缓冲项吸收，减少对独立 snoop 缓冲的占用。</p><p>图 5 解释了暂存位置为何影响协议活性。若每条早到 snoop 都占用独立缓冲，缓冲满后会对互连产生 backpressure；而前一笔回填往往依赖其他 snoop 的 Ack，独立缓冲占满会阻塞这些本可执行的 snoop。</p><p>当控制器排序在前的请求已占用 request buffer 条目时，一致性代理可按缓存块地址检索该条目，并将待处理 snoop 吸收其中。原图 10 同时保留了无地址冲突时分配独立暂存位置的分支。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -232,8 +232,8 @@
   <p class="figure-evidence">原图 5、7、10；说明书归档段 0054、0055、0059、0061、0068、0069、0070、0071；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US11544193B2/en#CLM-00005" aria-label="原文权利要求 5">5</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11544193B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US11544193B2/en#CLM-00016" aria-label="原文权利要求 16">16</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-4">命中时吸收到同一条目</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>请求缓冲区</dt><dd>62</dd></div><div><dt>与在途请求作地址比较</dt><dd>140</dd></div><div><dt>复用冲突请求的条目</dt><dd>142</dd></div><div><dt>分配单独的暂存位置</dt><dd>144</dd></div></dl></details>
-</figure></section><section id="boundary" class="article-section reading-chapter" aria-labelledby="boundary-title"><h2 id="boundary-title">预期字段决定能否处理，snoop 类型决定做什么</h2><p>独立权利要求 1、12、13 都要求比较预期与本地状态，并在不匹配时等不同请求的相关通信改变状态。权利要求 2 和 14 增加完成计数，权利要求 3 和 15 增加发出 snoop 后更新目录，权利要求 4–6 与 16 增加同址 snoop 吸收及后续转发。</p><p>目录可以要求数据交给读方，也可以依据请求属性选择把数据发回一致性控制器。权利要求 7、8、17、18 则另限定条件写所需的独占权限，目录发现发起者已经丢失副本时返回失败。</p><p class="cross-ref"><a href="#fig-1">对照图 1 · 目录记录与本地缓存标签在接收端会合</a></p><p class="cross-ref"><a href="#fig-4">对照图 4 · 完成计数归零后再检查暂存 snoop</a></p></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+</figure></section><section id="boundary" tabindex="-1" class="article-section reading-chapter" aria-labelledby="boundary-title"><h2 id="boundary-title">预期字段决定能否处理，snoop 类型决定做什么</h2><p>独立权利要求 1、12、13 都要求比较预期与本地状态，并在不匹配时等不同请求的相关通信改变状态。权利要求 2 和 14 增加完成计数，权利要求 3 和 15 增加发出 snoop 后更新目录，权利要求 4–6 与 16 增加同址 snoop 吸收及后续转发。</p><p>目录可以要求数据交给读方，也可以依据请求属性选择把数据发回一致性控制器。权利要求 7、8、17、18 则另限定条件写所需的独占权限，目录发现发起者已经丢失副本时返回失败。</p><p class="cross-ref"><a href="#fig-1">对照图 1 · 目录记录与本地缓存标签在接收端会合</a></p><p class="cross-ref"><a href="#fig-4">对照图 4 · 完成计数归零后再检查暂存 snoop</a></p></section></div>
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、12、13 项；全文核对覆盖 138 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -268,7 +268,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11544193B2#knowledge">在关系图谱中定位 US11544193B2 →</a>
@@ -346,7 +346,7 @@
       <div class="meta-stack"><dt>分类号</dt><dd>G06F12/0824、G06F12/0815、G06F12/0831 <details class="inline-more"><summary>其余 3 项</summary><span>G06F2212/1024、G06F2212/1032、G06F2212/1048</span></details></dd></div>
       <div class="meta-stack"><dt>发明人</dt><dd>James Vash、Gaurav Garg、Brian P. Lilly、Ramesh B. Gunna <details class="inline-more"><summary>其余 4 位</summary><span>Steven R. Hutsell、Lital Levy-Rubin、Per H. Hammarlund、Harshavardhan Kaushikkar</span></details></dd></div>
     </dl>
-    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US11544193B2/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US11544193B2#knowledge">关系图谱定位</a><a class="sidebar-btn sidebar-btn-accent" href="../lab.html?patents=US11544193B2&preset=benefit">SoC 仿真台验证</a><a class="sidebar-btn" href="../lab.html?patents=US11544193B2&preset=counterexample">仿真反例边界</a></div>
+    <div class="sidebar-actions"><a class="sidebar-btn" href="https://patents.google.com/patent/US11544193B2/en" target="_blank" rel="noopener">审读全文 ↗</a><a class="sidebar-btn" href="../index.html?patent=US11544193B2#knowledge">关系图谱定位</a></div>
   </section>
 <section class="sidebar-family"><h2>同族对照</h2><ul class="sidebar-family-list"><li><a href="US11868258B2.html"><code>US11868258B2</code><span>状态变更消息怎样约束接收端执行顺序</span></a></li><li><a href="US11947457B2.html"><code>US11947457B2</code><span>目录怎样只选一份共享副本供数</span></a></li><li><a href="US12332792B2.html"><code>US12332792B2</code><span>把早到的同址 snoop 存进在途请求项</span></a></li></ul></section>
 </aside>

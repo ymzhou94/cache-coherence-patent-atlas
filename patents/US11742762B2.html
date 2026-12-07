@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US11742762B2 按 AP 负载电流换相并改变参考电压 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#phase-path">两相供同一轨，但相选择取决于负载</a></li><li><a href="#reference-step">区分参考电压变化与负载轨实际下冲</a></li><li><a href="#leakage-threshold">在闲置状态测出门槛所需的电流基准</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">低于门槛启用轻载相，使参考电压独立于当前负载电流。重载时可切到另一相，并按负载电流生成参考电压。实际轨压下冲与参考切换的连续性要分别检查。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>负载电流越过阈值后，稳压器换用重载相或相组合，将参考从固定值改为跟随负载电流。</h3><p class="xnu-citation"><a href="#us11742762b2-fig-1-set-high" data-reading-target="us11742762b2-fig-1-set-high">图 1 · 进入另一档时切换相也切换参考</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11742762B2/en">说明书</a>归档段 0031</p><p>扫过电流门槛同时记录相使能、参考电压及轨压。若只见轨压变化，无法区分有意改变参考与配电压降。</p><p class="xnu-boundary">缺感测的负载电流、比较门槛、相选择和 Vref。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>控制器用确定出的负载泄漏电流设定模式门槛。</h3><p class="xnu-citation"><a href="#us11742762b2-fig-4-commit" data-reading-target="us11742762b2-fig-4-commit">图 4 · 阈值决定工作模式交界</a> · <a href="#claim-15">权利要求 15</a> · <a href="https://patents.google.com/patent/US11742762B2/en">说明书</a>归档段 0077</p><p>同一部件核对指定空闲状态下的轨电流，并在不同温度重复。若一个未记录的同轨部件仍工作，测得值就不再代表目标负载泄漏。</p><p class="xnu-boundary">需目标域校准状态、轨电流和写入的模式门槛。WFI 的调用本身未证明同轨负载全部达到校准条件。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到稳压器的相使能和泄漏电流校准。公开 idle 通知不携带该负载已达校准状态的确认。</p><p class="xnu-citation"><code>voltage positioning</code> · <code>threshold current</code> · <code>phase circuit</code> · <code>leakage current</code> · <code>cpu_idle_notify</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="phase-path" class="article-section reading-chapter" aria-labelledby="phase-path-title"><h2 id="phase-path-title">两相供同一轨，但相选择取决于负载</h2><p>原图 1 明示手机电源，原图 8 的电源管理单元为 CPU 等处理器电源域供电。权项针对相切换和电压参考，作用点均在 AP 配电路径。</p><p>控制器比较 AP 输出轨的负载电流和门槛，同时产生相使能和参考电压。只有过阈值的工况需要切入重载相。说明书允许切换时有短暂使能重叠以维持电流，两个电感仍各接同一输出轨。</p><p>相内包括另一层电流反馈。误差放大器读公共输出轨和参考，电流比较器读本相开关节点。驱动逻辑根据比较结果、使能和时序调上下管的导通。这里的本相电流和决定模式的负载电流分别测量。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>负载电流越过阈值后，稳压器换用重载相或相组合，将参考从固定值改为跟随负载电流。</h3><p class="xnu-citation"><a href="#us11742762b2-fig-1-set-high" data-reading-target="us11742762b2-fig-1-set-high">图 1 · 进入另一档时切换相也切换参考</a> · <a href="#claim-1">权利要求 1</a> · <a href="https://patents.google.com/patent/US11742762B2/en">说明书</a>归档段 0031</p><p>扫过电流门槛同时记录相使能、参考电压及轨压。若只见轨压变化，无法区分有意改变参考与配电压降。</p><p class="xnu-boundary">缺感测的负载电流、比较门槛、相选择和 Vref。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>控制器用确定出的负载泄漏电流设定模式门槛。</h3><p class="xnu-citation"><a href="#us11742762b2-fig-4-commit" data-reading-target="us11742762b2-fig-4-commit">图 4 · 阈值决定工作模式交界</a> · <a href="#claim-15">权利要求 15</a> · <a href="https://patents.google.com/patent/US11742762B2/en">说明书</a>归档段 0077</p><p>同一部件核对指定空闲状态下的轨电流，并在不同温度重复。若一个未记录的同轨部件仍工作，测得值就不再代表目标负载泄漏。</p><p class="xnu-boundary">需目标域校准状态、轨电流和写入的模式门槛。WFI 的调用本身未证明同轨负载全部达到校准条件。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>未找到稳压器的相使能和泄漏电流校准。公开 idle 通知不携带该负载已达校准状态的确认。</p><p class="xnu-citation"><code>voltage positioning</code> · <code>threshold current</code> · <code>phase circuit</code> · <code>leakage current</code> · <code>cpu_idle_notify</code><br><code>iokit/Kernel</code> · <code>osfmk/arm64</code> · <code>pexpert</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="phase-path" tabindex="-1" class="article-section reading-chapter" aria-labelledby="phase-path-title"><h2 id="phase-path-title">两相供同一轨，但相选择取决于负载</h2><p>原图 1 明示手机电源，原图 8 的电源管理单元为 CPU 等处理器电源域供电。权项针对相切换和电压参考，作用点均在 AP 配电路径。</p><p>控制器比较 AP 输出轨的负载电流和门槛，同时产生相使能和参考电压。只有过阈值的工况需要切入重载相。说明书允许切换时有短暂使能重叠以维持电流，两个电感仍各接同一输出轨。</p><p>相内包括另一层电流反馈。误差放大器读公共输出轨和参考，电流比较器读本相开关节点。驱动逻辑根据比较结果、使能和时序调上下管的导通。这里的本相电流和决定模式的负载电流分别测量。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -127,7 +127,7 @@
   <p class="figure-evidence">原图 3；说明书归档段 0042、0043、0044、0045、0046、0047、0048；权利要求 1、2、8、9、15</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>跨导放大器</dt><dd>原图 3：322</dd></div><div><dt>电流比较器</dt><dd>原图 3：324</dd></div><div><dt>驱动逻辑</dt><dd>原图 3：326</dd></div><div><dt>开关节点电流</dt><dd>原图 3：311、335</dd></div><div><dt>上下功率开关</dt><dd>原图 3：333a、333b</dd></div></dl></details>
-</figure></section><section id="reference-step" class="article-section reading-chapter" aria-labelledby="reference-step-title"><h2 id="reference-step-title">区分参考电压变化与负载轨实际下冲</h2><p>原图 5 同时给出负载轨下冲与两类 Vref 规则。一类让相切换处两条规则在同一点接合，另一类允许切换时有参考电压差。若轻载突然变重载，原先较高的轨压可留出瞬态空间，而稳定重载时可用较低参考。</p><p>权项 1 的低负载条件是严格小于门槛，权项 2 的高负载条件是严格大于门槛。原图 4 实施例把等于门槛放在轻载侧，权项 7 则另外限定门槛电流处两种供电信号的电压关系。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="reference-step" tabindex="-1" class="article-section reading-chapter" aria-labelledby="reference-step-title"><h2 id="reference-step-title">区分参考电压变化与负载轨实际下冲</h2><p>原图 5 同时给出负载轨下冲与两类 Vref 规则。一类让相切换处两条规则在同一点接合，另一类允许切换时有参考电压差。若轻载突然变重载，原先较高的轨压可留出瞬态空间，而稳定重载时可用较低参考。</p><p>权项 1 的低负载条件是严格小于门槛，权项 2 的高负载条件是严格大于门槛。原图 4 实施例把等于门槛放在轻载侧，权项 7 则另外限定门槛电流处两种供电信号的电压关系。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -169,7 +169,7 @@
   <p class="figure-evidence">原图 5；说明书归档段 0057、0060、0061、0062、0063、0064、0065、0066、0067；权利要求 1、2、3、7、9、14、15</p>
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>负载电流</dt><dd>原图 5：540</dd></div><div><dt>连续参考</dt><dd>原图 5：516a</dd></div><div><dt>有电压差的参考</dt><dd>原图 5：516b</dd></div><div><dt>实际负载轨压</dt><dd>原图 5：545</dd></div></dl></details>
-</figure></section><section id="leakage-threshold" class="article-section reading-chapter" aria-labelledby="leakage-threshold-title"><h2 id="leakage-threshold-title">在闲置状态测出门槛所需的电流基准</h2><p>控制器可向负载请求一种低活动状态，读取与漏电相关的电流。另一实现用储存的闲置电流基值加温度、工艺或老化信息修正，不必每次切换都停负载重新测量。</p><p>通过同一个 AP 电流阶跃检查两种参考曲线。轨压测点应在负载端，持续观测最低电压、相使能、恢复时间和稳态损耗。原文的波形给出先后与相对电压，未设置适用于某一芯片的数值。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="leakage-threshold" tabindex="-1" class="article-section reading-chapter" aria-labelledby="leakage-threshold-title"><h2 id="leakage-threshold-title">在闲置状态测出门槛所需的电流基准</h2><p>控制器可向负载请求一种低活动状态，读取与漏电相关的电流。另一实现用储存的闲置电流基值加温度、工艺或老化信息修正，不必每次切换都停负载重新测量。</p><p>通过同一个 AP 电流阶跃检查两种参考曲线。轨压测点应在负载端，持续观测最低电压、相使能、恢复时间和稳态损耗。原文的波形给出先后与相对电压，未设置适用于某一芯片的数值。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -207,7 +207,7 @@
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">阈值决定工作模式交界</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>转换器控制器</dt><dd>原图 4：424</dd></div><div><dt>负载通信</dt><dd>原图 4：450</dd></div><div><dt>输出电流感测</dt><dd>原图 4：403、444</dd></div><div><dt>闲置后测量</dt><dd>原图 7：710、720</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、9、15 项；全文核对覆盖 97 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -242,7 +242,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US11742762B2#knowledge">在关系图谱中定位 US11742762B2 →</a>

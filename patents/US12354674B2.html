@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>US12354674B2 闪存仍在编程时，PMIC 怎样推迟供电复位 · 芯片架构与功耗专利图谱</title>
-<link rel="stylesheet" href="../assets/site.css?edition=figure-reading-v2">
-<link rel="stylesheet" href="../assets/redesign.css?v=6">
-<script defer src="../assets/redesign-reading.js?v=2"></script>
+<link rel="stylesheet" href="../assets/site.css?edition=modern-web-v3">
+<link rel="stylesheet" href="../assets/redesign.css?v=7">
+<script defer src="../assets/redesign-reading.js?v=4"></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -15,10 +15,10 @@
   <nav class="top-nav" aria-label="主导航">
     <a href="../index.html#knowledge">关系图谱</a>
     <a href="../index.html#catalog">专利目录</a>
-    <a href="../lab.html">仿真实验室</a>
   </nav>
 </div></header>
 <main id="main">
+<div class="reading-progress" aria-hidden="true"></div>
 <div class="article-title redesigned-hero">
 <div class="frame">
   <nav class="crumb" aria-label="面包屑导航">
@@ -40,15 +40,15 @@
 <div class="frame article-layout redesigned-layout">
 <div class="article-content redesigned-content">
   <nav class="article-jump mobile-jump" aria-label="本页导览"><ul><li><a href="#engineering">核心结论</a></li><li><a href="#xnu">XNU 源码对照</a></li><li><a href="#gating">一条输入请求复位，另一条输入决定能否执行</a></li><li><a href="#shared-rail">先标出共轨边界，再决定看几个忙闲信号</a></li><li><a href="#exit-rules">忙转闲和超时分别是什么复位依据</a></li><li><a href="#claims">权利要求与出处</a></li><li><a href="#related">关联专利</a></li></ul></nav>
-  <section class="engineering reading-summary" id="engineering" aria-labelledby="engineering-title">
+  <section class="engineering reading-summary" id="engineering" tabindex="-1" aria-labelledby="engineering-title">
     <div class="summary-head">
       <h2 id="engineering-title">核心结论</h2>
 
     </div>
     <p class="reading-answer">电源管理集成电路（PMIC）收到复位请求时先读闪存的忙闲输出。空闲时允许电源轨复位，忙时保持供电。随后可以等忙转闲再复位，也可在预设超时到期后退出等待。多片共轨时，只要受判断的片仍忙，就可能挡住整组复位。供电复位指关闭存储电源轨后重新供电。</p>
   </section>
-  <section id="xnu" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>接到复位请求时若闪存仍忙，PMIC 可推迟到对应活动信号回到空闲才切轨。</h3><p class="xnu-citation"><a href="#us12354674b2-fig-2-ready" data-reading-target="us12354674b2-fig-2-ready">图 2 · 活动输出转空闲</a> · <a href="#claim-3">权利要求 3</a> · <a href="https://patents.google.com/patent/US12354674B2/en">说明书</a>归档段 0014</p><p>同样请求分别在片内 program 或 erase 和空闲时触发，比较 PMIC 开始断轨与活动信号改变的先后。还需区分等到空闲与等待超时后复位。</p><p class="xnu-boundary">缺实际活动输出、电源复位输入、超时状态与闪存轨波形。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>多片共享一条轨时，PMIC 根据多个片的状态控制整组复位。</h3><p class="xnu-citation"><a href="#us12354674b2-fig-3-fanin" data-reading-target="us12354674b2-fig-3-fanin">图 3 · 组活动汇总</a> · <a href="#claim-10">权利要求 10</a> · <a href="https://patents.google.com/patent/US12354674B2/en">说明书</a>归档段 0027</p><p>逐片施加忙状态并保持其他片空闲，看复位能否被任一忙片阻塞。按每个设备先后结束的驱动观察不能代替共享轨的忙闲汇聚逻辑。</p><p class="xnu-boundary">缺逐片忙线、组输出与共轨复位时点。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>IOService 收的是驱动或子服务应答，未发现 PMIC 读取的 NVM 硬件忙闲输出。正常 I/O 完成不能确认片内 program 或 erase 已结束。</p><p class="xnu-citation"><code>activity output signal</code> · <code>non-volatile flash</code> · <code>power reset signal</code> · <code>kIOPMRequestTypeAckPowerChange</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
-  <div id="mechanism"><section id="gating" class="article-section reading-chapter" aria-labelledby="gating-title"><h2 id="gating-title">一条输入请求复位，另一条输入决定能否执行</h2><p>发起者向 PMIC 提交复位请求。被保护的闪存路径另外报告忙闲状态（Ready/Busy），PMIC 按收到请求那一刻的状态决定是否停止对闪存供电。图 1 把活动反馈、复位请求和功率轨分开。闪存专用位可作为忙闲源，说明书也披露存储控制器根据串行命令提供活动信息。独立权项明确从闪存专用部分取得二值信号。</p><p>图 2 采用原图 2 的忙转闲例。请求刚到时仍在编程，复位信号有效而轨仍保持。活动结束后忙闲输出改变，此时才开始复位。原图的供电波形是逻辑状态示意，真实电源轨可能有下降斜率，需用轨电压另测。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
+  <section id="xnu" tabindex="-1" class="article-section reading-chapter xnu-comparison" aria-labelledby="xnu-title"><h2 id="xnu-title">XNU 源码对照</h2><ul class="xnu-mappings" role="list"><li id="xnu-match-1" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>接到复位请求时若闪存仍忙，PMIC 可推迟到对应活动信号回到空闲才切轨。</h3><p class="xnu-citation"><a href="#us12354674b2-fig-2-ready" data-reading-target="us12354674b2-fig-2-ready">图 2 · 活动输出转空闲</a> · <a href="#claim-3">权利要求 3</a> · <a href="https://patents.google.com/patent/US12354674B2/en">说明书</a>归档段 0014</p><p>同样请求分别在片内 program 或 erase 和空闲时触发，比较 PMIC 开始断轨与活动信号改变的先后。还需区分等到空闲与等待超时后复位。</p><p class="xnu-boundary">缺实际活动输出、电源复位输入、超时状态与闪存轨波形。</p></li><li id="xnu-match-2" data-xnu-finding="unresolved"><p class="xnu-finding-kind">公开源码未见对应</p><h3>多片共享一条轨时，PMIC 根据多个片的状态控制整组复位。</h3><p class="xnu-citation"><a href="#us12354674b2-fig-3-fanin" data-reading-target="us12354674b2-fig-3-fanin">图 3 · 组活动汇总</a> · <a href="#claim-10">权利要求 10</a> · <a href="https://patents.google.com/patent/US12354674B2/en">说明书</a>归档段 0027</p><p>逐片施加忙状态并保持其他片空闲，看复位能否被任一忙片阻塞。按每个设备先后结束的驱动观察不能代替共享轨的忙闲汇聚逻辑。</p><p class="xnu-boundary">缺逐片忙线、组输出与共轨复位时点。</p></li></ul><details class="xnu-path"><summary>源码核查范围</summary><ul class="xnu-steps"><li><p>IOService 收的是驱动或子服务应答，未发现 PMIC 读取的 NVM 硬件忙闲输出。正常 I/O 完成不能确认片内 program 或 erase 已结束。</p><p class="xnu-citation"><code>activity output signal</code> · <code>non-volatile flash</code> · <code>power reset signal</code> · <code>kIOPMRequestTypeAckPowerChange</code><br><code>iokit/Kernel</code> · <code>iokit/IOKit</code> · <code>osfmk/arm64</code></p></li></ul></details><p class="xnu-revision">源码版本 <code>xnu-12377.1.9</code></p></section>
+  <div id="mechanism"><section id="gating" tabindex="-1" class="article-section reading-chapter" aria-labelledby="gating-title"><h2 id="gating-title">一条输入请求复位，另一条输入决定能否执行</h2><p>发起者向 PMIC 提交复位请求。被保护的闪存路径另外报告忙闲状态（Ready/Busy），PMIC 按收到请求那一刻的状态决定是否停止对闪存供电。图 1 把活动反馈、复位请求和功率轨分开。闪存专用位可作为忙闲源，说明书也披露存储控制器根据串行命令提供活动信息。独立权项明确从闪存专用部分取得二值信号。</p><p>图 2 采用原图 2 的忙转闲例。请求刚到时仍在编程，复位信号有效而轨仍保持。活动结束后忙闲输出改变，此时才开始复位。原图的供电波形是逻辑状态示意，真实电源轨可能有下降斜率，需用轨电压另测。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-1" aria-labelledby="fig-1-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -151,7 +151,7 @@
   <p class="figure-evidence">原图 2、8；说明书归档段 0012、0013、0014、0015、0016、0017、0018、0019、0042、0043、0044、0045；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12354674B2/en#CLM-00001" aria-label="原文权利要求 1">1</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12354674B2/en#CLM-00003" aria-label="原文权利要求 3">3</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12354674B2/en#CLM-00006" aria-label="原文权利要求 6">6</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12354674B2/en#CLM-00007" aria-label="原文权利要求 7">7</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-1">活动输出转空闲</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>复位请求</dt><dd>112（原图 2 曲线 202）</dd></div><div><dt>活动输出</dt><dd>132（原图 2 曲线 204）</dd></div><div><dt>供电轨状态</dt><dd>122（原图 2 曲线 206）</dd></div><div><dt>忙转闲实施例</dt><dd>220</dd></div></dl></details>
-</figure></section><section id="shared-rail" class="article-section reading-chapter" aria-labelledby="shared-rail-title"><h2 id="shared-rail-title">先标出共轨边界，再决定看几个忙闲信号</h2><p>每片有独立轨时，对某一片的复位可以只看该片活动。多片共用一条轨时，单次复位会影响整组。图 3 画出一条功率分支给多个存储体，以及反向汇总的各路忙闲状态。权利要求 12 对全部相关部分空闲时复位，权利要求 20 对任一个相关部分活动时抑制复位。</p><p>聚合可在 PMIC 内部完成，也可由存储控制器输出组状态。在 Busy 为低的实施例，用语义上的任一忙来理解。直接对有效低的 Ready 位做或运算会让空闲的一片盖过忙的一片，推导电路时需要先固定极性。说明书还允许监控选定的存储子集，监控集合与实际受断电影响的共轨集合应分别画出。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
+</figure></section><section id="shared-rail" tabindex="-1" class="article-section reading-chapter" aria-labelledby="shared-rail-title"><h2 id="shared-rail-title">先标出共轨边界，再决定看几个忙闲信号</h2><p>每片有独立轨时，对某一片的复位可以只看该片活动。多片共用一条轨时，单次复位会影响整组。图 3 画出一条功率分支给多个存储体，以及反向汇总的各路忙闲状态。权利要求 12 对全部相关部分空闲时复位，权利要求 20 对任一个相关部分活动时抑制复位。</p><p>聚合可在 PMIC 内部完成，也可由存储控制器输出组状态。在 Busy 为低的实施例，用语义上的任一忙来理解。直接对有效低的 Ready 位做或运算会让空闲的一片盖过忙的一片，推导电路时需要先固定极性。说明书还允许监控选定的存储子集，监控集合与实际受断电影响的共轨集合应分别画出。</p><figure class="exhibit redesigned-exhibit diagram-exhibit" id="fig-3" aria-labelledby="fig-3-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -197,7 +197,7 @@
   <p class="figure-evidence">原图 4、5、6、7；说明书归档段 0023、0024、0025、0026、0027、0028、0029、0030、0031、0032、0033、0034、0035、0036、0037、0038；权利要求 <a class="claim-anchor" href="https://patents.google.com/patent/US12354674B2/en#CLM-00010" aria-label="原文权利要求 10">10</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12354674B2/en#CLM-00011" aria-label="原文权利要求 11">11</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12354674B2/en#CLM-00012" aria-label="原文权利要求 12">12</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12354674B2/en#CLM-00016" aria-label="原文权利要求 16">16</a>、<a class="claim-anchor" href="https://patents.google.com/patent/US12354674B2/en#CLM-00020" aria-label="原文权利要求 20">20</a></p>
   <p class="xnu-figure-refs">XNU 对照 · <a href="#xnu-match-2">组活动汇总</a></p>
 <details class="component-index"><summary>原图标号对照 <span class="component-count">4 项</span></summary><dl><div><dt>共用供电轨</dt><dd>120</dd></div><div><dt>同轨闪存电路</dt><dd>130A–130F</dd></div><div><dt>各片忙闲信号</dt><dd>132A–132F</dd></div><div><dt>可选的组活动汇总控制器</dt><dd>150</dd></div></dl></details>
-</figure></section><section id="exit-rules" class="article-section reading-chapter" aria-labelledby="exit-rules-title"><h2 id="exit-rules-title">忙转闲和超时分别是什么复位依据</h2><p>等待结束的条件见表 4。忙转闲分支遵守后续状态，超时分支以请求到达且活动为起点，时间到可断开电源，即便忙标志尚未清除。说明书用这条路径应对忙信号卡住。两种分支可配合，先转为空闲时可以提前放行。</p><p>验证时以复位请求被接收为起点，量到轨电压真正跌落或重新上升。把忙退出、超时到达和电源开关动作单独记时。若策略需要暂停新编程命令，说明书给出先停控制器的一个做法。这样才能分辨轨保持是否覆盖了实际编程和擦除窗口。</p><p>图 5 处理等待窗口内的另一处竞争。共轨的第一片还忙时，若第二片开始编程，原先观察到的空闲条件已过期。说明书允许在等待期间抑制新操作。若实施例关掉存储控制器来停止发命令，就要从仍工作的状态源核对在途操作是否结束。超时处理仍按自己的条件启动复位。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
+</figure></section><section id="exit-rules" tabindex="-1" class="article-section reading-chapter" aria-labelledby="exit-rules-title"><h2 id="exit-rules-title">忙转闲和超时分别是什么复位依据</h2><p>等待结束的条件见表 4。忙转闲分支遵守后续状态，超时分支以请求到达且活动为起点，时间到可断开电源，即便忙标志尚未清除。说明书用这条路径应对忙信号卡住。两种分支可配合，先转为空闲时可以提前放行。</p><p>验证时以复位请求被接收为起点，量到轨电压真正跌落或重新上升。把忙退出、超时到达和电源开关动作单独记时。若策略需要暂停新编程命令，说明书给出先停控制器的一个做法。这样才能分辨轨保持是否覆盖了实际编程和擦除窗口。</p><p>图 5 处理等待窗口内的另一处竞争。共轨的第一片还忙时，若第二片开始编程，原先观察到的空闲条件已过期。说明书允许在等待期间抑制新操作。若实施例关掉存储控制器来停止发命令，就要从仍工作的状态源核对在途操作是否结束。超时处理仍按自己的条件启动复位。</p><figure class="exhibit redesigned-exhibit table-exhibit" id="fig-4" aria-labelledby="fig-4-title">
   <figcaption class="exhibit-head">
     <div class="exhibit-title">
       <div>
@@ -260,7 +260,7 @@
   
 <details class="component-index"><summary>原图标号对照 <span class="component-count">5 项</span></summary><dl><div><dt>PMIC</dt><dd>110</dd></div><div><dt>共用电源轨</dt><dd>120</dd></div><div><dt>共轨的存储器件</dt><dd>130A–130F</dd></div><div><dt>逐器件活动信号</dt><dd>132A–132F</dd></div><div><dt>存储控制器</dt><dd>150</dd></div></dl></details>
 </figure></section></div>
-  <section id="claims" class="claim-section" aria-labelledby="claims-title">
+  <section id="claims" tabindex="-1" class="claim-section" aria-labelledby="claims-title">
     <h2 id="claims-title">权利要求与出处</h2>
     <p class="subdued">独立权利要求为第 1、6、10 项；全文核对覆盖 76 个说明书归档段与 20 项权利要求。</p>
     <section class="claim-features" id="claim-features" aria-labelledby="claim-features-title">
@@ -295,7 +295,7 @@
   </table>
 </details>
   </section>
-  <section id="related" class="article-section related-section" aria-labelledby="related-title">
+  <section id="related" tabindex="-1" class="article-section related-section" aria-labelledby="related-title">
   <div class="section-head-row">
     <h2 id="related-title">关联专利</h2>
     <a class="outline-link" href="../index.html?patent=US12354674B2#knowledge">在关系图谱中定位 US12354674B2 →</a>
