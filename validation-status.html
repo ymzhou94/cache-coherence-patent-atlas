@@ -19,13 +19,13 @@
 <main id="main"><header class="article-title">
   <div class="frame">
     <h1>仿真验证进度与证据边界</h1>
-    <p>本站公开 200 篇专利分析、关系图谱和实验报告。仿真实验室尚未通过上线验收。copy-back 闭环最新完成的独立预留集 v10 中，两种指令布局的吞吐量、延迟和写回地址均符合判据，42 组用例里有一组后备内存端口事务失序。</p>
+    <p>本次发布包含 200 篇专利分析、关系图谱和实验报告。copy-back 闭环 v11 和两套 snoop 网页预设已通过各自的 gem5 对照。P-core L2 的流量计数已对齐，作业用时仍有明显差距。仿真实验室尚未通过上线验收。</p>
   </div>
 </header>
 <div class="frame article-layout">
   <article class="article-content">
     <nav aria-label="验证进度目录">
-      <a href="#copyback-heldout">独立预留集</a> · <a href="#diagnostics">定向诊断</a> · <a href="#verified">其他已验证结果</a> · <a href="#assumptions">模型假设</a> · <a href="#pending">仍需 gem5 对照</a>
+      <a href="#copyback-heldout">copy-back 预留集</a> · <a href="#snoop-v5">snoop 网页预设</a> · <a href="#pcore-cache">P-core 缓存对照</a> · <a href="#verified">其他已验证结果</a> · <a href="#diagnostics">定向诊断</a> · <a href="#assumptions">模型假设</a> · <a href="#pending">仍需 gem5 对照</a>
     </nav>
     <section class="article-section" aria-labelledby="copyback-heldout">
       <h2 id="copyback-heldout">copy-back 与 SLC 背景读的独立预留集</h2>
@@ -38,10 +38,40 @@
           <tr><th scope="row"><a href="validation-evidence/copyback-slc-ingress-order-v7.json">v7</a></th><td>20/20</td><td>18/20</td><td>2/2</td><td>未通过</td></tr>
           <tr><th scope="row"><a href="validation-evidence/copyback-slc-pipeline-v9.json">v9</a></th><td>19/20</td><td>19/20</td><td>2/2</td><td>未通过</td></tr>
           <tr><th scope="row"><a href="validation-evidence/copyback-slc-mux-v10.json">v10</a></th><td>20/20</td><td>19/20</td><td>2/2</td><td>未通过</td></tr>
+          <tr><th scope="row"><a href="validation-evidence/copyback-slc-redirect-v11.json">v11</a></th><td>20/20</td><td>20/20</td><td>2/2</td><td>通过</td></tr>
         </tbody>
       </table>
       <p>v8 的受压用例在两侧使用了不同的背景读入口，整轮结果作废。v9 恢复了相同的请求路径，偏移 16 B 的一组用例仍多写回两条脏行。<a href="validation-evidence/copyback-slc-pipeline-v8.json">v8 输入失效记录</a> · <a href="validation-evidence/copyback-slc-pipeline-v9.json">v9 逐组结果</a></p>
       <p>v10 的两种布局在每侧各完成 10,240 笔 CPU 读和 10,080 笔背景读，通过读回数据、脏行写回地址、吞吐量、延迟及背景流量对 CPU 完成时间的效应检查。偏移 16 B 的种子 <code>1497604850</code> 从第 4 笔后备端口事务分歧。原生 gem5 先接受背景读，Lab 先接受脏行写回。逐笔定序是独立判据。<a href="validation-evidence/copyback-slc-mux-v10.json">v10 完整对照</a> · <a href="validation-evidence/copyback-v10-retry-order.json">失序轨迹</a></p>
+      <p>v11 使用 20 个新背景种子。在两种布局和两个无背景读对照中，双方的读回、脏行写回地址、后备端口定序、吞吐量、延迟及背景流量效应均通过原判据。背景读从 SLC 准入到后备端口准入的 P99 绝对相对误差，95% 置信区间上界在原布局为 0.262%，在偏移 16 B 布局为 0.169%。接入时另行复现了 42 组冻结的 Lab 轨迹。<a href="validation-evidence/copyback-slc-redirect-v11.json">v11 完整对照</a> · <a href="validation-evidence/copyback-slc-redirect-v11-integration.json">接入回归</a></p>
+    </section>
+    <section class="article-section" aria-labelledby="snoop-v5">
+      <h2 id="snoop-v5">已验证：snoop 限流的两套网页预设</h2>
+      <p>US10795818B1 的收益和反例预设分别使用 10 个新种子。每个种子在 SSH 服务器上用 gem5 Ruby/Garnet 对照 FIFO 与限流，共 40 次原生运行。每次先预热 24 个突发，再观测 500 个突发并排空。两套预设都通过逐笔数据、排空、绝对时延和配对效应判据。敏感 snoop 就绪后，抢先获准服务的普通 snoop 数量也未超过预设上限。</p>
+      <table>
+        <caption>从读请求发出到完成的 P99（ns），FIFO → 限流</caption>
+        <thead><tr><th scope="col">场景与指标</th><th scope="col">Lab</th><th scope="col">gem5</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">普通请求积压，敏感读</th><td>111.750 → 61.750</td><td>113.269 → 63.292</td></tr>
+          <tr><th scope="row">敏感请求占比高，全部读</th><td>155.750 → 165.750</td><td>156.896 → 166.896</td></tr>
+        </tbody>
+      </table>
+      <p>请求流由网页预设生成，观测结论适用于这两种突发负载。<a href="validation-evidence/snoop-owner-steady-v5.json">v5 完整判定</a> · <a href="validation-evidence/snoop-preset-runtime-qualification-v5.json">gem5 重建复核</a></p>
+    </section>
+    <section class="article-section" aria-labelledby="pcore-cache">
+      <h2 id="pcore-cache">P-core 缓存：流量对齐，时延待校准</h2>
+      <p>固定 2 GHz、物理地址范围和缓存行映射。gem5 Arm O3 运行 AArch64 循环，Lab 对照同地址的依赖链与独立读。192 KiB 工作集在两档 L2 配置下均无下行内存读。512 KiB 工作集在 256 KiB L2 下，两种指令流各产生 16,384 笔下行内存读。改为 8 MiB L2 后，两侧均降为零。</p>
+      <table>
+        <caption>512 KiB 工作集在 8 MiB L2 中全命中时的时序差距</caption>
+        <thead><tr><th scope="col">指标</th><th scope="col">Lab</th><th scope="col">gem5</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">依赖链，作业用时 / 退休 load（ns）</th><td>6.000</td><td>9.001</td></tr>
+          <tr><th scope="row">独立读，作业用时 / 退休 load（ns）</th><td>0.250–0.313</td><td>2.009</td></tr>
+          <tr><th scope="row">独立读，CPU 端口接收到响应的 P99（ns）</th><td>6.000</td><td>54.500</td></tr>
+        </tbody>
+      </table>
+      <p>Lab 独立读分别按每笔 load 4 条和 5 条指令计入发射预算。上表前两行用整个作业的用时除以该作业的 load 数，末行按单笔端口事务统计。发生 L2 缺失时，gem5 使用固定 100 ns 的 SimpleMemory，Lab 使用 LPDDR5 控制器模型，时延差包含后端内存模型的差异。<a href="validation-evidence/pcore-l2-jobs-native.json">gem5 八组统计</a> · <a href="validation-evidence/pcore-l2-jobs-lab-lower-budget.json">Lab 4 条预算</a> · <a href="validation-evidence/pcore-l2-jobs-lab-upper-budget.json">Lab 5 条预算</a> · <a href="validation-evidence/pcore-l2-jobs-runtime-qualification.json">运行环境复核</a></p>
+      <p>另一个 L1D 定向用例中，两侧的暖读均为 1.50 ns，同一冷缓存行的 16 笔重叠读均合并为一笔下行读。8 MiB L2 接入验证构建后，24 组缓存作业和两组 snoop 定向输入的原始轨迹逐字节复现。<a href="validation-evidence/private-l1d-calibration.json">L1D 定向对照</a> · <a href="validation-evidence/pcore-l2-expanded-validation-integration.json">扩容回归</a></p>
     </section>
     <section class="article-section" aria-labelledby="verified">
       <h2 id="verified">其他已核对的文献与实验结果</h2>
@@ -88,9 +118,9 @@
       </ul>
     </section>
     <section class="article-section" aria-labelledby="assumptions">
-      <h2 id="assumptions">模型假设与尚未证实的实现</h2>
+      <h2 id="assumptions">模型假设与待实机核验的实现</h2>
       <ul>
-        <li><p>A19 Pro P-core 参照采用公开微架构分析给出的 192 KiB L1I、128 KiB L1D 和每周期 10 条指令的译码宽度。ROB、LSQ、IQ 的表项数，以及缓存关联度、替换策略和命中延迟，按参照用例配置。它们对访存并发和尾延迟的影响需在各代芯片上分别校准。这里的 copy-back 参照运行于 Arm O3 的系统调用仿真（SE）模式。16 KiB 页、iTLB 和硬件页表遍历要在相应的全系统用例中对照。<a href="https://www.youtube.com/watch?v=Y9SwluJ9qPI&amp;t=390s">极客湾 A19 Pro 微架构分析</a> · <a href="https://jia.je/cpu/index.html">公开微架构图索引</a></p></li>
+        <li><p>A19 Pro P-core 参照采用公开微架构分析给出的 192 KiB L1I、128 KiB L1D 和每周期 10 条指令的译码宽度。ROB、LSQ、IQ 的表项数，以及缓存关联度、替换策略和命中延迟，按参照用例配置。P-core L2 校准中的 256 KiB 和 8 MiB 是实验配置。它们对访存并发和尾延迟的影响需在各代芯片上分别校准。这里的 Arm O3 对照使用系统调用仿真（SE）模式。16 KiB 页、iTLB 和硬件页表遍历要在相应的全系统用例中对照。<a href="https://www.youtube.com/watch?v=Y9SwluJ9qPI&amp;t=390s">极客湾 A19 Pro 微架构分析</a> · <a href="https://jia.je/cpu/index.html">公开微架构图索引</a></p></li>
         <li><p>早期冻结 Lab 用固定指令组近似独立读循环，每组包含一条 load 和一条依赖其返回数据的加法指令。后续指令级原型按已知的正确路径运行，采用给定的流水线周期和取指近似。读者 NI 检查点中的 VC 2 来自这组 gem5 启动轨迹。更换启动代码、预热条件或网络配置后，初始游标与 credit 状态需要重新对照。</p></li>
         <li><p>后续原型按归档 gem5 轨迹设定读者 NI 的起始 VC，并在偏移 16 B 的布局回放一笔已知的错误路径取指。分支恢复只覆盖冻结循环。换用指令流、分支行为或内存请求模式后，错误路径的取指、队列占用和 SLC retry 时序仍需要验证。</p></li>
         <li><p>专利说明书支持机制解读，XNU 源码能核对软件接口、状态和决策时点。具体 Apple 芯片的硬件状态机、队列仲裁和触发阈值仍待确认。CLPC 的电压与频率积分采用模型 OPP 表和恒定活动系数。实机功率、能耗和温升需要对应机型的实测曲线、观测点和负载条件。</p></li>
@@ -100,14 +130,15 @@
     <section class="article-section" aria-labelledby="pending">
       <h2 id="pending">仍需 gem5 对照的项目</h2>
       <ul>
-        <li><p><strong>冻结 v5 整组未通过。</strong> 指令布局偏移 16 B 后，冻结批次的 20 个种子各侧合计完成 10,240 笔 CPU 读和 10,080 笔背景读。吞吐量、延迟和背景流量对 CPU 完成时间的影响通过各自门槛。背景读从 SLC 接收到后备端口准入的 P99 绝对相对误差，95% 置信区间上界为 10.85%。四组出现额外脏行写回。<a href="validation-evidence/copyback-slc-frontend-layout16-v5.json">v5 预留集报告</a> · <a href="validation-evidence/copyback-slc-v5-startup.json">启动阶段对照</a></p></li>
-        <li><p><strong>copy-back 闭环的下一候选仍需独立对照。</strong> 在 SSH 上用两种布局和新种子复验读回、写回地址、端口顺序、吞吐量、尾延迟和背景流量效应。再用不同指令流、IQ 容量和分支行为检验取指与发包定序，逐事件核对 SLC retry 的接收、回调及下游端口恢复时点。</p></li>
-        <li><p>早期 copy-back 闭环 v3 有 19/20 个种子逐地址匹配脏行写回，余下一组有两条脏行额外写回。v2 的背景读阶段 P50 和 P95 超限。两轮均保留原判定。<a href="validation-evidence/copyback-slc-closed-loop-pressure.json">v2 报告</a> · <a href="validation-evidence/copyback-slc-native-frontend-v3.json">v3 报告</a></p></li>
+        <li><p><strong>拆分 P-core 缓存时延差。</strong> 对齐 O3 和 Lab 的发射窗口、L1D 缺失到 L2 返回的分段时序，以及 CPU 端口响应。用相同后端内存配置复查越过 L2 容量后的排队。另用 Arm 全系统检查 16 KiB 页、TLB、页表遍历和虚拟地址别名。</p></li>
+        <li><p><strong>扩大 snoop 网页预设的覆盖。</strong> v5 使用固定突发和标记位置。还需核对 CPU O3 实际生成请求时，多 CPU cluster 争用、混合读写和不同敏感流量占比下的尾延迟与公平性。</p></li>
+        <li><p><strong>copy-back 闭环需扩大 CPU 侧覆盖。</strong> 用不同指令流、IQ 容量和分支行为检验取指与发包定序，逐事件核对 SLC retry 的接收、回调及下游端口恢复时点。v11 的定序结论适用于报告中的固定读循环、背景负载和两种布局。</p></li>
+        <li><p>copy-back 的历史失败仍可查阅。v2 的背景读阶段 P50 和 P95 超限。v3 有 19/20 个种子逐地址匹配脏行写回，余下一组额外写回两条脏行。v5 的偏移 16 B 布局在四组用例中有额外脏行写回。<a href="validation-evidence/copyback-slc-closed-loop-pressure.json">v2</a> · <a href="validation-evidence/copyback-slc-native-frontend-v3.json">v3</a> · <a href="validation-evidence/copyback-slc-frontend-layout16-v5.json">v5</a> · <a href="validation-evidence/copyback-slc-v5-startup.json">v5 启动阶段</a></p></li>
         <li><p>copy-back 的 CP 控制消息 v10 在 60 次 Ruby/Garnet 固定请求流回放中通过 36 项延迟检查。相同批次中，近 CP 组仍有 1,886 笔升级的授权与最后一笔 <code>InvAck</code> 的相对顺序不一致。需核对逐 flit 仲裁，并以 O3 实际生成的请求流验证与 SLC 写回背压的耦合。<a href="validation-evidence/copyback-cp-control-pressure-v10.json">v10 预留集</a></p></li>
         <li><p>关键读、RT credit 与主动清洗的联合对照仍需覆盖 CPU 和控制器闭环，以及网页预设。v3 的结论适用于报告中的固定请求流。<a href="validation-evidence/mc-rt-scrub-v1.json">v1 未通过结果</a> · <a href="validation-evidence/mc-rt-scrub-v3.json">v3 预留集报告</a></p></li>
         <li><p>RT credit 单项 v4 的 8 种负载与请求类别组合中，4 种通过全部判据。GPU 竞争时的 GPU 尾延迟与 GPU 过载时的实时读尾延迟仍超限。SLC 配额的稳态写尾延迟、主动清洗在多脏行和更长窗口下的行为也待验。<a href="validation-evidence/rt-credit-v4.json">RT credit v4 判定</a></p></li>
         <li><p>CLPC 与 PMC 仍需验证多核和混合请求者负载下的反馈，以及网页预设的收益与反例。先对齐计数器采样、变档时点和频点驻留，再验证按实际活动量加权的能量代理。A17 至 A20 的 P-core 与 E-core 仍需分别检查模型参数变化是否会改变收益方向。</p></li>
-        <li><p>Lab 上线要求用同一候选构建验收 29 项机制的 58 个收益或反例预设，以及 9 组跨机制组合。每项都需独立对照 gem5，逐笔核对数据和事件定序，并按观测窗口与排空结果检验吞吐量、尾延迟、效应方向和置信区间。</p></li>
+        <li><p>Lab 上线需要同一候选构建的 71 份验收判定，覆盖 4 组基线、29 项机制的 58 个收益或反例预设、9 组跨机制组合。目前尚无绑定同一发布构建的完整清单。各用例仍按预注册指标验收，包括读回数据、事件定序、吞吐量、尾延迟和收益方向。</p></li>
       </ul>
     </section>
   </article>
