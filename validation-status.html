@@ -25,13 +25,27 @@
 <div class="frame article-layout">
   <article class="article-content">
     <ul>
-      <li><strong>已与 gem5 对照。</strong> 单 P-core v4 的八类场景均通过吞吐和延迟误差判据。40 组实际发生 DRAM 授予的作业中，8 组的操作、地址及顺序全部一致。copy-back v11 与两套 snoop 限流预设也通过了各自冻结用例的判据。<a href="#pcore-v4">P-core</a> · <a href="#copyback-heldout">copy-back</a> · <a href="#snoop-v5">snoop</a></li>
-      <li><strong>模型假设与推测。</strong> 公开逆向分析为 Apple 手机 SoC 的 P-core 缓存容量和译码宽度提供参照。队列深度、缓存替换策略以及部分控制器时序取自实验配置。专利与 XNU 源码各自能支持机制和软件路径分析。具体芯片的硬件实现与能效仍需实机测量。<a href="#assumptions">参数来源与实现边界</a></li>
-      <li><strong>仍需 gem5 对照。</strong> 最新原型自行生成缓存初始化 store，五次运行均通过数据检查和排空。504 KiB 用例的同一时点峰值为 Lab 发射 2 笔、gem5 CPU 端口接受 7 笔，测量窗内的 DRAM 授予只有前 36 笔同序。仍需核对端口重试、写回与刷新相互作用，再用新负载检查结果。<a href="#pcore-generated-init">初始化 store 对照</a> · <a href="#pending">待验项目</a></li>
+      <li><strong>已与 gem5 对照。</strong> 单 P-core v4 的八类场景通过各自的吞吐和延迟误差判据。当前 Lab 构建用 v4 中的 16 组输入做回归，全部通过逐笔读回、排空和单用例性能误差检查。有 DRAM 授予的 8 组中，2 组完全同序。copy-back v11 与两套 snoop 限流预设也分别通过了各自的冻结用例。<a href="#pcore-current">当前构建回归</a> · <a href="#pcore-v4">v4 独立复验</a> · <a href="#copyback-heldout">copy-back</a> · <a href="#snoop-v5">snoop</a></li>
+      <li><strong>模型假设与推测。</strong> 公开逆向分析为部分 Apple P-core 的缓存容量和译码宽度提供参照。队列深度、缓存替换策略和部分控制器时序取自实验配置。CLPC 的分域功率与单位工作量能耗仍需实测。<a href="#assumptions">参数来源与实现边界</a></li>
+      <li><strong>仍需 gem5 对照。</strong> 504 KiB 用例在原刷新配置下从第 37 笔 DRAM 授予分歧。用于诊断的提前刷新对照从第 2,725 笔分歧。两组仍需逐笔核对端口重试、写回和刷新，再用新负载验证结论。<a href="#pcore-current">两种条件的对照</a> · <a href="#pending">待验项目</a></li>
     </ul>
     <nav aria-label="验证进度目录">
-      <a href="#pcore-v4">v4 独立复验</a> · <a href="#pcore-generated-init">初始化 store</a> · <a href="#pcore-boundary">预热、刷新与取指诊断</a> · <a href="#copyback-heldout">copy-back 预留集</a> · <a href="#snoop-v5">snoop 网页预设</a> · <a href="#verified">其他已验证结果</a> · <a href="#pcore-mc">内存控制器早期诊断</a> · <a href="#pcore-v3">P-core v3</a> · <a href="#pcore-cache">早期缓存对照</a> · <a href="#diagnostics">copy-back 诊断</a> · <a href="#assumptions">模型假设</a> · <a href="#pending">待验项目</a>
+      <a href="#pcore-current">当前构建回归</a> · <a href="#pcore-v4">v4 独立复验</a> · <a href="#pcore-generated-init">初始化 store</a> · <a href="#pcore-boundary">预热、刷新与取指诊断</a> · <a href="#copyback-heldout">copy-back 预留集</a> · <a href="#snoop-v5">snoop 网页预设</a> · <a href="#verified">其他已验证结果</a> · <a href="#pcore-mc">内存控制器早期诊断</a> · <a href="#pcore-v3">P-core v3</a> · <a href="#pcore-cache">早期缓存对照</a> · <a href="#diagnostics">copy-back 诊断</a> · <a href="#assumptions">模型假设</a> · <a href="#pending">待验项目</a>
     </nav>
+    <section class="article-section" aria-labelledby="pcore-current">
+      <h2 id="pcore-current">当前构建的 <code>CleanEvict</code> 回归</h2>
+      <p>在 Classic 私有缓存验证路径中，下行 crossbar 与内存控制器（MC）同频时，无数据载荷的 <code>CleanEvict</code> 只占一个 MC 请求周期。在 504 KiB 独立读、干净行用例中，首笔初始化 store 按归档时点对齐。两个刷新条件下，Lab 与 gem5 的 16,128 笔数据授予均按操作、地址及次数匹配。</p>
+      <table>
+        <caption>504 KiB 用例的连续同序授予数</caption>
+        <thead><tr><th scope="col">首次刷新条件</th><th scope="col">修正前</th><th scope="col">修正后</th><th scope="col">修正后首次分歧</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">保持原设置</th><td>36</td><td>36</td><td>第 37 笔</td></tr>
+          <tr><th scope="row">提前 34.450 ns 的诊断对照</th><td>68</td><td>2,724</td><td>第 2,725 笔</td></tr>
+        </tbody>
+      </table>
+      <p>在 v4 的八类场景中，各取 268 KiB 和 548 KiB 的原输入，复跑 Lab 并与归档中的原生 gem5 轨迹逐笔对照。16 组全部排空，共 208,896 笔读回通过数据检查。吞吐量、读延迟 P50、P95 和 P99 的最大绝对相对误差分别为 4.88%、4.55%、4.55% 和 9.12%。这次回归使用单用例误差阈值，v4 的 95% 置信区间判据仍以原 80 组报告为准。<a href="validation-evidence/pcore-private-l2-v4-current-candidate.json">16 组复跑结果与构建校验和</a></p>
+      <p>8 组实际出现 DRAM 授予，其中 2 组完全同序。改善来自 548 KiB 依赖读、脏行用例，连续同序由 8,703 笔延长至全部 17,536 笔。其余 7 组有授予的用例，同序前缀长度保持原值。要判断修正能否迁移到新负载，还需冻结新输入并独立执行两侧。<a href="validation-evidence/pcore-private-l2-clean-one-edge.json">504 KiB 控制实验及其他回归</a></p>
+    </section>
     <section class="article-section" aria-labelledby="pcore-v4">
       <h2 id="pcore-v4">单 P-core 与 LPDDR5 的 v4 独立复验</h2>
       <p>SSH 服务器完成 80 个原生 gem5 Arm O3 作业。Lab 对同一批输入各跑一次固定派发和刷新相位匹配，共 160 个作业。每种方案覆盖 260–548 KiB 的 10 个新工作集、256 KiB 与 8 MiB 两档 L2、依赖与独立读、干净与脏行。原生侧和每个 Lab 方案各退休 960,512 条 load，读回数据均通过检查，Lab 全部排空。<a href="validation-evidence/pcore-private-l2-refresh-jobs-v4.json">v4 逐组判定与构建校验和</a></p>
@@ -253,7 +267,7 @@
     <section class="article-section" aria-labelledby="pending">
       <h2 id="pending">仍需 gem5 对照的项目</h2>
       <ul>
-        <li><p><strong>闭环取指与 store 准入。</strong> 跟踪分支预测、重定向和 squash，核对取指从 L1I 到 MC 的实际准入。对已能自行生成的初始化 store，分别比较退休、L1D 端口接受、重试及响应完成时点，再核对写回队列、物理 WR 和刷新前后的读写轮次。结合 <code>CleanEvict</code> 排序与读缓冲释放，复查干净行诊断中剩余的 30 ps 准入差。随后用冻结的新指令流和多核争用，复验定序、吞吐量及同口径的尾延迟。</p></li>
+        <li><p><strong>闭环取指、store 准入与 <code>CleanEvict</code> 重试。</strong> 跟踪分支预测、重定向和 squash，核对取指从 L1I 到 MC 的实际准入。将初始化 store 的退休、L1D 端口接受、重试和响应完成逐笔对齐，再核对写回队列、物理 WR 和刷新前后的读写轮次。504 KiB 用例需分别追踪原刷新条件的第 37 笔和提前刷新对照的第 2,725 笔授予，检验 L2 到 SLC 的逐出通知时点是否改变了 SLC 下行重试优先级。随后用冻结的新指令流和多核争用复验定序、吞吐量及同口径的尾延迟。</p></li>
         <li><p><strong>扩展 Apple AP 参照的全系统用例。</strong> 16 KiB 页、TLB 和页表遍历已有单项全系统校准。仍需与缓存及虚拟地址别名用例联合对照，并检查各代 P-core、E-core 的发射宽度、队列容量和共享 L2 对实验结论的影响。</p></li>
         <li><p><strong>扩大 snoop 网页预设的覆盖。</strong> v5 使用固定突发和标记位置。还需核对 CPU O3 实际生成请求时，多 CPU cluster 争用、混合读写和不同敏感流量占比下的尾延迟与公平性。</p></li>
         <li><p><strong>copy-back 闭环需扩大 CPU 侧覆盖。</strong> 用不同指令流、IQ 容量和分支行为检验取指与发包定序，逐事件核对 SLC retry 的接收、回调及下游端口恢复时点。v11 的定序结论适用于报告中的固定读循环、背景负载和两种布局。</p></li>
