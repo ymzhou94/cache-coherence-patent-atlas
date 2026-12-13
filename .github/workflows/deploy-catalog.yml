@@ -1,4 +1,4 @@
-name: Deploy patent catalog
+name: Deploy catalog and qualified Lab
 
 on:
   workflow_dispatch:
@@ -19,34 +19,57 @@ jobs:
       - name: Check and stage catalog
         run: |
           python3 - <<'PY'
-          from html.parser import HTMLParser
           from pathlib import Path
           import os
           import shutil
 
-          class Links(HTMLParser):
-              def handle_starttag(self, tag, attrs):
-                  for key, value in attrs:
-                      if key in ("href", "src") and value:
-                          path = value.split("#", 1)[0].split("?", 1)[0]
-                          if path.endswith("lab.html") or "assets/sim/" in path:
-                              raise SystemExit(f"Lab URL in catalog: {value}")
+          from hashlib import sha256
+          import json
 
-          if Path("lab.html").exists() or Path("assets/sim").exists():
-              raise SystemExit("Catalog publication includes Lab artifacts")
+          # This workflow publishes a pinned two-preset build only.
+          pins = {
+              "lab.html": "adf18da30c7f07d270924096b97d613401d234ab3c7c60b35a33ff6a17613d8a",
+              "assets/lab-verified.js": "4aeab9ccd0accd787937c6e55bf35663457b6c251ec989ab88dfb4363d3c2d57",
+              "validation-evidence/snoop-owner-web-presets-rebuilt-v6.json": "378b9b5e12f8311672b757abca979232b20660cfe5c1ab78fc6c6d24a64c0902",
+              "validation-evidence/snoop-preset-runtime-qualification-v6.json": "1462060e80b1ed0f0f11e453ad2249b9d4de7936cd9acf20342e89498dbc46bb",
+              "validation-evidence/snoop-owner-steady-v6.json": "0da1579d08b46d1aecedda45284186bfe3b398e9b4c58c65083c8cf7f335b1d7",
+              "validation-evidence/snoop-web-production-v6.json": "90f72c868a7a5347f7eec45a6ca4169580f5fe2e6f0f4723f1b74a492b596fed",
+              "validation-evidence/pcore-private-l2-completion-jobs-v5.json": "5c6f54c6c78fcafcdee53c8a8b59fdbb437716b5368a47609df74dc22f6360a6",
+              "validation-evidence/copyback-slc-redirect-v11.json": "c3b2ac01b60254c8e9f68750ea7647555e068db383c74f101226de3f7c8e8340",
+              "validation-evidence/snoop-live.json": "69b01e3b38aef4c0565a903dec2272642fa456d409a40d0310acdde8c2c9976b"
+          }
+          for name, expected in pins.items():
+              raw = Path(name).read_bytes()
+              if name.endswith(".html"):
+                  raw = raw.replace(b"\r\n", b"\n")
+              if sha256(raw).hexdigest() != expected:
+                  raise SystemExit(f"Unqualified Lab artifact: {name}")
+          live = json.loads(Path("validation-evidence/snoop-live.json").read_bytes())
+          if live["bundleSha256"] != pins["assets/lab-verified.js"] or live["replayReportSha256"] != pins["validation-evidence/snoop-owner-web-presets-rebuilt-v6.json"]:
+              raise SystemExit("Snoop replay receipt differs from the published bundle")
+          if set(live["arms"]) != {f"{case}-{arm}" for case in ("benefit","counterexample") for arm in ("fifo","limited")}:
+              raise SystemExit("Unexpected preset")
+          if sum(x["matchedReads"] for x in live["arms"].values()) != 46:
+              raise SystemExit("Incomplete snoop replay")
+          if {p.name for p in Path("assets").iterdir()} != {"site.css","catalog.js","knowledge.js","redesign.css","redesign-reading.js","lab-verified.js"}:
+              raise SystemExit("Unexpected assets")
           patents = tuple(Path("patents").glob("*.html"))
           if len(patents) != 200:
-              raise SystemExit(f"Expected 200 patent pages, found {len(patents)}")
+              raise SystemExit("Incomplete catalog")
+          for p in patents:
+              if ("lab.html" in p.read_text(encoding="utf-8")) != (p.stem == "US10795818B1"):
+                  raise SystemExit(f"Unexpected Lab link: {p}")
+          for name in ("index.html","validation-status.html"):
+              if 'href="lab.html"' not in Path(name).read_text(encoding="utf-8"):
+                  raise SystemExit(f"Missing Lab link: {name}")
           if 'href="validation-status.html"' not in Path("index.html").read_text(encoding="utf-8"):
-              raise SystemExit("Validation status is missing from the catalog")
-          for page in (*patents, Path("index.html"), Path("validation-status.html")):
-              Links().feed(page.read_text(encoding="utf-8"))
+              raise SystemExit("Missing validation status")
 
           target = Path(os.environ["RUNNER_TEMP"]) / "atlas-pages"
           target.mkdir()
           for directory in ("assets", "diagrams", "patents", "validation-evidence"):
               shutil.copytree(directory, target / directory)
-          for name in (".nojekyll", "index.html", "validation-status.html"):
+          for name in (".nojekyll", "index.html", "validation-status.html", "lab.html"):
               shutil.copyfile(name, target / name)
           PY
       - uses: actions/upload-pages-artifact@v5
