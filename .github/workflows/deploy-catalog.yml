@@ -28,7 +28,7 @@ jobs:
 
           # This workflow publishes a pinned two-preset build only.
           pins = {
-              "lab.html": "adf18da30c7f07d270924096b97d613401d234ab3c7c60b35a33ff6a17613d8a",
+              "lab.html": "b188199a24b6a381fd115c4a6eb1e6a134e5c530c53b99a661902c95b004dd56",
               "assets/lab-verified.js": "4aeab9ccd0accd787937c6e55bf35663457b6c251ec989ab88dfb4363d3c2d57",
               "validation-evidence/snoop-owner-web-presets-rebuilt-v6.json": "378b9b5e12f8311672b757abca979232b20660cfe5c1ab78fc6c6d24a64c0902",
               "validation-evidence/snoop-preset-runtime-qualification-v6.json": "1462060e80b1ed0f0f11e453ad2249b9d4de7936cd9acf20342e89498dbc46bb",
@@ -36,7 +36,13 @@ jobs:
               "validation-evidence/snoop-web-production-v6.json": "90f72c868a7a5347f7eec45a6ca4169580f5fe2e6f0f4723f1b74a492b596fed",
               "validation-evidence/pcore-private-l2-completion-jobs-v5.json": "5c6f54c6c78fcafcdee53c8a8b59fdbb437716b5368a47609df74dc22f6360a6",
               "validation-evidence/copyback-slc-redirect-v11.json": "c3b2ac01b60254c8e9f68750ea7647555e068db383c74f101226de3f7c8e8340",
-              "validation-evidence/snoop-live.json": "69b01e3b38aef4c0565a903dec2272642fa456d409a40d0310acdde8c2c9976b"
+              "validation-evidence/snoop-live.json": "69b01e3b38aef4c0565a903dec2272642fa456d409a40d0310acdde8c2c9976b",
+              "comparison.html": "5db8b90ec14ba38fb535d125a6b9e132c05938183aed74e461be649fecb789b3",
+              "assets/sim/manifest.json": "02cfeec9051896e1a7f9770551fc04a17cf5cc22fba7d085ab601d8592b85953",
+              "assets/sim/builds/v39-79443543d6/sim-kernel.wasm": "ea2d5cb5779a5d0dc3dc84414cb700831b6090f54fa9e84490b955abf634f467",
+              "assets/sim/builds/v39-79443543d6/sim-worker.js": "1cee42a8de9a355a8f7dd1f4492a674e902de6303353b278e2a9577b24d092c3",
+              "assets/sim/builds/v39-79443543d6/sim-workbench.js": "b58df9bc11890515a3a09741832b8e81e842b8a6bc32f9f4ddd5bf51b71b76f7",
+              "assets/sim/builds/v39-79443543d6/sim-workbench.css": "94af8cdbc8b53bfd8816dfe6670194a4304bc98c39dc1082340ada9eefbafcb4"
           }
           for name, expected in pins.items():
               raw = Path(name).read_bytes()
@@ -51,8 +57,13 @@ jobs:
               raise SystemExit("Unexpected preset")
           if sum(x["matchedReads"] for x in live["arms"].values()) != 46:
               raise SystemExit("Incomplete snoop replay")
-          if {p.name for p in Path("assets").iterdir()} != {"site.css","catalog.js","knowledge.js","redesign.css","redesign-reading.js","lab-verified.js"}:
+          if {p.name for p in Path("assets").iterdir()} != {"site.css","catalog.js","knowledge.js","redesign.css","redesign-reading.js","lab-verified.js","sim"}:
               raise SystemExit("Unexpected assets")
+          if {p.as_posix() for p in Path("assets/sim").rglob("*") if p.is_file()} != {n for n in pins if n.startswith("assets/sim/")}:
+              raise SystemExit("Unexpected workbench assets")
+          manifest = json.loads(Path("assets/sim/manifest.json").read_bytes())
+          if pins[manifest["assetBase"]+"sim-kernel.wasm"] != live["wasmSha256"]:
+              raise SystemExit("Workbench kernel differs from the qualified replay")
           patents = tuple(Path("patents").glob("*.html"))
           if len(patents) != 200:
               raise SystemExit("Incomplete catalog")
@@ -69,7 +80,7 @@ jobs:
           target.mkdir()
           for directory in ("assets", "diagrams", "patents", "validation-evidence"):
               shutil.copytree(directory, target / directory)
-          for name in (".nojekyll", "index.html", "validation-status.html", "lab.html"):
+          for name in (".nojekyll", "index.html", "validation-status.html", "lab.html", "comparison.html"):
               shutil.copyfile(name, target / name)
           PY
       - uses: actions/upload-pages-artifact@v5
